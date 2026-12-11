@@ -33,30 +33,30 @@ dependencies:
   collection: ^1.19.1
   desktop_multi_window: ^0.3.1
   dio: ^5.11.1
-  flutter_hooks: ^0.21.3+1
+  flutter_hooks: ^0.21.4
   # The reply renderer: lib/widgets/message_markdown.dart draws the assistant's
   # markdown itself so the app's own faces and tones set it (the shared
   # SolarMarkdownContent picks `monospace` off the platform and sizes it a
   # seventh below the body). `markdown` is imported for the `pre` element the
   # code block reads its language off.
-  flutter_markdown_plus: ^1.0.12
-  markdown: ^7.3.1
+  flutter_markdown_plus: ^1.1.0
+  markdown: ^7.4.0
   # Imported by lib/main.dart to retire the web splash; see the
   # flutter_native_splash section at the bottom of this file.
   flutter_native_splash: ^2.4.8
-  gap: ^3.0.1
-  http: ^1.6.0
-  crypto: ^3.0.7
+  gap: ^3.1.0
+  http: ^1.7.0
+  crypto: ^3.0.8
   flutter_secure_storage: ^11.2.0
   flutter_web_auth_2: ^5.1.0
   material_symbols_icons: ^4.2960.0
-  riverpod_annotation: ^4.0.7
+  riverpod_annotation: ^4.0.8
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
   speech_to_text: ^7.5.0
   # The island_ui_foundation window frame renders with this Material fork's
   # widgets; theme it directly so the titlebar follows the app theme.
-  material_ui: ^1.5.0
+  material_ui: ^1.13.0
   island_ui_foundation:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
@@ -65,19 +65,19 @@ dependencies:
       # dependency by url + path + ref, and the packages depend on each other by
       # path inside that checkout, so a floating HEAD resolves one package from
       # two sources and version solving fails. Bump them together.
-      ref: 8316e8583bcba2c73965560cb91f92d8c768485c
+      ref: 37d08d89ed7badb44d4d20cb50c0852ba663d68e
   # The JS plugin runtime: a user's script plugin lives in its own sandbox and
   # contributes its tools to the companion through the API in lib/plugins.
   island_plugin_foundation:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
       path: packages/island_plugin_foundation
-      ref: 8316e8583bcba2c73965560cb91f92d8c768485c
+      ref: 37d08d89ed7badb44d4d20cb50c0852ba663d68e
   solar_network_foundation:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
       path: packages/solar_network_foundation
-      ref: 8316e8583bcba2c73965560cb91f92d8c768485c
+      ref: 37d08d89ed7badb44d4d20cb50c0852ba663d68e
   # The step-up elevation area of the foundation package hands the host a
   # `SolarNetworkClient` to talk Stargate with, and the app builds that one over
   # the Dio it already authenticates with (lib/auth/auth_wiring.dart) rather
@@ -87,7 +87,7 @@ dependencies:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
       path: packages/solar_network_sdk
-      ref: 8316e8583bcba2c73965560cb91f92d8c768485c
+      ref: 37d08d89ed7badb44d4d20cb50c0852ba663d68e
   # The release side of Solsynth Express: the client that asks whether a newer
   # build exists, and the sheet that offers it. lib/shared/app_update.dart is
   # the only place the app reaches for it.
@@ -95,15 +95,15 @@ dependencies:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
       path: packages/solsynth_express
-      ref: 8316e8583bcba2c73965560cb91f92d8c768485c
-  hooks_riverpod: ^3.4.3
+      ref: 37d08d89ed7badb44d4d20cb50c0852ba663d68e
+  hooks_riverpod: ^3.5.0
   window_manager:
     git:
       url: https://github.com/boyan01/window_manager.git
       path: packages/window_manager
       ref: 6fae92d21b4c80ce1b8f71c1190d7970cf722bd4
-  file_picker: ^13.1.0
-  http_parser: ^4.1.2
+  file_picker: ^13.6.1
+  http_parser: ^4.1.3
   mcp_client: ^2.2.1
   # Read by the settings row that names the installed build beside the check
   # for a newer one; the update service reads its own copy of the same values.
@@ -112,11 +112,11 @@ dependencies:
   easy_localization: ^3.0.8
 
 dev_dependencies:
-  auto_route_generator: ^10.6.0
-  build_runner: ^2.16.1
+  auto_route_generator: ^10.7.0
+  build_runner: ^2.16.2
   flutter_launcher_icons: ^0.14.4
   flutter_lints: ^6.0.0
-  riverpod_generator: ^4.0.9
+  riverpod_generator: ^4.0.10
   flutter_test:
     sdk: flutter
 
@@ -235,4 +235,4 @@ dependency_overrides:
   # below 6; flutter_secure_storage_windows needs win32 6. The only API
   # super_native_extensions reads from device_info_plus is the platform info of
   # the device it runs on, so the newer major is safe to force.
-  device_info_plus: ^13.0.0
+  device_info_plus: ^13.3.0
