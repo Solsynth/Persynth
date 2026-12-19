@@ -24,7 +24,7 @@ An Island-style Flutter desktop pet companion.
 - The composer's attach button offers the account's own drive as well as the device: a file uploaded for an earlier message is linked by the id it already has, searched by name in a sheet that lists the drive's images newest first, or pasted as an id when the listing does not show it. Nothing is uploaded again, so a file from months ago costs one tap and no traffic.
 - A sent image keeps its picture: the turn draws the file on this device while it is still there, and the drive's own copy — fetched with the account token — for a linked file or a thread replayed from the server, so a preview never falls back to a placeholder as the message leaves the composer.
 - Any picture opens full screen, laid over the conversation it came from: pinch, wheel or double-tap to zoom into a spot, drag to pan once it is bigger than the window, swipe across for the next picture in the turn, pull down to let it go. The chrome — the name, how far through the set you are, zoom, fit and rotate — steps aside by itself after three seconds and comes back on a tap; `Esc` closes, the arrows turn the page, `+` `-` zoom and `F` fits. It grows out of the tile it was tapped, and the pictures either side are built so a swipe is instant.
-- Whether the companion can read an image is the model's to say, not the app's: `GET /personality/models` lists which models take image input. The agent here runs DeepSeek's Flash line, which reads images natively, so a picked picture reaches the model itself rather than a description of one — as long as the server knows that (Personality Core resolves it from the model's declared modalities, a provider flag, or its built-in knowledge of well-known multimodal models).
+- Whether the companion can read an image is the model's to say, not the app's: `GET /persona/models` lists which models take image input. The agent here runs DeepSeek's Flash line, which reads images natively, so a picked picture reaches the model itself rather than a description of one — as long as the server knows that (Personality Core resolves it from the model's declared modalities, a provider flag, or its built-in knowledge of well-known multimodal models).
 - Solar Network OAuth with PKCE, secure token storage, refresh, and sign-out,
   behind a sign-in gate the app opens on.
 - Desktop-only multi-window support through `desktop_multi_window`.
@@ -56,7 +56,7 @@ next message is written: the reasoning-effort pill that decides how hard the
 companion thinks, and a context readout of the fullest prompt the model has
 seen against its window, the conversation's tokens, and its runs. The numbers
 come from the server — the total and peak context are read from
-`GET /personality/conversations/:id/usage` — so they match what every other
+`GET /persona/conversations/:id/usage` — so they match what every other
 client sees and what billing was metered against. The share of the window is
 the ring beside those numbers: it fills from the top as the context does,
 taking the accent as the window fills and the error tone at its end. A model
@@ -66,7 +66,7 @@ window rather than a ratio against a guess — and no ring.
 Settings → **Usage** is the account side of that readout: where the composer
 says what one turn cost, the tab says what the account has spent and which call
 spent it. It reads the ledger the server already keeps for settlement
-(`GET /personality/billing/me/ledger`), so the figures are the charges that were
+(`GET /persona/billing/me/ledger`), so the figures are the charges that were
 actually metered rather than a client-side tally. A window — 24 hours, 7 days, 30
 days — totals the spend per currency (a total each, because adding golds to bits
 means nothing) and then breaks the same window down by action, by endpoint, by
@@ -80,8 +80,8 @@ behind it.
 
 The engine choice sits above that breakdown, because it is the one setting that
 decides the price of a search rather than reporting it. The engines the server
-offers are priced one by one (`GET /personality/web/search/engines`) and the
-pick is recorded (`PUT /personality/web/search/preference`); the choice restricts
+offers are priced one by one (`GET /persona/web/search/engines`) and the
+pick is recorded (`PUT /persona/web/search/preference`); the choice restricts
 searches to that engine rather than merely preferring it, and it covers the
 `web_search` the model runs mid-conversation, not only the ones asked for by
 hand. Keeping to a free engine is therefore a real answer to cost, and needs no
@@ -109,16 +109,16 @@ the rows. Selecting is still the long press — the first one starts a selection
 and the strip above
 the list moves the whole set into a group or deletes it behind one confirmation.
 Deletion takes the thread with its messages and runs
-(`DELETE /personality/conversations/:id`,
-`POST /personality/conversations/batch-delete`); what the companion learned
+(`DELETE /persona/conversations/:id`,
+`POST /persona/conversations/batch-delete`); what the companion learned
 from it stays in the memory store, which is its own explicit action
-(`DELETE /personality/agents/:id/memories`).
+(`DELETE /persona/agents/:id/memories`).
 
 On Android and iOS the long press belongs to the selection, so rows carry no
 context menu there and those actions are the strip's; a group tile never joins
 a selection, so its menu opens on a long press on every target.
 
-Groups (`/personality/conversation-groups`) are named collections the account
+Groups (`/persona/conversation-groups`) are named collections the account
 owns, at most one per conversation, and appear inside the list itself as
 collapsible tiles — the accounts with no groups see the plain list. A tile
 starts folded and opens on a tap to show its conversations; its context menu
@@ -133,8 +133,8 @@ ungroups its conversations and releases that retention; the memories stay
 active, they simply go back to competing for the budget.
 
 Turns are submitted as durable async runs and then read from the run's event
-stream (`POST /personality/conversations/:id/runs`,
-`GET /personality/conversations/:id/runs/:runId/events`), reconnecting with
+stream (`POST /persona/conversations/:id/runs`,
+`GET /persona/conversations/:id/runs/:runId/events`), reconnecting with
 `Last-Event-ID`/`after` after a dropped connection and requesting cancellation
 through `/cancel` when the reader stops a turn. A run that pauses for an
 `ask_user` question shows the form above the composer; a user-node tool waiting
@@ -145,7 +145,7 @@ the agent/system default, shows in the next run and lands on the thread
 (`model`), while the conversations sheet's **Main conversation** tile opens
 the agent's persistent `kind: main` thread. Tap the context readout to inspect its
 token budget/summary checkpoint or compact the thread now
-(`GET /personality/conversations/:id/context`). Settings → **Catalog** can
+(`GET /persona/conversations/:id/context`). Settings → **Catalog** can
 create, edit and delete user-owned agents; Settings → **Devices** approves an
 `agentd login` code, lists online nodes and picks a preferred node; Settings →
 **General** carries notification delivery preferences.

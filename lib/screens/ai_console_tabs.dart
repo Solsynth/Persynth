@@ -19,7 +19,7 @@ part 'ai_console_tabs.g.dart';
 
 // ---------------------------------------------------------------------------
 // Models — local client-side mirrors of the FloatLand personality backend
-// (/personality). Kept dependency-free (plain fromJson) since these are not
+// (/persona). Kept dependency-free (plain fromJson) since these are not
 // part of the typed solar_network_sdk surface.
 //
 // Agents and their provider live in `lib/personality/personality_api.dart`
@@ -540,7 +540,7 @@ String _ledgerDimensionLabel(String key) {
 @riverpod
 Future<List<SnPersonalityModel>> personalityModels(Ref ref) async {
   final dio = ref.read(personalityApiClientProvider);
-  final resp = await dio.get('/personality/models');
+  final resp = await dio.get('/persona/models');
   final data = resp.data;
   if (data is List) {
     return [
@@ -554,14 +554,14 @@ Future<List<SnPersonalityModel>> personalityModels(Ref ref) async {
 @riverpod
 Future<SnPersonalityBilling> personalityBilling(Ref ref) async {
   final dio = ref.read(personalityApiClientProvider);
-  final resp = await dio.get('/personality/billing/me');
+  final resp = await dio.get('/persona/billing/me');
   return SnPersonalityBilling.fromJson(resp.data as Map<String, dynamic>);
 }
 
 @riverpod
 Future<List<SnPersonalityCredential>> personalityCredentials(Ref ref) async {
   final dio = ref.read(personalityApiClientProvider);
-  final resp = await dio.get('/personality/openai/credentials');
+  final resp = await dio.get('/persona/openai/credentials');
   final data = resp.data;
   final list = data is Map ? data['data'] : null;
   if (list is List) {
@@ -582,7 +582,7 @@ Future<List<SnLedgerEntry>> personalityBillingLedger(
 ) async {
   final dio = ref.read(personalityApiClientProvider);
   final resp = await dio.get(
-    '/personality/billing/me/ledger',
+    '/persona/billing/me/ledger',
     queryParameters: query.toQueryParameters(),
   );
   final data = resp.data;
@@ -603,7 +603,7 @@ Future<SnLedgerSummary> personalityLedgerSummary(
 ) async {
   final dio = ref.read(personalityApiClientProvider);
   final resp = await dio.get(
-    '/personality/billing/me/ledger/summary',
+    '/persona/billing/me/ledger/summary',
     queryParameters: query.toQueryParameters(),
   );
   return SnLedgerSummary.fromJson(Map<String, dynamic>.from(resp.data as Map));
@@ -615,8 +615,8 @@ Future<SnLedgerSummary> personalityLedgerSummary(
 Future<SnWebSearchChoice> personalitySearchChoice(Ref ref) async {
   final dio = ref.read(personalityApiClientProvider);
   final responses = await Future.wait([
-    dio.get('/personality/web/search/engines'),
-    dio.get('/personality/web/search/preference'),
+    dio.get('/persona/web/search/engines'),
+    dio.get('/persona/web/search/preference'),
   ]);
   return SnWebSearchChoice(
     catalog: SnWebSearchCatalog.fromJson(
@@ -1016,7 +1016,7 @@ class AiConsoleBillingTab extends HookConsumerWidget {
     try {
       final dio = ref.read(personalityApiClientProvider);
       await dio.put(
-        '/personality/billing/me/spending-quota',
+        '/persona/billing/me/spending-quota',
         data: {'spending_quota': value},
       );
       ref.invalidate(personalityBillingProvider);
@@ -1032,7 +1032,7 @@ class AiConsoleBillingTab extends HookConsumerWidget {
     _showLoadingModal(context);
     try {
       final dio = ref.read(personalityApiClientProvider);
-      await dio.post('/personality/billing/me/settle');
+      await dio.post('/persona/billing/me/settle');
       ref.invalidate(personalityBillingProvider);
       if (context.mounted) showSnackBar('usageSettled'.tr());
     } catch (e) {
@@ -1427,7 +1427,7 @@ class _SearchProviderCard extends ConsumerWidget {
     try {
       final dio = ref.read(personalityApiClientProvider);
       await dio.put(
-        '/personality/web/search/preference',
+        '/persona/web/search/preference',
         data: {'engine': engine},
       );
       ref.invalidate(personalitySearchChoiceProvider);
@@ -1959,7 +1959,7 @@ class _CredentialCard extends ConsumerWidget {
     try {
       final dio = ref.read(personalityApiClientProvider);
       await dio.delete(
-        '/personality/openai/credentials/${Uri.encodeComponent(c.id)}',
+        '/persona/openai/credentials/${Uri.encodeComponent(c.id)}',
       );
       ref.invalidate(personalityCredentialsProvider);
       if (context.mounted) showSnackBar('settingsSaved'.tr());
@@ -2024,7 +2024,7 @@ class _CreateCredentialSheet extends HookConsumerWidget {
                                 personalityApiClientProvider,
                               );
                               final resp = await dio.post(
-                                '/personality/openai/credentials',
+                                '/persona/openai/credentials',
                                 data: {
                                   'name': name.text.trim(),
                                   'usage_limit': limit.text.trim(),

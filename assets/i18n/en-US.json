@@ -424,5 +424,14 @@
   "serverSkillAgenda": "Calendar",
   "serverSkillRitual": "Daily rituals",
   "serverSkillMail": "Mail",
-  "serverSkillBoards": "Boards"
+  "serverSkillBoards": "Boards",
+  "serverOAuthTermsRequired": "Accept the Terms of Usage to use AI features",
+  "serverTermsTitle": "Authorize Solar Network AI",
+  "serverTermsDescription": "Solar Network AI features use Persona. Authorize the Persona app for billing and accept the Terms of Usage to continue.",
+  "serverTermsOpen": "Read Terms of Usage",
+  "serverTermsAgree": "I have read and agree to the Terms of Usage.",
+  "serverTermsAuthorize": "Authorize",
+  "serverTermsNotNow": "Not now",
+  "serverTermsAccept": "Accept terms",
+  "serverTermsMissingUrl": "The server did not return an authorization link."
 }

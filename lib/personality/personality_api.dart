@@ -123,7 +123,7 @@ class SnClientSkill {
   Map<String, dynamic> toJson() => {'name': name, 'description': description};
 }
 
-/// One persisted thread (`GET /personality/conversations`), newest first.
+/// One persisted thread (`GET /persona/conversations`), newest first.
 @immutable
 class SnPersonalityConversation {
   final String id;
@@ -173,7 +173,7 @@ class SnPersonalityConversation {
 }
 
 /// A named collection of an account's threads
-/// (`GET /personality/conversation-groups`).
+/// (`GET /persona/conversation-groups`).
 ///
 /// What the agent learns while talking in a grouped conversation is pinned in
 /// the memory store, so the group is the account's way of marking a thread
@@ -423,7 +423,7 @@ class SnRunUsage {
 }
 
 /// The token total across every run in one conversation
-/// (`GET /personality/conversations/:id/usage`).
+/// (`GET /persona/conversations/:id/usage`).
 @immutable
 class SnConversationUsage {
   const SnConversationUsage({
@@ -487,7 +487,7 @@ int _intField(dynamic data, String key) {
 }
 
 // ---------------------------------------------------------------------------
-// Run events — the `POST /personality/conversations/:id/runs` SSE grammar
+// Run events — the `POST /persona/conversations/:id/runs` SSE grammar
 // ---------------------------------------------------------------------------
 
 /// One event of a streamed or durable assistant turn.
@@ -681,14 +681,37 @@ String personalityErrorMessage(Object error) {
   return error.toString();
 }
 
+const kAIAuthorizationRequiredCode = 'AI_AUTHORIZATION_REQUIRED';
+const kDefaultAITermsUrl = 'https://solsynth.dev/terms/user-agreement';
+
+/// Metadata carried by the server's AI authorization error, or null when the
+/// error is something else.
+Map<String, dynamic>? aiAuthorizationErrorMeta(Object error) {
+  if (error is! DioException) return null;
+  final data = error.response?.data;
+  if (data is! Map || data['code'] != kAIAuthorizationRequiredCode) {
+    return null;
+  }
+  final meta = data['meta'];
+  return meta is Map
+      ? Map<String, dynamic>.from(meta)
+      : const <String, dynamic>{};
+}
+
+bool isAIAuthorizationRequired(Object error) =>
+    aiAuthorizationErrorMeta(error) != null;
+
 /// Whether [error] is Solar Network refusing the request itself: no session,
 /// an expired one, or an account without the right to what was asked for.
 ///
 /// The distinction matters to the UI. A refused request is not a hiccup the
 /// user can retry past, so the surfaces show an unauthorized status — with the
-/// sign-in — instead of an error banner over a dead composer.
+/// sign-in — instead of an error banner over a dead composer. The AI
+/// authorization error is a different gate: the account is signed in and the
+/// client prompts for Persona's OAuth grant instead.
 bool isPersonalityUnauthorized(Object error) {
   if (error is DioException) {
+    if (isAIAuthorizationRequired(error)) return false;
     final status = error.response?.statusCode;
     return status == 401 || status == 403;
   }
@@ -952,7 +975,7 @@ Map<String, dynamic> parsePersonalityToolArguments(dynamic raw) {
 @riverpod
 Future<List<SnPersonalityAgent>> personalityAgents(Ref ref) async {
   final dio = ref.read(personalityApiClientProvider);
-  final resp = await dio.get('/personality/agents');
+  final resp = await dio.get('/persona/agents');
   final data = resp.data;
   if (data is List) {
     return [
@@ -1002,7 +1025,7 @@ class PersonalityApi {
     String? kind,
   }) async {
     final resp = await _client.get(
-      '/personality/conversations',
+      '/persona/conversations',
       queryParameters: {
         'take': take,
         'offset': offset,
@@ -1026,7 +1049,7 @@ class PersonalityApi {
     String agentId,
   ) async {
     final resp = await _client.post(
-      '/personality/conversations',
+      '/persona/conversations',
       data: {'agent_id': agentId, 'kind': 'main', 'title': ''},
     );
     final data = resp.data;
@@ -1049,7 +1072,7 @@ class PersonalityApi {
     int offset = 0,
   }) async {
     final resp = await _client.get(
-      '/personality/conversations/${Uri.encodeComponent(conversationId)}/messages',
+      '/persona/conversations/${Uri.encodeComponent(conversationId)}/messages',
       queryParameters: {'take': take, 'offset': offset},
     );
     final data = resp.data;
@@ -1065,7 +1088,7 @@ class PersonalityApi {
     String title = '',
   }) async {
     final resp = await _client.post(
-      '/personality/conversations',
+      '/persona/conversations',
       data: {'agent_id': agentId, 'title': title},
     );
     final data = resp.data;
@@ -1081,7 +1104,7 @@ class PersonalityApi {
   /// explicit action.
   Future<void> deleteConversation(String id) async {
     await _client.delete(
-      '/personality/conversations/${Uri.encodeComponent(id)}',
+      '/persona/conversations/${Uri.encodeComponent(id)}',
     );
   }
 
@@ -1092,7 +1115,7 @@ class PersonalityApi {
   /// the count is what actually went.
   Future<int> deleteConversations(List<String> ids) async {
     final resp = await _client.post(
-      '/personality/conversations/batch-delete',
+      '/persona/conversations/batch-delete',
       data: {'ids': ids},
     );
     return _intField(resp.data, 'deleted');
@@ -1102,7 +1125,7 @@ class PersonalityApi {
   /// Returns how many rows were assigned or cleared.
   Future<int> setConversationGroup(List<String> ids, String? groupId) async {
     final resp = await _client.post(
-      '/personality/conversations/group',
+      '/persona/conversations/group',
       data: {'ids': ids, 'group_id': groupId ?? ''},
     );
     return _intField(resp.data, 'updated');
@@ -1110,7 +1133,7 @@ class PersonalityApi {
 
   /// The account's conversation groups, ordered by name.
   Future<List<SnConversationGroup>> listConversationGroups() async {
-    final resp = await _client.get('/personality/conversation-groups');
+    final resp = await _client.get('/persona/conversation-groups');
     final data = resp.data;
     if (data is! List) return const [];
     return [
@@ -1125,7 +1148,7 @@ class PersonalityApi {
     String description = '',
   }) async {
     final resp = await _client.post(
-      '/personality/conversation-groups',
+      '/persona/conversation-groups',
       data: {'name': name, 'description': description},
     );
     final data = resp.data;
@@ -1144,7 +1167,7 @@ class PersonalityApi {
     bool? archived,
   }) async {
     final resp = await _client.patch(
-      '/personality/conversation-groups/${Uri.encodeComponent(id)}',
+      '/persona/conversation-groups/${Uri.encodeComponent(id)}',
       data: {'name': ?name, 'description': ?description, 'archived': ?archived},
     );
     final data = resp.data;
@@ -1158,7 +1181,7 @@ class PersonalityApi {
   /// retention the group granted is released.
   Future<void> deleteConversationGroup(String id) async {
     await _client.delete(
-      '/personality/conversation-groups/${Uri.encodeComponent(id)}',
+      '/persona/conversation-groups/${Uri.encodeComponent(id)}',
     );
   }
 
@@ -1205,7 +1228,7 @@ class PersonalityApi {
   }) async* {
     final selectedModel = model?.trim() ?? '';
     final response = await _streamClient().post<ResponseBody>(
-      '/personality/conversations/${Uri.encodeComponent(conversationId)}/runs',
+      '/persona/conversations/${Uri.encodeComponent(conversationId)}/runs',
       data: {
         'message': message,
         // Async by default: the server accepts the run with a durable winner
@@ -1300,7 +1323,7 @@ class PersonalityApi {
       if (cancelToken?.isCancelled ?? false) return;
       try {
         final response = await _streamClient().get<ResponseBody>(
-          '/personality/conversations/${Uri.encodeComponent(conversationId)}/runs/'
+          '/persona/conversations/${Uri.encodeComponent(conversationId)}/runs/'
           '${Uri.encodeComponent(runId)}/events',
           queryParameters: {if (cursor > 0) 'after': '$cursor'},
           cancelToken: cancelToken,
@@ -1367,7 +1390,7 @@ class PersonalityApi {
   /// today's provider configuration.
   Future<SnConversationUsage> conversationUsage(String conversationId) async {
     final resp = await _client.get(
-      '/personality/conversations/${Uri.encodeComponent(conversationId)}/usage',
+      '/persona/conversations/${Uri.encodeComponent(conversationId)}/usage',
     );
     final data = resp.data;
     if (data is! Map) {
@@ -1402,7 +1425,7 @@ class PersonalityApi {
     List<String> overrides = const [],
   }) async {
     await _client.post(
-      '/personality/conversations/${Uri.encodeComponent(conversationId)}/runs/'
+      '/persona/conversations/${Uri.encodeComponent(conversationId)}/runs/'
       '${Uri.encodeComponent(runId)}/tool-results',
       data: {
         'tool_call_id': toolCallId,
@@ -1421,7 +1444,7 @@ class PersonalityApi {
     CancelToken? cancelToken,
   }) async {
     final resp = await _client.get(
-      '/personality/conversations/${Uri.encodeComponent(conversationId)}/runs/'
+      '/persona/conversations/${Uri.encodeComponent(conversationId)}/runs/'
       '${Uri.encodeComponent(runId)}',
       cancelToken: cancelToken,
     );
@@ -1437,7 +1460,7 @@ class PersonalityApi {
   /// that event drains.
   Future<void> cancelRun(String conversationId, String runId) async {
     await _client.post(
-      '/personality/conversations/${Uri.encodeComponent(conversationId)}/runs/'
+      '/persona/conversations/${Uri.encodeComponent(conversationId)}/runs/'
       '${Uri.encodeComponent(runId)}/cancel',
     );
   }
@@ -1451,7 +1474,7 @@ class PersonalityApi {
     required List<SnAskUserAnswer> answers,
   }) async {
     await _client.post(
-      '/personality/conversations/${Uri.encodeComponent(conversationId)}/runs/'
+      '/persona/conversations/${Uri.encodeComponent(conversationId)}/runs/'
       '${Uri.encodeComponent(runId)}/jobs/${Uri.encodeComponent(jobId)}/answer',
       data: {
         'answers': [for (final answer in answers) answer.toJson()],
@@ -1468,7 +1491,7 @@ class PersonalityApi {
     String reason = '',
   }) async {
     await _client.post(
-      '/personality/conversations/${Uri.encodeComponent(conversationId)}/runs/'
+      '/persona/conversations/${Uri.encodeComponent(conversationId)}/runs/'
       '${Uri.encodeComponent(runId)}/jobs/${Uri.encodeComponent(jobId)}/decision',
       data: {
         'approved': approved,
@@ -1483,7 +1506,7 @@ class PersonalityApi {
     String conversationId,
   ) async {
     final resp = await _client.get(
-      '/personality/conversations/${Uri.encodeComponent(conversationId)}/context',
+      '/persona/conversations/${Uri.encodeComponent(conversationId)}/context',
     );
     final data = resp.data;
     if (data is! Map) {
@@ -1495,15 +1518,15 @@ class PersonalityApi {
   /// Asks the server to compact the thread's context now.
   Future<void> compactConversation(String conversationId) async {
     await _client.post(
-      '/personality/conversations/${Uri.encodeComponent(conversationId)}/compact',
+      '/persona/conversations/${Uri.encodeComponent(conversationId)}/compact',
     );
   }
 
   /// The account-wide inbox, or one agent's inbox when [agentId] is given.
   Future<SnAgentInbox> listAgentInbox({String? agentId}) async {
     final path = agentId == null || agentId.trim().isEmpty
-        ? '/personality/agents/inbox'
-        : '/personality/agents/${Uri.encodeComponent(agentId.trim())}/inbox';
+        ? '/persona/agents/inbox'
+        : '/persona/agents/${Uri.encodeComponent(agentId.trim())}/inbox';
     final resp = await _client.get(path);
     final data = resp.data;
     if (data is! Map) {
@@ -1518,7 +1541,7 @@ class PersonalityApi {
     int offset = 0,
   }) async {
     final resp = await _client.get(
-      '/personality/notifications',
+      '/persona/notifications',
       queryParameters: {
         'take': take,
         'offset': offset,
@@ -1535,7 +1558,7 @@ class PersonalityApi {
 
   Future<SnNotification> markNotificationRead(String id) async {
     final resp = await _client.post(
-      '/personality/notifications/${Uri.encodeComponent(id)}/read',
+      '/persona/notifications/${Uri.encodeComponent(id)}/read',
     );
     final data = resp.data;
     if (data is! Map) {
@@ -1545,7 +1568,7 @@ class PersonalityApi {
   }
 
   Future<SnNotificationPreference> notificationPreference() async {
-    final resp = await _client.get('/personality/notifications/preference');
+    final resp = await _client.get('/persona/notifications/preference');
     final data = resp.data;
     if (data is! Map) return const SnNotificationPreference();
     return SnNotificationPreference.fromJson(Map<String, dynamic>.from(data));
@@ -1556,7 +1579,7 @@ class PersonalityApi {
     String? minPriority,
   }) async {
     final resp = await _client.put(
-      '/personality/notifications/preference',
+      '/persona/notifications/preference',
       data: {
         'enabled': ?enabled,
         if (minPriority != null) 'min_priority': minPriority,
@@ -1584,7 +1607,7 @@ class PersonalityApi {
     bool enabled = true,
   }) async {
     final resp = await _client.post(
-      '/personality/agents',
+      '/persona/agents',
       data: {
         if (id != null && id.trim().isNotEmpty) 'id': id.trim(),
         'name': name,
@@ -1614,7 +1637,7 @@ class PersonalityApi {
     Map<String, dynamic> patch,
   ) async {
     final resp = await _client.patch(
-      '/personality/agents/${Uri.encodeComponent(id)}',
+      '/persona/agents/${Uri.encodeComponent(id)}',
       data: patch,
     );
     final data = resp.data;
@@ -1626,11 +1649,11 @@ class PersonalityApi {
 
   /// Deletes one user-owned agent. System agents are refused by the server.
   Future<void> deleteAgent(String id) async {
-    await _client.delete('/personality/agents/${Uri.encodeComponent(id)}');
+    await _client.delete('/persona/agents/${Uri.encodeComponent(id)}');
   }
 
   Future<List<SnComputeNode>> listComputeNodes() async {
-    final resp = await _client.get('/personality/agent-nodes');
+    final resp = await _client.get('/persona/agent-nodes');
     final data = resp.data;
     if (data is! List) return const [];
     return [
@@ -1640,11 +1663,11 @@ class PersonalityApi {
   }
 
   Future<void> revokeComputeNode(String id) async {
-    await _client.delete('/personality/agent-nodes/${Uri.encodeComponent(id)}');
+    await _client.delete('/persona/agent-nodes/${Uri.encodeComponent(id)}');
   }
 
   Future<SnComputePreference> computePreference() async {
-    final resp = await _client.get('/personality/compute/preference');
+    final resp = await _client.get('/persona/compute/preference');
     final data = resp.data;
     if (data is! Map) return const SnComputePreference();
     return SnComputePreference.fromJson(Map<String, dynamic>.from(data));
@@ -1652,7 +1675,7 @@ class PersonalityApi {
 
   Future<SnComputePreference> setComputePreference(String? nodeId) async {
     final resp = await _client.put(
-      '/personality/compute/preference',
+      '/persona/compute/preference',
       data: {'preferred_node_id': nodeId},
     );
     final data = resp.data;
@@ -1663,7 +1686,7 @@ class PersonalityApi {
   /// Approves a pending `agentd login` pairing code for the signed-in account.
   Future<void> approveComputePairing(String userCode) async {
     await _client.post(
-      '/personality/agent-nodes/pairing/approve',
+      '/persona/agent-nodes/pairing/approve',
       data: {'user_code': userCode.trim().toUpperCase()},
     );
   }
@@ -1671,7 +1694,15 @@ class PersonalityApi {
   /// Reports whether the server holds an active Solar Network OAuth token for
   /// server-side user skills.
   Future<SnSolarOAuthStatus> solarOAuthStatus() async {
-    final resp = await _client.get('/personality/auth/oauth/status');
+    final resp = await _client.get('/persona/auth/oauth/status');
+    final data = resp.data;
+    if (data is! Map) return const SnSolarOAuthStatus();
+    return SnSolarOAuthStatus.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Records the account's acceptance of the current Solar Network AI terms.
+  Future<SnSolarOAuthStatus> acceptSolarOAuthTerms() async {
+    final resp = await _client.post('/persona/auth/oauth/terms');
     final data = resp.data;
     if (data is! Map) return const SnSolarOAuthStatus();
     return SnSolarOAuthStatus.fromJson(Map<String, dynamic>.from(data));
@@ -1684,7 +1715,7 @@ class PersonalityApi {
     List<String>? scopes,
   }) async {
     final resp = await _client.post(
-      '/personality/auth/oauth/start',
+      '/persona/auth/oauth/start',
       data: {
         if (redirectUri != null && redirectUri.trim().isNotEmpty)
           'redirect_uri': redirectUri.trim(),
@@ -1706,7 +1737,7 @@ class PersonalityApi {
     String? redirectUri,
   }) async {
     final resp = await _client.post(
-      '/personality/auth/oauth/exchange',
+      '/persona/auth/oauth/exchange',
       data: {
         'code': code.trim(),
         if (codeVerifier != null && codeVerifier.trim().isNotEmpty)
@@ -1722,13 +1753,13 @@ class PersonalityApi {
 
   /// Disconnects and deletes the server's saved Solar Network OAuth token.
   Future<void> disconnectSolarOAuth() async {
-    await _client.delete('/personality/auth/oauth');
+    await _client.delete('/persona/auth/oauth');
   }
 
   /// Reads the account's write-tool approval policy (`always_ask`,
   /// `auto_review`, or `always_allow`) and per-skill overrides.
   Future<SnToolApprovalPreference> toolApprovalPreference() async {
-    final resp = await _client.get('/personality/tools/approval-preference');
+    final resp = await _client.get('/persona/tools/approval-preference');
     final data = resp.data;
     if (data is! Map) return const SnToolApprovalPreference();
     return SnToolApprovalPreference.fromJson(Map<String, dynamic>.from(data));
@@ -1740,7 +1771,7 @@ class PersonalityApi {
     Map<String, String>? skillModes,
   }) async {
     final resp = await _client.put(
-      '/personality/tools/approval-preference',
+      '/persona/tools/approval-preference',
       data: {
         'mode': mode,
         'skill_modes': ?skillModes,

@@ -21,22 +21,22 @@ class _LedgerAdapter implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
 
   final Map<String, Object> routes = {
-    'GET /personality/web/search/engines': {
+    'GET /persona/web/search/engines': {
       'currency': 'golds',
       'engines': [
         {'id': 'tavily', 'price': '0.50000000'},
         {'id': 'duckduckgo', 'free': true},
       ],
     },
-    'GET /personality/web/search/preference': {
+    'GET /persona/web/search/preference': {
       'engine': 'tavily',
       'currency': 'golds',
     },
-    'PUT /personality/web/search/preference': {
+    'PUT /persona/web/search/preference': {
       'engine': 'tavily',
       'currency': 'golds',
     },
-    'GET /personality/billing/me/ledger/summary': {
+    'GET /persona/billing/me/ledger/summary': {
       'entries': 2,
       'by_action': [
         {
@@ -93,7 +93,7 @@ class _LedgerAdapter implements HttpClientAdapter {
         },
       ],
     },
-    'GET /personality/billing/me/ledger': [
+    'GET /persona/billing/me/ledger': [
       {
         'id': 'led-1',
         'action': 'generation',
@@ -212,7 +212,7 @@ void main() {
     expect(find.text('Device: web-1'), findsOneWidget);
 
     final ledger = adapter.requestsTo(
-      '/personality/billing/me/ledger',
+      '/persona/billing/me/ledger',
     ).toList();
     expect(ledger.last.queryParameters['device_id'], 'web-1');
     expect(
@@ -223,7 +223,7 @@ void main() {
     // The breakdown is the overview the filter is chosen from, so narrowing the
     // list must not narrow it: only the list is asked for the device.
     final summary = adapter.requestsTo(
-      '/personality/billing/me/ledger/summary',
+      '/persona/billing/me/ledger/summary',
     ).toList();
     expect(summary.last.queryParameters.containsKey('device_id'), isFalse);
 
@@ -270,7 +270,7 @@ void main() {
     await tester.tap(find.text('duckduckgo'));
     await tester.pumpAndSettle();
 
-    final put = adapter.requestsTo('/personality/web/search/preference')
+    final put = adapter.requestsTo('/persona/web/search/preference')
         .where((options) => options.method == 'PUT')
         .toList();
     expect(put, hasLength(1));

@@ -16,6 +16,7 @@ import 'package:persynth/plugins/plugin.dart';
 import 'package:persynth/plugins/plugin_host.dart';
 import 'package:persynth/plugins/script_tools_api.dart';
 import 'package:persynth/router.dart';
+import 'package:persynth/shared/overlay.dart';
 import 'package:persynth/shared/app_update.dart';
 import 'package:persynth/shared/desktop_window_service.dart';
 import 'package:persynth/shared/user_agent.dart';
@@ -121,13 +122,6 @@ Future<void> main(List<String> args) async {
     );
   }
 }
-
-/// The overlay every island surface is inserted into: the sheets and the
-/// snackbars `island_ui_foundation` draws reach it through a static it is
-/// configured with, so a snackbar raised outside a widget tree — the shared
-/// elevation flow's own confirmation, this app's error reporter — still lands
-/// on screen. Solian and SolWatt configure the same key the same way.
-final globalOverlay = GlobalKey<OverlayState>();
 
 class MyApp extends StatelessWidget {
   MyApp({

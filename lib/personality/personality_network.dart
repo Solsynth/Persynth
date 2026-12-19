@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:persynth/auth/solar_auth_controller.dart';
 import 'package:persynth/auth/solar_auth_service.dart';
+import 'package:persynth/personality/ai_authorization.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_service.dart';
 import 'package:persynth/shared/user_agent.dart';
@@ -141,7 +144,7 @@ Dio buildPersonalityApiDio({
 /// The authenticated Dio the Personality API talks to.
 final personalityApiClientProvider = Provider<Dio>((ref) {
   final serverUrl = ref.watch(personalityServerUrlProvider);
-  return buildPersonalityApiDio(
+  final dio = buildPersonalityApiDio(
     serverUrl: serverUrl,
     auth: ref.watch(solarAuthProvider),
     onAuthExpired: () {
@@ -149,6 +152,23 @@ final personalityApiClientProvider = Provider<Dio>((ref) {
     },
     userAgent: () => ref.read(userAgentProvider).value,
   );
+  dio.interceptors.add(
+    InterceptorsWrapper(
+      onError: (error, handler) {
+        if (isAIAuthorizationRequired(error)) {
+          unawaited(
+            maybePromptPersynthAIAuthorization(
+              prefs: ref.read(sharedPreferencesProvider),
+              dio: dio,
+              request: AIAuthorizationRequest.fromError(error),
+            ),
+          );
+        }
+        handler.next(error);
+      },
+    ),
+  );
+  return dio;
 });
 
 /// The conversation/run client used by the chat controller and screens.

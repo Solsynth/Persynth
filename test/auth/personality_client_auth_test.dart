@@ -86,7 +86,7 @@ void main() {
     );
     dio.httpClientAdapter = adapter;
 
-    final response = await dio.get('/personality/agents');
+    final response = await dio.get('/persona/agents');
 
     expect(response.statusCode, 200);
     expect(adapter.requests, hasLength(2));
@@ -113,7 +113,7 @@ void main() {
       dio.httpClientAdapter = adapter;
 
       await expectLater(
-        dio.get('/personality/agents'),
+        dio.get('/persona/agents'),
         throwsA(
           isA<DioException>().having(
             (e) => e.response?.statusCode,
@@ -172,7 +172,7 @@ void main() {
     dio.httpClientAdapter = adapter;
 
     await expectLater(
-      dio.get('/personality/agents'),
+      dio.get('/persona/agents'),
       throwsA(isA<DioException>()),
     );
     expect(adapter.requests, hasLength(1));

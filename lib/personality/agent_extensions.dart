@@ -524,7 +524,7 @@ class SnConversationContext {
       );
 }
 
-/// The accepted async run returned by `POST /personality/conversations/:id/runs`.
+/// The accepted async run returned by `POST /persona/conversations/:id/runs`.
 @immutable
 class SnSubmittedRun {
   const SnSubmittedRun({
@@ -595,7 +595,7 @@ class SnConversationRun {
 }
 
 /// Connection status of the user's server-side Solar Network OAuth token
-/// (`GET /personality/auth/oauth/status`).
+/// (`GET /persona/auth/oauth/status`).
 @immutable
 class SnSolarOAuthStatus {
   const SnSolarOAuthStatus({
@@ -607,6 +607,9 @@ class SnSolarOAuthStatus {
     this.hasRefresh = false,
     this.configured = false,
     this.updatedAt,
+    this.termsAccepted = false,
+    this.termsVersion = '',
+    this.termsUrl = '',
   });
 
   final bool connected;
@@ -617,6 +620,9 @@ class SnSolarOAuthStatus {
   final bool hasRefresh;
   final bool configured;
   final DateTime? updatedAt;
+  final bool termsAccepted;
+  final String termsVersion;
+  final String termsUrl;
 
   factory SnSolarOAuthStatus.fromJson(Map<String, dynamic> json) {
     final rawScopes = json['scopes'];
@@ -635,12 +641,15 @@ class SnSolarOAuthStatus {
       hasRefresh: json['has_refresh'] == true,
       configured: json['configured'] == true,
       updatedAt: _extDate(json['updated_at']),
+      termsAccepted: json['terms_accepted'] == true,
+      termsVersion: _extString(json['terms_version']),
+      termsUrl: _extString(json['terms_url']),
     );
   }
 }
 
 /// Result of starting a server-side OAuth PKCE handshake
-/// (`POST /personality/auth/oauth/start`).
+/// (`POST /persona/auth/oauth/start`).
 @immutable
 class SnSolarOAuthStart {
   const SnSolarOAuthStart({
@@ -673,7 +682,7 @@ class SnSolarOAuthStart {
 }
 
 /// Account-level approval policy for server-side write tools
-/// (`GET/PUT /personality/tools/approval-preference`).
+/// (`GET/PUT /persona/tools/approval-preference`).
 @immutable
 class SnToolApprovalPreference {
   const SnToolApprovalPreference({

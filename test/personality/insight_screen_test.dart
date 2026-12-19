@@ -1769,7 +1769,7 @@ double _contrastRatio(Color a, Color b) {
 
 /// A server refusal of the request the app was authenticated for.
 DioException _forbidden() {
-  final options = RequestOptions(path: '/personality/conversations/c1/runs');
+  final options = RequestOptions(path: '/persona/conversations/c1/runs');
   return DioException(
     requestOptions: options,
     response: Response(requestOptions: options, statusCode: 403),

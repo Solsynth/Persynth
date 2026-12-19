@@ -34,7 +34,7 @@ void main() {
 
     expect(
       request.url.toString(),
-      endsWith('/personality/v1/chat/completions'),
+      endsWith('/persona/v1/chat/completions'),
     );
     expect(request.headers['authorization'], 'Bearer token-123');
     expect(request.headers['User-Agent'], 'Persynth/test');

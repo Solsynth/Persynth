@@ -424,5 +424,14 @@
   "serverSkillAgenda": "日程",
   "serverSkillRitual": "每日签到",
   "serverSkillMail": "邮件",
-  "serverSkillBoards": "看板"
+  "serverSkillBoards": "看板",
+  "serverOAuthTermsRequired": "请同意使用条款以使用 AI 功能",
+  "serverTermsTitle": "授权 Solar Network AI",
+  "serverTermsDescription": "Solar Network AI 功能由 Persona 提供。请授权 Persona 应用以便计费，并同意使用条款后继续。",
+  "serverTermsOpen": "阅读使用条款",
+  "serverTermsAgree": "我已阅读并同意使用条款。",
+  "serverTermsAuthorize": "授权",
+  "serverTermsNotNow": "暂不",
+  "serverTermsAccept": "同意条款",
+  "serverTermsMissingUrl": "服务器未返回授权链接。"
 }

@@ -260,7 +260,7 @@ void main() {
     server.listen((request) async {
       final path = request.uri.path;
       if (request.method == 'POST' &&
-          path == '/personality/conversations/c1/runs') {
+          path == '/persona/conversations/c1/runs') {
         final raw = await utf8.decoder.bind(request).join();
         postedBodies.add(Map<String, dynamic>.from(jsonDecode(raw) as Map));
         request.response
@@ -282,7 +282,7 @@ void main() {
         return;
       }
       if (request.method == 'GET' &&
-          path == '/personality/conversations/c1/runs/r1/events') {
+          path == '/persona/conversations/c1/runs/r1/events') {
         eventCalls++;
         eventRequests.add(request);
         request.response.headers.contentType = ContentType(
@@ -306,7 +306,7 @@ void main() {
         return;
       }
       if (request.method == 'GET' &&
-          path == '/personality/conversations/c1/runs/r1') {
+          path == '/persona/conversations/c1/runs/r1') {
         request.response
           ..statusCode = 200
           ..headers.contentType = ContentType.json
@@ -366,7 +366,7 @@ void main() {
     () async {
       final adapter = _RecordingAdapter((options) {
         final path = options.path;
-        if (path == '/personality/agents/inbox') {
+        if (path == '/persona/agents/inbox') {
           return {
             'counts': {'questions': 1, 'approvals': 2, 'notifications': 3},
             'items': [
@@ -394,7 +394,7 @@ void main() {
             ],
           };
         }
-        if (path == '/personality/conversations') {
+        if (path == '/persona/conversations') {
           return {
             'id': 'main-1',
             'agent_id': 'a1',
@@ -403,10 +403,10 @@ void main() {
             'model': 'p/m',
           };
         }
-        if (path == '/personality/notifications/preference') {
+        if (path == '/persona/notifications/preference') {
           return {'enabled': false, 'min_priority': 'urgent'};
         }
-        if (path == '/personality/agent-nodes') {
+        if (path == '/persona/agent-nodes') {
           return [
             {
               'id': 'nd_1',
@@ -420,10 +420,10 @@ void main() {
             },
           ];
         }
-        if (path == '/personality/compute/preference') {
+        if (path == '/persona/compute/preference') {
           return {'preferred_node_id': 'nd_1'};
         }
-        if (path == '/personality/agents') {
+        if (path == '/persona/agents') {
           return {
             'id': 'usr_1',
             'name': 'Researcher',
@@ -435,7 +435,7 @@ void main() {
             'owner_account_id': 'acct',
           };
         }
-        if (path == '/personality/agents/usr_1') {
+        if (path == '/persona/agents/usr_1') {
           return {
             'id': 'usr_1',
             'name': 'Renamed',
@@ -446,7 +446,7 @@ void main() {
             'owner_account_id': 'acct',
           };
         }
-        if (path == '/personality/notifications/nt_1/read') {
+        if (path == '/persona/notifications/nt_1/read') {
           return {
             'id': 'nt_1',
             'title': 'Hi',
@@ -454,7 +454,7 @@ void main() {
             'status': 'read',
           };
         }
-        if (path == '/personality/conversations/c1/context') {
+        if (path == '/persona/conversations/c1/context') {
           return {
             'thread_id': 'c1',
             'model': 'p/m',
@@ -492,7 +492,7 @@ void main() {
       expect(main.model, 'p/m');
       final createMain = adapter.requests.last;
       expect(createMain.method, 'POST');
-      expect(createMain.path, '/personality/conversations');
+      expect(createMain.path, '/persona/conversations');
       expect(createMain.data, {'agent_id': 'a1', 'kind': 'main', 'title': ''});
 
       await api.answerRunJob(
@@ -506,7 +506,7 @@ void main() {
       final answerRequest = adapter.requests.last;
       expect(
         answerRequest.path,
-        '/personality/conversations/c1/runs/r1/jobs/j1/answer',
+        '/persona/conversations/c1/runs/r1/jobs/j1/answer',
       );
       expect(answerRequest.data, {
         'answers': [
@@ -527,7 +527,7 @@ void main() {
       );
       expect(
         adapter.requests.last.path,
-        '/personality/conversations/c1/runs/r1/jobs/j2/decision',
+        '/persona/conversations/c1/runs/r1/jobs/j2/decision',
       );
       expect(adapter.requests.last.data, {
         'approved': true,
@@ -537,7 +537,7 @@ void main() {
       await api.cancelRun('c1', 'r1');
       expect(
         adapter.requests.last.path,
-        '/personality/conversations/c1/runs/r1/cancel',
+        '/persona/conversations/c1/runs/r1/cancel',
       );
       expect(adapter.requests.last.method, 'POST');
 
@@ -551,7 +551,7 @@ void main() {
       expect(adapter.requests.last.method, 'PUT');
       expect(
         adapter.requests.last.path,
-        '/personality/notifications/preference',
+        '/persona/notifications/preference',
       );
       expect(adapter.requests.last.data, {
         'enabled': true,
@@ -562,7 +562,7 @@ void main() {
       expect(note.isRead, isTrue);
       expect(
         adapter.requests.last.path,
-        '/personality/notifications/nt_1/read',
+        '/persona/notifications/nt_1/read',
       );
 
       final created = await api.createAgent(
@@ -576,7 +576,7 @@ void main() {
       expect(created.resolvedDefaultModel, 'p/m');
       final createAgentRequest = adapter.requests.last;
       expect(createAgentRequest.method, 'POST');
-      expect(createAgentRequest.path, '/personality/agents');
+      expect(createAgentRequest.path, '/persona/agents');
       expect(createAgentRequest.data['default_model'], 'p/m');
 
       final updated = await api.updateAgent('usr_1', {
@@ -587,11 +587,11 @@ void main() {
       expect(updated.name, 'Renamed');
       expect(updated.enabled, isFalse);
       expect(adapter.requests.last.method, 'PATCH');
-      expect(adapter.requests.last.path, '/personality/agents/usr_1');
+      expect(adapter.requests.last.path, '/persona/agents/usr_1');
 
       await api.deleteAgent('usr_1');
       expect(adapter.requests.last.method, 'DELETE');
-      expect(adapter.requests.last.path, '/personality/agents/usr_1');
+      expect(adapter.requests.last.path, '/persona/agents/usr_1');
 
       final nodes = await api.listComputeNodes();
       expect(nodes.single.name, 'build-box');
@@ -602,7 +602,7 @@ void main() {
       await api.approveComputePairing('abcd1234');
       expect(
         adapter.requests.last.path,
-        '/personality/agent-nodes/pairing/approve',
+        '/persona/agent-nodes/pairing/approve',
       );
       expect(adapter.requests.last.data, {'user_code': 'ABCD1234'});
 
@@ -610,7 +610,7 @@ void main() {
       expect(computePreference.preferredNodeId, 'nd_1');
       await api.setComputePreference(null);
       expect(adapter.requests.last.method, 'PUT');
-      expect(adapter.requests.last.path, '/personality/compute/preference');
+      expect(adapter.requests.last.path, '/persona/compute/preference');
       expect(adapter.requests.last.data, {'preferred_node_id': null});
 
       final context = await api.conversationContext('c1');
@@ -624,7 +624,7 @@ void main() {
       expect(adapter.requests.last.method, 'POST');
       expect(
         adapter.requests.last.path,
-        '/personality/conversations/c1/compact',
+        '/persona/conversations/c1/compact',
       );
     },
   );

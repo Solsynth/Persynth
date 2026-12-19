@@ -59,7 +59,7 @@ void main() {
         .drain<void>();
 
     final body = server.bodies.single;
-    expect(server.paths.single, '/personality/conversations/c1/runs');
+    expect(server.paths.single, '/persona/conversations/c1/runs');
     expect(body['reasoning_effort'], 'high');
     expect(body.containsKey('disable_reasoning'), isFalse);
   });

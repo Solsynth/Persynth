@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import 'package:persynth/personality/ai_authorization.dart';
 import 'package:persynth/personality/interaction_providers.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
@@ -49,24 +49,18 @@ class ServerToolsCard extends HookConsumerWidget {
     Future<void> connectOAuth() async {
       busy.value = true;
       try {
-        final started = await ref.read(personalityApiProvider).startSolarOAuth();
-        final uri = Uri.tryParse(started.authorizationUrl);
-        if (uri == null) {
-          throw const PersonalityException('Server returned an invalid OAuth URL.');
-        }
-        final launched = await launchUrl(
-          uri,
-          mode: LaunchMode.externalApplication,
+        await maybePromptPersynthAIAuthorization(
+          prefs: ref.read(sharedPreferencesProvider),
+          dio: ref.read(personalityApiClientProvider),
+          request: AIAuthorizationRequest(
+            termsUrl: oauth.termsUrl.isEmpty
+                ? kDefaultAITermsUrl
+                : oauth.termsUrl,
+            termsVersion: oauth.termsVersion,
+          ),
+          force: true,
         );
-        if (!launched && context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('serverOAuthLaunchFailed'.tr())),
-          );
-        } else if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('serverOAuthBrowserOpened'.tr())),
-          );
-        }
+        ref.invalidate(solarOAuthStatusProvider);
       } catch (error) {
         if (context.mounted) {
           ScaffoldMessenger.of(
@@ -123,6 +117,9 @@ class ServerToolsCard extends HookConsumerWidget {
         return 'serverOAuthNeedsReauth'.tr();
       }
       if (oauth.connected) {
+        if (!oauth.termsAccepted) {
+          return 'serverOAuthTermsRequired'.tr();
+        }
         if (oauth.scopes.isNotEmpty) {
           return 'serverOAuthConnectedScopes'.tr(
             namedArgs: {'scopes': oauth.scopes.join(', ')},
@@ -171,17 +168,19 @@ class ServerToolsCard extends HookConsumerWidget {
                   TextButton(
                     onPressed: busy.value ? null : disconnectOAuth,
                     child: Text('disconnect'.tr()),
-                  )
-                else
+                  ),
+                if (!oauth.connected || !oauth.termsAccepted)
                   FilledButton.tonal(
                     onPressed:
                         (busy.value || (!oauth.configured && !oauth.needsReauth))
                         ? null
                         : connectOAuth,
                     child: Text(
-                      oauth.needsReauth
+                      !oauth.connected && oauth.needsReauth
                           ? 'reconnect'.tr()
-                          : 'connect'.tr(),
+                          : (oauth.connected
+                                ? 'serverTermsAccept'.tr()
+                                : 'connect'.tr()),
                     ),
                   ),
               ],

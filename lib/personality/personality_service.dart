@@ -37,7 +37,7 @@ class PersonalityCoreService {
     return token.trim();
   }
 
-  static const productionBaseUrl = 'https://api.solian.app/personality';
+  static const productionBaseUrl = 'https://api.solian.app/persona';
 
   static const productionDriveBaseUrl = 'https://api.solian.app/drive';
 
