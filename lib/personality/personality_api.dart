@@ -3,9 +3,12 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:persynth/personality/agent_extensions.dart';
 import 'package:persynth/personality/local_tool.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+export 'package:persynth/personality/agent_extensions.dart';
 
 part 'personality_api.g.dart';
 
@@ -19,33 +22,87 @@ class SnPersonalityAgent {
   final String id;
   final String name;
   final String? description;
+
+  /// Legacy config field, kept for older servers. New servers publish the
+  /// optional convenience default under `default_model`.
   final String? model;
+  final String? defaultModel;
   final List<String> abilities;
   final String? systemPrompt;
   final bool enabled;
+  final bool hidden;
+  final String? ownerAccountId;
+  final String source;
+  final double? temperature;
+  final double? topP;
+  final int? maxCompletionTokens;
+  final int? chatMaxCompletionTokens;
+  final bool? disableThinking;
 
   const SnPersonalityAgent({
     required this.id,
     required this.name,
     this.description,
     this.model,
+    this.defaultModel,
     this.abilities = const [],
     this.systemPrompt,
     this.enabled = false,
+    this.hidden = false,
+    this.ownerAccountId,
+    this.source = '',
+    this.temperature,
+    this.topP,
+    this.maxCompletionTokens,
+    this.chatMaxCompletionTokens,
+    this.disableThinking,
   });
 
-  factory SnPersonalityAgent.fromJson(Map<String, dynamic> json) =>
-      SnPersonalityAgent(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        description: json['description']?.toString(),
-        model: json['model']?.toString(),
-        abilities:
-            (json['abilities'] as List?)?.map((e) => e.toString()).toList() ??
-            const [],
-        systemPrompt: json['system_prompt']?.toString(),
-        enabled: json['enabled'] is bool ? json['enabled'] : false,
-      );
+  /// Whether this agent belongs to the signed-in user and can be edited or
+  /// deleted through the public agent endpoints.
+  bool get isUserOwned =>
+      source == 'user' ||
+      (ownerAccountId != null && ownerAccountId!.isNotEmpty);
+
+  /// The model a new conversation defaults to, when the agent names one.
+  String? get resolvedDefaultModel {
+    final preferred = defaultModel?.trim() ?? '';
+    if (preferred.isNotEmpty) return preferred;
+    final legacy = model?.trim() ?? '';
+    return legacy.isEmpty ? null : legacy;
+  }
+
+  factory SnPersonalityAgent.fromJson(Map<String, dynamic> json) {
+    final rawAgents = json['abilities'];
+    final abilities = rawAgents is List
+        ? rawAgents.map((e) => e.toString()).toList()
+        : const <String>[];
+    final defaultModel = json['default_model']?.toString().trim();
+    final legacyModel = json['model']?.toString().trim();
+    return SnPersonalityAgent(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      description: json['description']?.toString(),
+      model: legacyModel == null || legacyModel.isEmpty ? null : legacyModel,
+      defaultModel: defaultModel == null || defaultModel.isEmpty
+          ? null
+          : defaultModel,
+      abilities: abilities,
+      systemPrompt: json['system_prompt']?.toString(),
+      enabled: json['enabled'] is bool ? json['enabled'] : false,
+      hidden: json['hidden'] == true,
+      ownerAccountId: json['owner_account_id']?.toString(),
+      source: json['source']?.toString() ?? '',
+      temperature: (json['temperature'] as num?)?.toDouble(),
+      topP: (json['top_p'] as num?)?.toDouble(),
+      maxCompletionTokens: (json['max_completion_tokens'] as num?)?.toInt(),
+      chatMaxCompletionTokens: (json['chat_max_completion_tokens'] as num?)
+          ?.toInt(),
+      disableThinking: json['disable_thinking'] is bool
+          ? json['disable_thinking'] as bool
+          : null,
+    );
+  }
 }
 
 /// One capability the client can load on request.
@@ -63,10 +120,7 @@ class SnClientSkill {
   /// One line describing the capability, in the third person.
   final String description;
 
-  Map<String, dynamic> toJson() => {
-    'name': name,
-    'description': description,
-  };
+  Map<String, dynamic> toJson() => {'name': name, 'description': description};
 }
 
 /// One persisted thread (`GET /personality/conversations`), newest first.
@@ -81,16 +135,29 @@ class SnPersonalityConversation {
   /// ungrouped. A thread belongs to at most one group.
   final String? groupId;
 
+  /// `thread` for an ordinary conversation, `main` for an agent's persistent
+  /// default conversation. Older servers omit it, which reads as `thread`.
+  final String kind;
+
+  /// The thread-level model override persisted by the server, if any.
+  final String? model;
+
   const SnPersonalityConversation({
     required this.id,
     required this.agentId,
     required this.title,
     this.lastMessageAt,
     this.groupId,
+    this.kind = 'thread',
+    this.model,
   });
+
+  bool get isMain => kind == 'main';
 
   factory SnPersonalityConversation.fromJson(Map<String, dynamic> json) {
     final groupId = json['group_id']?.toString();
+    final rawKind = json['kind']?.toString().trim().toLowerCase() ?? '';
+    final model = json['model']?.toString().trim() ?? '';
     return SnPersonalityConversation(
       id: json['id']?.toString() ?? '',
       agentId: json['agent_id']?.toString() ?? '',
@@ -99,6 +166,8 @@ class SnPersonalityConversation {
         json['last_message_at']?.toString() ?? '',
       )?.toLocal(),
       groupId: groupId == null || groupId.isEmpty ? null : groupId,
+      kind: rawKind == 'main' ? 'main' : 'thread',
+      model: model.isEmpty ? null : model,
     );
   }
 }
@@ -378,7 +447,9 @@ class SnConversationUsage {
         inputTokens: _usageInt(json['input_tokens']),
         outputTokens: _usageInt(json['output_tokens']),
         totalTokens: _usageInt(json['total_tokens']),
-        peakContextUsedTokens: _positiveOrNull(json['peak_context_used_tokens']),
+        peakContextUsedTokens: _positiveOrNull(
+          json['peak_context_used_tokens'],
+        ),
         contextWindowTokens: _positiveOrNull(json['context_window_tokens']),
       );
 }
@@ -411,9 +482,21 @@ int _intField(dynamic data, String key) {
 // Run events — the `POST /personality/conversations/:id/runs` SSE grammar
 // ---------------------------------------------------------------------------
 
-/// One event of a streamed assistant turn.
+/// One event of a streamed or durable assistant turn.
 sealed class PersonalityRunEvent {
   const PersonalityRunEvent();
+}
+
+/// Client-side marker emitted when the server accepts an async run, before
+/// event tailing begins. Not a wire event.
+class PersonalityRunStarted extends PersonalityRunEvent {
+  const PersonalityRunStarted(this.runId);
+  final String runId;
+}
+
+class PersonalityRunAttemptStarted extends PersonalityRunEvent {
+  const PersonalityRunAttemptStarted(this.attempt);
+  final int attempt;
 }
 
 class PersonalityMessageDelta extends PersonalityRunEvent {
@@ -444,12 +527,14 @@ class PersonalityToolCallStarted extends PersonalityRunEvent {
 class PersonalityToolCallClient extends PersonalityRunEvent {
   const PersonalityToolCallClient({
     required this.runId,
+    this.jobId = '',
     required this.id,
     required this.name,
     required this.arguments,
   });
 
   final String runId;
+  final String jobId;
   final String id;
   final String name;
   final Map<String, dynamic> arguments;
@@ -457,22 +542,93 @@ class PersonalityToolCallClient extends PersonalityRunEvent {
 
 class PersonalityToolCallCompleted extends PersonalityRunEvent {
   const PersonalityToolCallCompleted({
+    this.runId = '',
+    this.jobId = '',
     required this.id,
     required this.name,
     required this.arguments,
     required this.result,
   });
 
+  final String runId;
+  final String jobId;
   final String id;
   final String name;
   final Map<String, dynamic> arguments;
   final String result;
 }
 
+class PersonalityToolCallInterrupted extends PersonalityRunEvent {
+  const PersonalityToolCallInterrupted({
+    required this.runId,
+    required this.jobId,
+    required this.id,
+    required this.name,
+    required this.error,
+  });
+
+  final String runId;
+  final String jobId;
+  final String id;
+  final String name;
+  final String error;
+}
+
+/// Live output from a server or user-node tool (stdout/stderr/log lines).
+class PersonalityToolOutput extends PersonalityRunEvent {
+  const PersonalityToolOutput({
+    required this.runId,
+    required this.jobId,
+    required this.stream,
+    required this.delta,
+  });
+
+  final String runId;
+  final String jobId;
+  final String stream;
+  final String delta;
+}
+
+/// A user-node tool wants approval before it runs.
+class PersonalityToolApprovalRequired extends PersonalityRunEvent {
+  const PersonalityToolApprovalRequired({
+    required this.runId,
+    required this.jobId,
+    required this.id,
+    required this.name,
+    required this.arguments,
+    this.reason = '',
+  });
+
+  final String runId;
+  final String jobId;
+  final String id;
+  final String name;
+  final Map<String, dynamic> arguments;
+  final String reason;
+}
+
+/// A durable job paused for human input. For `kind == question`, [request]
+/// carries the normalized `ask_user` questions.
+class PersonalityRunAwaitingInput extends PersonalityRunEvent {
+  const PersonalityRunAwaitingInput({
+    required this.runId,
+    required this.jobId,
+    required this.kind,
+    this.request,
+  });
+
+  final String runId;
+  final String jobId;
+  final String kind;
+  final Map<String, dynamic>? request;
+}
+
 /// The persisted assistant text; the authoritative version of the deltas.
 class PersonalityRunCompleted extends PersonalityRunEvent {
-  const PersonalityRunCompleted(this.content);
+  const PersonalityRunCompleted(this.content, {this.messageId = ''});
   final String content;
+  final String messageId;
 }
 
 /// What the finished run spent, reported after its text.
@@ -487,6 +643,11 @@ class PersonalityUsageReported extends PersonalityRunEvent {
 class PersonalityRunFailed extends PersonalityRunEvent {
   const PersonalityRunFailed(this.error);
   final String error;
+}
+
+class PersonalityRunCanceled extends PersonalityRunEvent {
+  const PersonalityRunCanceled({required this.runId});
+  final String runId;
 }
 
 /// A Personality request failed; [message] is server-authored when available.
@@ -526,23 +687,185 @@ bool isPersonalityUnauthorized(Object error) {
   return false;
 }
 
-/// Parses the run endpoint's `text/event-stream` framing into events.
+/// One frame of a durable run SSE stream, with its global cursor id and the
+/// typed event the UI understands (null for machine-only events).
+@immutable
+class PersonalityRunEventRecord {
+  const PersonalityRunEventRecord({
+    this.id,
+    required this.type,
+    required this.data,
+    this.event,
+  });
+
+  final int? id;
+  final String type;
+  final Map<String, dynamic> data;
+  final PersonalityRunEvent? event;
+}
+
+String _rawToString(dynamic value, [String fallback = '']) {
+  if (value == null) return fallback;
+  if (value is String) return value;
+  if (value is Map || value is List) {
+    try {
+      return jsonEncode(value);
+    } catch (_) {
+      return value.toString();
+    }
+  }
+  return value.toString();
+}
+
+PersonalityRunEvent? _eventFromRecord(
+  String? event,
+  Map<String, dynamic> json,
+) {
+  switch (event) {
+    case 'run.attempt_started':
+      final attempt = json['attempt'];
+      final value = attempt is int
+          ? attempt
+          : int.tryParse(attempt?.toString() ?? '');
+      return value == null ? null : PersonalityRunAttemptStarted(value);
+    case 'message.delta':
+      final delta = json['delta'];
+      return delta is String && delta.isNotEmpty
+          ? PersonalityMessageDelta(delta)
+          : null;
+    case 'reasoning.delta':
+      final delta = json['delta'];
+      return delta is String && delta.isNotEmpty
+          ? PersonalityReasoningDelta(delta)
+          : null;
+    case 'tool_call.delta':
+      final name = json['name'];
+      if (name is! String || name.isEmpty) return null;
+      return PersonalityToolCallStarted(
+        id: json['id']?.toString() ?? '',
+        name: name,
+        arguments: parsePersonalityToolArguments(json['arguments']),
+      );
+    case 'tool_call.client':
+      final name = json['name'];
+      final id = json['id']?.toString() ?? '';
+      final runId = json['run_id']?.toString() ?? '';
+      if (name is! String || name.isEmpty || id.isEmpty || runId.isEmpty) {
+        return null;
+      }
+      return PersonalityToolCallClient(
+        runId: runId,
+        jobId: json['job_id']?.toString() ?? '',
+        id: id,
+        name: name,
+        arguments: parsePersonalityToolArguments(json['arguments']),
+      );
+    case 'tool_call.approval_required':
+      final name = json['name'];
+      final id = json['id']?.toString() ?? '';
+      final runId = json['run_id']?.toString() ?? '';
+      final jobId = json['job_id']?.toString() ?? '';
+      if (name is! String || name.isEmpty || id.isEmpty || jobId.isEmpty) {
+        return null;
+      }
+      return PersonalityToolApprovalRequired(
+        runId: runId,
+        jobId: jobId,
+        id: id,
+        name: name,
+        arguments: parsePersonalityToolArguments(json['arguments']),
+        reason: json['reason']?.toString() ?? '',
+      );
+    case 'tool_call.output':
+      final delta = json['delta'];
+      if (delta is! String || delta.isEmpty) return null;
+      return PersonalityToolOutput(
+        runId: json['run_id']?.toString() ?? '',
+        jobId: json['job_id']?.toString() ?? '',
+        stream: json['stream']?.toString() ?? 'log',
+        delta: delta,
+      );
+    case 'tool_call.completed':
+      final name = json['name'];
+      final result = json['result'];
+      if (name is! String || name.isEmpty || result == null) return null;
+      return PersonalityToolCallCompleted(
+        runId: json['run_id']?.toString() ?? '',
+        jobId: json['job_id']?.toString() ?? '',
+        id: json['id']?.toString() ?? '',
+        name: name,
+        arguments: parsePersonalityToolArguments(json['arguments']),
+        result: _rawToString(result),
+      );
+    case 'tool_call.interrupted':
+      final name = json['name'];
+      if (name is! String || name.isEmpty) return null;
+      return PersonalityToolCallInterrupted(
+        runId: json['run_id']?.toString() ?? '',
+        jobId: json['job_id']?.toString() ?? '',
+        id: json['id']?.toString() ?? '',
+        name: name,
+        error: json['error']?.toString() ?? 'tool interrupted',
+      );
+    case 'run.awaiting_input':
+      final kind = json['kind']?.toString() ?? '';
+      final jobId = json['job_id']?.toString() ?? '';
+      if (kind.isEmpty || jobId.isEmpty) return null;
+      final rawRequest = json['request'];
+      final request = rawRequest is Map
+          ? Map<String, dynamic>.from(rawRequest)
+          : null;
+      return PersonalityRunAwaitingInput(
+        runId: json['run_id']?.toString() ?? '',
+        jobId: jobId,
+        kind: kind,
+        request: request,
+      );
+    case 'message.completed':
+      final content = json['content'];
+      if (content is! String || content.trim().isEmpty) return null;
+      return PersonalityRunCompleted(
+        content.trim(),
+        messageId: json['message_id']?.toString() ?? '',
+      );
+    case 'run.completed':
+      final usage = SnRunUsage.fromJson(json['usage']);
+      return usage == null ? null : PersonalityUsageReported(usage);
+    case 'run.failed':
+      final error = json['error'];
+      return PersonalityRunFailed(
+        error is String && error.isNotEmpty
+            ? error
+            : 'Conversation run failed.',
+      );
+    case 'run.canceled':
+      return PersonalityRunCanceled(runId: json['run_id']?.toString() ?? '');
+    default:
+      return null;
+  }
+}
+
+/// Parses `text/event-stream` bytes into cursor-aware records.
 ///
-/// `event:` names the type, `data:` carries one JSON payload, and a blank line
-/// dispatches. Unknown events and malformed payloads are dropped rather than
-/// failing the turn, matching the web and watchOS clients.
-Stream<PersonalityRunEvent> parsePersonalityRunEvents(
+/// Unknown events and malformed payloads are dropped from the typed stream but
+/// still returned as records so a tailing client can advance its cursor and
+/// recognise terminal events.
+Stream<PersonalityRunEventRecord> parsePersonalityRunEventRecords(
   Stream<List<int>> bytes,
 ) async* {
   String? eventName;
+  int? eventId;
   final dataLines = <String>[];
 
-  PersonalityRunEvent? dispatch() {
-    final event = eventName;
+  PersonalityRunEventRecord? dispatch() {
+    final type = eventName;
+    final id = eventId;
     eventName = null;
+    eventId = null;
     if (dataLines.isEmpty) return null;
     final payload = dataLines.join('\n');
     dataLines.clear();
+    if (type == null || type.isEmpty) return null;
 
     dynamic decoded;
     try {
@@ -552,73 +875,25 @@ Stream<PersonalityRunEvent> parsePersonalityRunEvents(
     }
     if (decoded is! Map) return null;
     final json = Map<String, dynamic>.from(decoded);
-
-    switch (event) {
-      case 'message.delta':
-        final delta = json['delta'];
-        return delta is String && delta.isNotEmpty
-            ? PersonalityMessageDelta(delta)
-            : null;
-      case 'reasoning.delta':
-        final delta = json['delta'];
-        return delta is String && delta.isNotEmpty
-            ? PersonalityReasoningDelta(delta)
-            : null;
-      case 'tool_call.delta':
-        final name = json['name'];
-        if (name is! String || name.isEmpty) return null;
-        return PersonalityToolCallStarted(
-          id: json['id']?.toString() ?? '',
-          name: name,
-          arguments: parsePersonalityToolArguments(json['arguments']),
-        );
-      case 'tool_call.client':
-        final name = json['name'];
-        final id = json['id']?.toString() ?? '';
-        final runId = json['run_id']?.toString() ?? '';
-        if (name is! String || name.isEmpty || id.isEmpty || runId.isEmpty) {
-          return null;
-        }
-        return PersonalityToolCallClient(
-          runId: runId,
-          id: id,
-          name: name,
-          arguments: parsePersonalityToolArguments(json['arguments']),
-        );
-      case 'tool_call.completed':
-        final name = json['name'];
-        final result = json['result'];
-        if (name is! String || name.isEmpty || result is! String) return null;
-        return PersonalityToolCallCompleted(
-          id: json['id']?.toString() ?? '',
-          name: name,
-          arguments: parsePersonalityToolArguments(json['arguments']),
-          result: result,
-        );
-      case 'message.completed':
-        final content = json['content'];
-        if (content is! String || content.trim().isEmpty) return null;
-        return PersonalityRunCompleted(content.trim());
-      case 'run.completed':
-        final usage = SnRunUsage.fromJson(json['usage']);
-        return usage == null ? null : PersonalityUsageReported(usage);
-      case 'run.failed':
-        final error = json['error'];
-        return PersonalityRunFailed(
-          error is String && error.isNotEmpty
-              ? error
-              : 'Conversation run failed.',
-        );
-      default:
-        return null;
-    }
+    return PersonalityRunEventRecord(
+      id: id,
+      type: type,
+      data: json,
+      event: _eventFromRecord(type, json),
+    );
   }
 
   await for (final line
       in bytes.transform(utf8.decoder).transform(const LineSplitter())) {
     if (line.isEmpty) {
-      final event = dispatch();
-      if (event != null) yield event;
+      final record = dispatch();
+      if (record != null) yield record;
+      continue;
+    }
+    if (line.startsWith(':')) continue; // ping / comment
+    if (line.startsWith('id:')) {
+      final raw = line.substring(3).trim();
+      eventId = int.tryParse(raw);
       continue;
     }
     if (line.startsWith('event:')) {
@@ -630,9 +905,18 @@ Stream<PersonalityRunEvent> parsePersonalityRunEvents(
     }
   }
 
-  // A closed stream may end without the trailing blank line.
   final trailing = dispatch();
   if (trailing != null) yield trailing;
+}
+
+/// Parses the run endpoint's `text/event-stream` framing into typed events.
+Stream<PersonalityRunEvent> parsePersonalityRunEvents(
+  Stream<List<int>> bytes,
+) async* {
+  await for (final record in parsePersonalityRunEventRecords(bytes)) {
+    final event = record.event;
+    if (event != null) yield event;
+  }
 }
 
 /// Tool arguments arrive either as a JSON object or as a JSON string.
@@ -706,10 +990,18 @@ class PersonalityApi {
   Future<List<SnPersonalityConversation>> listConversations({
     int take = 50,
     int offset = 0,
+    String? agentId,
+    String? kind,
   }) async {
     final resp = await _client.get(
       '/personality/conversations',
-      queryParameters: {'take': take, 'offset': offset},
+      queryParameters: {
+        'take': take,
+        'offset': offset,
+        if (agentId != null && agentId.trim().isNotEmpty)
+          'agent_id': agentId.trim(),
+        if (kind != null && kind.trim().isNotEmpty) 'kind': kind.trim(),
+      },
     );
     final data = resp.data;
     if (data is! List) return const [];
@@ -717,6 +1009,29 @@ class PersonalityApi {
       for (final e in data.whereType<Map>())
         SnPersonalityConversation.fromJson(Map<String, dynamic>.from(e)),
     ];
+  }
+
+  /// Resolves (creating on first use) the account's persistent main
+  /// conversation for [agentId]. The returned thread is an ordinary
+  /// conversation with `kind == 'main'`.
+  Future<SnPersonalityConversation> resolveMainConversation(
+    String agentId,
+  ) async {
+    final resp = await _client.post(
+      '/personality/conversations',
+      data: {'agent_id': agentId, 'kind': 'main', 'title': ''},
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Main conversation returned no thread.');
+    }
+    final conversation = SnPersonalityConversation.fromJson(
+      Map<String, dynamic>.from(data),
+    );
+    if (conversation.id.isEmpty) {
+      throw const PersonalityException('Main conversation returned no id.');
+    }
+    return conversation;
   }
 
   /// Messages of one thread, ordered by sequence ascending.
@@ -877,13 +1192,18 @@ class PersonalityApi {
     List<String> context = const [],
     String? reasoningEffort,
     bool? disableReasoning,
+    String? model,
     CancelToken? cancelToken,
   }) async* {
+    final selectedModel = model?.trim() ?? '';
     final response = await _streamClient().post<ResponseBody>(
       '/personality/conversations/${Uri.encodeComponent(conversationId)}/runs',
       data: {
         'message': message,
-        'stream': true,
+        // Async by default: the server accepts the run with a durable winner
+        // and we tail its persisted events. Older deployments that answer this
+        // request with an event stream are still accepted directly below.
+        'stream': false,
         if (attachmentIds.isNotEmpty) 'attachment_ids': attachmentIds,
         if (inputParts.isNotEmpty)
           'input_parts': [for (final part in inputParts) part.toJson()],
@@ -893,6 +1213,7 @@ class PersonalityApi {
           'client_skills': [for (final skill in clientSkills) skill.toJson()],
         if (overrides.isNotEmpty) 'overrides': overrides,
         if (context.isNotEmpty) 'context': context,
+        if (selectedModel.isNotEmpty) 'model': selectedModel,
         if (reasoningEffort != null && reasoningEffort.trim().isNotEmpty)
           'reasoning_effort': reasoningEffort.trim(),
         'disable_reasoning': ?disableReasoning,
@@ -902,16 +1223,134 @@ class PersonalityApi {
         responseType: ResponseType.stream,
         receiveTimeout: Duration.zero,
         sendTimeout: Duration.zero,
-        headers: {'Accept': 'text/event-stream'},
+        headers: {'Accept': 'text/event-stream, application/json'},
       ),
     );
 
     final body = response.data;
     if (body == null) {
-      throw const PersonalityException('Conversation stream unavailable.');
+      throw const PersonalityException('Conversation run unavailable.');
     }
-    yield* parsePersonalityRunEvents(body.stream.cast<List<int>>());
+    final contentType =
+        response.headers.value(Headers.contentTypeHeader)?.toLowerCase() ?? '';
+    if (contentType.contains('text/event-stream')) {
+      yield* parsePersonalityRunEvents(body.stream.cast<List<int>>());
+      return;
+    }
+
+    final bytes = <int>[];
+    await for (final chunk in body.stream) {
+      bytes.addAll(chunk);
+    }
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(utf8.decode(bytes));
+    } catch (_) {
+      throw const PersonalityException('Invalid run response.');
+    }
+    if (decoded is! Map) {
+      throw const PersonalityException('Invalid run response.');
+    }
+    final submitted = SnSubmittedRun.fromJson(
+      Map<String, dynamic>.from(decoded),
+    );
+    if (submitted.runId.isEmpty) {
+      throw const PersonalityException('Run submission returned no run id.');
+    }
+    yield PersonalityRunStarted(submitted.runId);
+    yield* _tailRun(
+      conversationId: conversationId,
+      runId: submitted.runId,
+      cancelToken: cancelToken,
+    );
   }
+
+  /// Tails a run's persisted events starting after [afterId]. Reconnects with
+  /// `Last-Event-ID`/`after` after a dropped connection and finishes once the
+  /// run reaches a terminal status.
+  Stream<PersonalityRunEvent> watchRunEvents({
+    required String conversationId,
+    required String runId,
+    int afterId = 0,
+    CancelToken? cancelToken,
+  }) => _tailRun(
+    conversationId: conversationId,
+    runId: runId,
+    afterId: afterId,
+    cancelToken: cancelToken,
+  );
+
+  Stream<PersonalityRunEvent> _tailRun({
+    required String conversationId,
+    required String runId,
+    int afterId = 0,
+    CancelToken? cancelToken,
+  }) async* {
+    var cursor = afterId;
+    var attempts = 0;
+    while (true) {
+      if (cancelToken?.isCancelled ?? false) return;
+      try {
+        final response = await _streamClient().get<ResponseBody>(
+          '/personality/conversations/${Uri.encodeComponent(conversationId)}/runs/'
+          '${Uri.encodeComponent(runId)}/events',
+          queryParameters: {if (cursor > 0) 'after': '$cursor'},
+          cancelToken: cancelToken,
+          options: Options(
+            responseType: ResponseType.stream,
+            receiveTimeout: Duration.zero,
+            sendTimeout: Duration.zero,
+            headers: {
+              'Accept': 'text/event-stream',
+              if (cursor > 0) 'Last-Event-ID': '$cursor',
+            },
+          ),
+        );
+        final body = response.data;
+        if (body == null) {
+          throw const PersonalityException('Run event stream unavailable.');
+        }
+        var terminal = false;
+        await for (final record in parsePersonalityRunEventRecords(
+          body.stream.cast<List<int>>(),
+        )) {
+          if (record.id != null && record.id! > cursor) cursor = record.id!;
+          final event = record.event;
+          if (event != null) yield event;
+          if (_isTerminalRunEvent(record.type)) terminal = true;
+        }
+        if (terminal) return;
+        final run = await getRun(
+          conversationId,
+          runId,
+          cancelToken: cancelToken,
+        );
+        if (run.isTerminal) return;
+      } catch (error) {
+        if (cancelToken?.isCancelled ?? false) return;
+        if (error is DioException && error.type == DioExceptionType.cancel) {
+          return;
+        }
+        if (isPersonalityUnauthorized(error)) rethrow;
+        if (error is DioException) {
+          final status = error.response?.statusCode;
+          if (status == 404 || status == 410) rethrow;
+        }
+        if (attempts > 30) rethrow;
+      }
+      attempts++;
+      if (attempts > 30) {
+        throw const PersonalityException(
+          'Lost the connection to the run event stream.',
+        );
+      }
+      final delayMs = 250 * (attempts.clamp(1, 4));
+      await Future<void>.delayed(Duration(milliseconds: delayMs));
+    }
+  }
+
+  bool _isTerminalRunEvent(String type) =>
+      type == 'run.completed' || type == 'run.failed' || type == 'run.canceled';
 
   /// The conversation's token total, summed from every run in it.
   ///
@@ -964,6 +1403,260 @@ class PersonalityApi {
           'client_tools': [for (final tool in clientTools) tool.toOpenAiTool()],
         if (overrides.isNotEmpty) 'overrides': overrides,
       },
+    );
+  }
+
+  /// Reads one run's current state (used for polling and reconnect checks).
+  Future<SnConversationRun> getRun(
+    String conversationId,
+    String runId, {
+    CancelToken? cancelToken,
+  }) async {
+    final resp = await _client.get(
+      '/personality/conversations/${Uri.encodeComponent(conversationId)}/runs/'
+      '${Uri.encodeComponent(runId)}',
+      cancelToken: cancelToken,
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Invalid run response.');
+    }
+    return SnConversationRun.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Requests cancellation of a run. The server persists the cancellation and
+  /// emits `run.canceled`; the caller can keep watching the event stream until
+  /// that event drains.
+  Future<void> cancelRun(String conversationId, String runId) async {
+    await _client.post(
+      '/personality/conversations/${Uri.encodeComponent(conversationId)}/runs/'
+      '${Uri.encodeComponent(runId)}/cancel',
+    );
+  }
+
+  /// Answers a durable `ask_user` job. Replaying the same answers is
+  /// idempotent; a conflicting replay surfaces the server error.
+  Future<void> answerRunJob({
+    required String conversationId,
+    required String runId,
+    required String jobId,
+    required List<SnAskUserAnswer> answers,
+  }) async {
+    await _client.post(
+      '/personality/conversations/${Uri.encodeComponent(conversationId)}/runs/'
+      '${Uri.encodeComponent(runId)}/jobs/${Uri.encodeComponent(jobId)}/answer',
+      data: {
+        'answers': [for (final answer in answers) answer.toJson()],
+      },
+    );
+  }
+
+  /// Approves or denies a node tool job awaiting human approval.
+  Future<void> decideRunJob({
+    required String conversationId,
+    required String runId,
+    required String jobId,
+    required bool approved,
+    String reason = '',
+  }) async {
+    await _client.post(
+      '/personality/conversations/${Uri.encodeComponent(conversationId)}/runs/'
+      '${Uri.encodeComponent(runId)}/jobs/${Uri.encodeComponent(jobId)}/decision',
+      data: {
+        'approved': approved,
+        if (reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
+    );
+  }
+
+  /// The conversation's context budget, structured checkpoint and token
+  /// breakdown for diagnostics.
+  Future<SnConversationContext> conversationContext(
+    String conversationId,
+  ) async {
+    final resp = await _client.get(
+      '/personality/conversations/${Uri.encodeComponent(conversationId)}/context',
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Invalid context response.');
+    }
+    return SnConversationContext.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Asks the server to compact the thread's context now.
+  Future<void> compactConversation(String conversationId) async {
+    await _client.post(
+      '/personality/conversations/${Uri.encodeComponent(conversationId)}/compact',
+    );
+  }
+
+  /// The account-wide inbox, or one agent's inbox when [agentId] is given.
+  Future<SnAgentInbox> listAgentInbox({String? agentId}) async {
+    final path = agentId == null || agentId.trim().isEmpty
+        ? '/personality/agents/inbox'
+        : '/personality/agents/${Uri.encodeComponent(agentId.trim())}/inbox';
+    final resp = await _client.get(path);
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Invalid inbox response.');
+    }
+    return SnAgentInbox.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  Future<List<SnNotification>> listNotifications({
+    bool unreadOnly = false,
+    int take = 50,
+    int offset = 0,
+  }) async {
+    final resp = await _client.get(
+      '/personality/notifications',
+      queryParameters: {
+        'take': take,
+        'offset': offset,
+        if (unreadOnly) 'unread': 'true',
+      },
+    );
+    final data = resp.data;
+    if (data is! List) return const [];
+    return [
+      for (final entry in data.whereType<Map>())
+        SnNotification.fromJson(Map<String, dynamic>.from(entry)),
+    ];
+  }
+
+  Future<SnNotification> markNotificationRead(String id) async {
+    final resp = await _client.post(
+      '/personality/notifications/${Uri.encodeComponent(id)}/read',
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Invalid notification response.');
+    }
+    return SnNotification.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  Future<SnNotificationPreference> notificationPreference() async {
+    final resp = await _client.get('/personality/notifications/preference');
+    final data = resp.data;
+    if (data is! Map) return const SnNotificationPreference();
+    return SnNotificationPreference.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  Future<SnNotificationPreference> setNotificationPreference({
+    bool? enabled,
+    String? minPriority,
+  }) async {
+    final resp = await _client.put(
+      '/personality/notifications/preference',
+      data: {
+        'enabled': ?enabled,
+        if (minPriority != null) 'min_priority': minPriority,
+      },
+    );
+    final data = resp.data;
+    if (data is! Map) return const SnNotificationPreference();
+    return SnNotificationPreference.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Creates a user-owned agent. [id] is optional and, when omitted, the
+  /// server generates a `usr_` identifier.
+  Future<SnPersonalityAgent> createAgent({
+    String? id,
+    required String name,
+    String description = '',
+    String systemPrompt = '',
+    String? defaultModel,
+    double? temperature,
+    double? topP,
+    int? maxCompletionTokens,
+    int? chatMaxCompletionTokens,
+    bool? disableThinking,
+    List<String> abilities = const [],
+    bool enabled = true,
+  }) async {
+    final resp = await _client.post(
+      '/personality/agents',
+      data: {
+        if (id != null && id.trim().isNotEmpty) 'id': id.trim(),
+        'name': name,
+        'description': description,
+        'system_prompt': systemPrompt,
+        'default_model': ?defaultModel,
+        'temperature': ?temperature,
+        'top_p': ?topP,
+        'max_completion_tokens': ?maxCompletionTokens,
+        'chat_max_completion_tokens': ?chatMaxCompletionTokens,
+        'disable_thinking': ?disableThinking,
+        'abilities': abilities,
+        'enabled': enabled,
+      },
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Agent creation returned no agent.');
+    }
+    return SnPersonalityAgent.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// PATCHes one agent. Only keys present in [patch] are sent; a null value
+  /// explicitly clears a nullable field on the server.
+  Future<SnPersonalityAgent> updateAgent(
+    String id,
+    Map<String, dynamic> patch,
+  ) async {
+    final resp = await _client.patch(
+      '/personality/agents/${Uri.encodeComponent(id)}',
+      data: patch,
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Agent update returned no agent.');
+    }
+    return SnPersonalityAgent.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Deletes one user-owned agent. System agents are refused by the server.
+  Future<void> deleteAgent(String id) async {
+    await _client.delete('/personality/agents/${Uri.encodeComponent(id)}');
+  }
+
+  Future<List<SnComputeNode>> listComputeNodes() async {
+    final resp = await _client.get('/personality/agent-nodes');
+    final data = resp.data;
+    if (data is! List) return const [];
+    return [
+      for (final entry in data.whereType<Map>())
+        SnComputeNode.fromJson(Map<String, dynamic>.from(entry)),
+    ];
+  }
+
+  Future<void> revokeComputeNode(String id) async {
+    await _client.delete('/personality/agent-nodes/${Uri.encodeComponent(id)}');
+  }
+
+  Future<SnComputePreference> computePreference() async {
+    final resp = await _client.get('/personality/compute/preference');
+    final data = resp.data;
+    if (data is! Map) return const SnComputePreference();
+    return SnComputePreference.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  Future<SnComputePreference> setComputePreference(String? nodeId) async {
+    final resp = await _client.put(
+      '/personality/compute/preference',
+      data: {'preferred_node_id': nodeId},
+    );
+    final data = resp.data;
+    if (data is! Map) return SnComputePreference(preferredNodeId: nodeId);
+    return SnComputePreference.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Approves a pending `agentd login` pairing code for the signed-in account.
+  Future<void> approveComputePairing(String userCode) async {
+    await _client.post(
+      '/personality/agent-nodes/pairing/approve',
+      data: {'user_code': userCode.trim().toUpperCase()},
     );
   }
 }

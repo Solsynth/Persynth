@@ -37,12 +37,14 @@ class _ScriptedApi extends PersonalityApi {
     List<String> context = const [],
     String? reasoningEffort,
     bool? disableReasoning,
+    String? model,
     CancelToken? cancelToken,
   }) => events.stream;
 }
 
 /// Lets the controller drain whatever was just pushed into the stream.
-Future<void> _settle() => Future<void>.delayed(const Duration(milliseconds: 10));
+Future<void> _settle() =>
+    Future<void>.delayed(const Duration(milliseconds: 10));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -47,6 +47,7 @@ class _UsageApi extends PersonalityApi {
     List<String> context = const [],
     String? reasoningEffort,
     bool? disableReasoning,
+    String? model,
     CancelToken? cancelToken,
   }) async* {
     yield const PersonalityMessageDelta('Paris.');

@@ -16,6 +16,8 @@ import 'package:persynth/plugins/mcp_servers_section.dart';
 import 'package:persynth/plugins/plugin.dart';
 import 'package:persynth/plugins/plugin_registry.dart';
 import 'package:persynth/screens/ai_console_tabs.dart';
+import 'package:persynth/screens/compute_nodes_tab.dart';
+import 'package:persynth/screens/notification_preferences_card.dart';
 import 'package:persynth/shared/app_update.dart';
 
 /// The width the settings content is held to, matching the conversation's
@@ -42,7 +44,7 @@ class SettingsPage extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
@@ -74,6 +76,7 @@ class SettingsPage extends HookConsumerWidget {
                     _SettingsTab(Symbols.receipt_long, 'billing'.tr()),
                     _SettingsTab(Symbols.query_stats, 'usage'.tr()),
                     _SettingsTab(Symbols.key, 'credentials'.tr()),
+                    _SettingsTab(Symbols.dns_rounded, 'devices'.tr()),
                   ],
                 ),
               ),
@@ -90,6 +93,7 @@ class SettingsPage extends HookConsumerWidget {
                 AiConsoleBillingTab(),
                 AiConsoleUsageTab(),
                 AiConsoleCredentialsTab(),
+                ComputeNodesTab(),
               ],
             ),
           ),
@@ -176,7 +180,10 @@ class _GeneralSettingsTab extends HookConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: authState.user == null
-                      ? Text('notSignedIn'.tr(), style: theme.textTheme.bodyMedium)
+                      ? Text(
+                          'notSignedIn'.tr(),
+                          style: theme.textTheme.bodyMedium,
+                        )
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -250,6 +257,9 @@ class _GeneralSettingsTab extends HookConsumerWidget {
             ),
           ),
         ),
+        const SizedBox(height: 20),
+        _SectionHeader('notifications'.tr()),
+        const NotificationPreferencesCard(),
         const SizedBox(height: 20),
         _SectionHeader('language'.tr()),
         const _LanguageSection(),
@@ -532,7 +542,8 @@ class _UpdatesSection extends ConsumerWidget {
                 : Text(
                     'installedVersion'.tr(
                       namedArgs: {
-                        'version': '${installed.version}+${installed.buildNumber}',
+                        'version':
+                            '${installed.version}+${installed.buildNumber}',
                       },
                     ),
                     style: theme.textTheme.bodySmall?.copyWith(

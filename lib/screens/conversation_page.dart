@@ -18,13 +18,18 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:persynth/auth/solar_auth_controller.dart';
 import 'package:persynth/auth/solar_sign_in_panel.dart';
 import 'package:persynth/personality/insight_chat_controller.dart';
+import 'package:persynth/personality/interaction_providers.dart';
+import 'package:persynth/personality/model_settings.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/personality/personality_service.dart';
 import 'package:persynth/personality/reasoning_settings.dart';
 import 'package:persynth/router.dart';
+import 'package:persynth/screens/ai_console_tabs.dart';
 import 'package:persynth/screens/conversation_context_menus.dart';
+import 'package:persynth/screens/inbox_sheet.dart';
 import 'package:persynth/theme/app_theme.dart';
+import 'package:persynth/widgets/ask_user_form.dart';
 import 'package:persynth/widgets/drive_image.dart';
 import 'package:persynth/widgets/media_lightbox.dart';
 import 'package:persynth/widgets/message_markdown.dart';
@@ -183,6 +188,13 @@ class ConversationPage extends HookConsumerWidget {
           onClose: () => Navigator.of(sheetContext).pop(),
           child: _ConversationList(
             activeId: chat.conversationId,
+            activeAgentId: agentId,
+            onOpenMain: agentId == null
+                ? null
+                : () {
+                    Navigator.pop(sheetContext);
+                    controller.openMainConversation(agentId);
+                  },
             onSelect: (id) {
               Navigator.pop(sheetContext);
               controller.openConversation(id);
@@ -191,6 +203,21 @@ class ConversationPage extends HookConsumerWidget {
         ),
       );
     }
+
+    Future<void> openInboxSheet() async {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (sheetContext) => InboxSheet(
+          onOpenConversation: (id) {
+            Navigator.of(sheetContext).maybePop();
+            controller.openConversation(id);
+          },
+        ),
+      );
+    }
+
     final mainContent = Column(
       children: [
         if (!unauthorized && chat.error != null)
@@ -218,6 +245,14 @@ class ConversationPage extends HookConsumerWidget {
                   onToggleTrace: controller.toggleTrace,
                 ),
         ),
+        if (!unauthorized &&
+            (chat.pendingQuestion != null || chat.pendingApproval != null))
+          _RunInputPrompt(
+            question: chat.pendingQuestion,
+            approval: chat.pendingApproval,
+            onAnswer: controller.answerPendingQuestion,
+            onDecision: controller.decidePendingApproval,
+          ),
         if (!unauthorized)
           _Composer(
             controller: inputController,
@@ -226,6 +261,7 @@ class ConversationPage extends HookConsumerWidget {
             busy: chat.busy,
             enterToSend: enterToSend,
             usage: conversationUsage,
+            conversationId: chat.conversationId,
             onSend: handleSend,
             onStop: controller.stop,
             onInputChanged: handleInputChanged,
@@ -289,6 +325,7 @@ class ConversationPage extends HookConsumerWidget {
           ],
         ),
         actions: [
+          _InboxButton(onPressed: openInboxSheet),
           IconButton(
             tooltip: 'conversations'.tr(),
             onPressed: () {
@@ -344,6 +381,10 @@ class ConversationPage extends HookConsumerWidget {
               ),
               sidebarContent: _ConversationList(
                 activeId: chat.conversationId,
+                activeAgentId: agentId,
+                onOpenMain: agentId == null
+                    ? null
+                    : () => controller.openMainConversation(agentId),
                 onSelect: controller.openConversation,
               ),
             )
@@ -360,6 +401,192 @@ String _agentLabel(List<SnPersonalityAgent> agents, String? agentId) {
     return name.isEmpty ? 'unnamedAgent'.tr() : name;
   }
   return 'conversation'.tr();
+}
+
+/// The inbox action with the account's open-item count, quietly absent while
+/// there is nothing waiting.
+class _InboxButton extends ConsumerWidget {
+  const _InboxButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final counts = ref.watch(agentInboxProvider).value?.counts;
+    final count = counts?.total ?? 0;
+    return IconButton(
+      tooltip: 'inbox'.tr(),
+      onPressed: onPressed,
+      icon: Badge.count(
+        count: count,
+        isLabelVisible: count > 0,
+        child: const Icon(Symbols.inbox_rounded),
+      ),
+    );
+  }
+}
+
+/// Sits above the composer while the open run waits for this caller: either an
+/// `ask_user` form or a node-tool approval card. Answered inline so the turn
+/// stays where the reader started it; the inbox sheet reaches the same jobs
+/// when the conversation is closed.
+class _RunInputPrompt extends StatelessWidget {
+  const _RunInputPrompt({
+    required this.question,
+    required this.approval,
+    required this.onAnswer,
+    required this.onDecision,
+  });
+
+  final InsightPendingQuestion? question;
+  final InsightPendingApproval? approval;
+  final Future<void> Function(List<SnAskUserAnswer> answers) onAnswer;
+  final Future<void> Function(bool approved) onDecision;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pendingQuestion = question;
+    final pendingApproval = approval;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Material(
+            color: scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: pendingQuestion != null
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Symbols.help_rounded,
+                              size: 18,
+                              color: scheme.primary,
+                            ),
+                            const Gap(8),
+                            Expanded(
+                              child: Text(
+                                'agentAsking'.tr(),
+                                style: theme.textTheme.titleSmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Gap(10),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 280),
+                          child: SingleChildScrollView(
+                            child: AskUserForm(
+                              questions: pendingQuestion.questions,
+                              onSubmit: onAnswer,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : pendingApproval != null
+                  ? _ApprovalCard(
+                      approval: pendingApproval,
+                      onDecision: onDecision,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ApprovalCard extends StatelessWidget {
+  const _ApprovalCard({required this.approval, required this.onDecision});
+
+  final InsightPendingApproval approval;
+  final Future<void> Function(bool approved) onDecision;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    String args = '';
+    if (approval.arguments.isNotEmpty) {
+      try {
+        args = const JsonEncoder.withIndent('  ').convert(approval.arguments);
+      } catch (_) {
+        args = approval.arguments.toString();
+      }
+      if (args.length > 1200) args = '${args.substring(0, 1200)}…';
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Icon(
+              Symbols.verified_user_rounded,
+              size: 18,
+              color: scheme.primary,
+            ),
+            const Gap(8),
+            Expanded(
+              child: Text(
+                'toolApprovalRequired'.tr(),
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+          ],
+        ),
+        const Gap(6),
+        if (approval.name.isNotEmpty)
+          Text(
+            'toolLabel'.tr(namedArgs: {'tool': approval.name}),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        if (approval.reason.isNotEmpty)
+          Text(approval.reason, style: theme.textTheme.bodySmall),
+        if (args.isNotEmpty) ...[
+          const Gap(6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 120),
+            child: SingleChildScrollView(
+              child: Text(
+                args,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontFamily: PersynthFonts.mono,
+                ),
+              ),
+            ),
+          ),
+        ],
+        const Gap(10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TextButton(
+              onPressed: () => onDecision(false),
+              child: Text('deny'.tr()),
+            ),
+            const Gap(8),
+            FilledButton(
+              onPressed: () => onDecision(true),
+              child: Text('approve'.tr()),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 /// The live status of the companion: idle (green) or answering (pulsing).
@@ -541,8 +768,12 @@ class _UnauthorizedState extends StatelessWidget {
               const Gap(6),
               Text(
                 signedOut
-                    ? 'sessionEndedSignInToTalk'.tr(namedArgs: {'name': agentName})
-                    : 'solarNetworkRefusedSignInAgain'.tr(namedArgs: {'name': agentName}),
+                    ? 'sessionEndedSignInToTalk'.tr(
+                        namedArgs: {'name': agentName},
+                      )
+                    : 'solarNetworkRefusedSignInAgain'.tr(
+                        namedArgs: {'name': agentName},
+                      ),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
@@ -766,8 +997,7 @@ class _UserBubble extends ConsumerWidget {
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(12),
                                     child: Hero(
-                                      tag:
-                                          '$_kBubbleSurface:${attachment.id}',
+                                      tag: '$_kBubbleSurface:${attachment.id}',
                                       child: _AttachmentPicture(
                                         attachment: attachment,
                                       ),
@@ -885,7 +1115,9 @@ String _contextSummary(SnConversationUsage usage) {
     parts.add('context'.tr(namedArgs: {'count': _formatTokens(used)}));
   }
   if (usage.totalTokens > 0) {
-    parts.add('totalTokens'.tr(namedArgs: {'count': _formatTokens(usage.totalTokens)}));
+    parts.add(
+      'totalTokens'.tr(namedArgs: {'count': _formatTokens(usage.totalTokens)}),
+    );
   }
   if (usage.runs > 0) {
     parts.add('runsCount'.plural(usage.runs));
@@ -920,17 +1152,25 @@ String _contextTooltip(SnConversationUsage usage) {
   if (used != null && window != null && window > 0) {
     final percent = _formatPercent(used / window);
     parts.add(
-      'contextTooltipFull'.tr(namedArgs: {
-        'used': _formatTokens(used),
-        'window': _formatTokens(window),
-        'percent': percent,
-      }),
+      'contextTooltipFull'.tr(
+        namedArgs: {
+          'used': _formatTokens(used),
+          'window': _formatTokens(window),
+          'percent': percent,
+        },
+      ),
     );
   } else if (used != null) {
-    parts.add('contextTooltipUsed'.tr(namedArgs: {'used': _formatTokens(used)}));
+    parts.add(
+      'contextTooltipUsed'.tr(namedArgs: {'used': _formatTokens(used)}),
+    );
   }
   if (usage.totalTokens > 0) {
-    parts.add('tokensSpentTotal'.tr(namedArgs: {'count': _formatTokens(usage.totalTokens)}));
+    parts.add(
+      'tokensSpentTotal'.tr(
+        namedArgs: {'count': _formatTokens(usage.totalTokens)},
+      ),
+    );
   }
   if (usage.runs > 0) {
     parts.add('runsCount'.plural(usage.runs));
@@ -1304,6 +1544,7 @@ class _Composer extends ConsumerWidget {
     required this.busy,
     required this.enterToSend,
     required this.usage,
+    required this.conversationId,
     required this.onSend,
     required this.onStop,
     required this.onInputChanged,
@@ -1321,6 +1562,9 @@ class _Composer extends ConsumerWidget {
 
   /// The conversation's running tokens and context, or null before one exists.
   final SnConversationUsage? usage;
+
+  /// Open thread, when one exists, for the context diagnostics dialog.
+  final String? conversationId;
 
   final VoidCallback onSend;
   final VoidCallback onStop;
@@ -1476,7 +1720,7 @@ class _Composer extends ConsumerWidget {
                     ],
                   ),
                   const Gap(2),
-                  _ComposerFooter(usage: usage),
+                  _ComposerFooter(usage: usage, conversationId: conversationId),
                 ],
               ),
             ),
@@ -1490,13 +1734,14 @@ class _Composer extends ConsumerWidget {
 /// The strip under the input: how hard the companion thinks, and how full its
 /// context is. The reasoning pill is the one thing here that is a control; the
 /// context readout is a report.
-class _ComposerFooter extends StatelessWidget {
-  const _ComposerFooter({required this.usage});
+class _ComposerFooter extends ConsumerWidget {
+  const _ComposerFooter({required this.usage, this.conversationId});
 
   final SnConversationUsage? usage;
+  final String? conversationId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final usage = this.usage;
     // A total the server reported but never filled is not a status worth
     // showing, so an empty reading leaves the right side blank.
@@ -1506,21 +1751,353 @@ class _ComposerFooter extends StatelessWidget {
             usage.runs > 0 ||
             usage.peakContextUsedTokens != null);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 0, 8, 4),
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
       child: Row(
         children: [
+          const Flexible(child: _ModelControl()),
+          const SizedBox(width: 6),
           const _ReasoningControl(),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Align(
               alignment: Alignment.centerRight,
               child: hasUsage
-                  ? _ContextStatus(usage: usage)
+                  ? _ContextStatus(
+                      usage: usage,
+                      onTap: conversationId == null
+                          ? null
+                          : () => _showContextDialog(
+                              context,
+                              ref,
+                              conversationId!,
+                            ),
+                    )
                   : const SizedBox.shrink(),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The model override pill: empty means the agent/deployment default. Picking
+/// a model persists locally and is sent with each run, where the server also
+/// stores it on the thread.
+class _ModelControl extends ConsumerWidget {
+  const _ModelControl();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final selected = ref.watch(modelSettingProvider);
+    final label = selected.trim().isEmpty
+        ? 'agentDefaultModel'.tr()
+        : selected.trim();
+    return Tooltip(
+      message: 'modelLabel'.tr(),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: () => showModalBottomSheet<void>(
+          context: context,
+          useSafeArea: true,
+          builder: (_) => const _ModelPickerSheet(),
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.memory_rounded,
+                  size: 14,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const Gap(5),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: selected.isEmpty
+                          ? scheme.onSurfaceVariant
+                          : scheme.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModelPickerSheet extends ConsumerWidget {
+  const _ModelPickerSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final modelsAsync = ref.watch(personalityModelsProvider);
+    final selected = ref.watch(modelSettingProvider);
+    final models = modelsAsync.value ?? const <SnPersonalityModel>[];
+
+    void choose(String value) {
+      ref.read(modelSettingProvider.notifier).set(value);
+      Navigator.of(context).pop();
+    }
+
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.55,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'chooseModel'.tr(),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'close'.tr(),
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Symbols.close_rounded),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView(
+              children: [
+                ListTile(
+                  leading: Icon(
+                    selected.isEmpty
+                        ? Symbols.radio_button_checked_rounded
+                        : Symbols.radio_button_unchecked_rounded,
+                    color: selected.isEmpty
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                  title: Text('agentDefaultModel'.tr()),
+                  subtitle: Text('agentDefaultModelDescription'.tr()),
+                  onTap: () => choose(''),
+                ),
+                if (modelsAsync.isLoading && models.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                if (modelsAsync.hasError && models.isEmpty)
+                  ListTile(
+                    leading: Icon(
+                      Symbols.error_rounded,
+                      color: theme.colorScheme.error,
+                    ),
+                    title: Text(
+                      personalityErrorMessage(modelsAsync.error!),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    trailing: TextButton(
+                      onPressed: () =>
+                          ref.invalidate(personalityModelsProvider),
+                      child: Text('retry'.tr()),
+                    ),
+                  ),
+                for (final model in models)
+                  ListTile(
+                    leading: Icon(
+                      selected == model.id
+                          ? Symbols.radio_button_checked_rounded
+                          : Symbols.radio_button_unchecked_rounded,
+                      color: selected == model.id
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                    title: Text(model.name),
+                    subtitle: Text('${model.provider} · ${model.id}'),
+                    onTap: () => choose(model.id),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> _showContextDialog(
+  BuildContext context,
+  WidgetRef ref,
+  String conversationId,
+) {
+  return showDialog<void>(
+    context: context,
+    builder: (_) => _ContextDiagnosticsDialog(conversationId: conversationId),
+  );
+}
+
+class _ContextDiagnosticsDialog extends HookConsumerWidget {
+  const _ContextDiagnosticsDialog({required this.conversationId});
+
+  final String conversationId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final contextAsync = ref.watch(conversationContextProvider(conversationId));
+    final compacting = useState(false);
+
+    Future<void> compact() async {
+      if (compacting.value) return;
+      compacting.value = true;
+      try {
+        await ref
+            .read(personalityApiProvider)
+            .compactConversation(conversationId);
+        ref.invalidate(conversationContextProvider(conversationId));
+        if (context.mounted) {
+          final messenger = ScaffoldMessenger.of(context);
+          Navigator.of(context).maybePop();
+          messenger.showSnackBar(
+            SnackBar(content: Text('contextCompacted'.tr())),
+          );
+        }
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(personalityErrorMessage(error))),
+          );
+        }
+      } finally {
+        if (context.mounted) compacting.value = false;
+      }
+    }
+
+    return AlertDialog(
+      title: Text('contextDiagnostics'.tr()),
+      content: SizedBox(
+        width: 460,
+        child: contextAsync.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (error, _) => Text(
+            personalityErrorMessage(error),
+            style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+          ),
+          data: (view) {
+            Widget row(String label, String value) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 132,
+                    child: Text(
+                      label,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(value, style: theme.textTheme.bodySmall),
+                  ),
+                ],
+              ),
+            );
+            final breakdown = view.breakdown;
+            return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (view.model.isNotEmpty) row('modelLabel'.tr(), view.model),
+                  row(
+                    'contextWindowLabel'.tr(),
+                    view.contextWindowTokens > 0
+                        ? '${view.contextWindowTokens}'
+                        : 'unknown'.tr(),
+                  ),
+                  row(
+                    'historyBudgetLabel'.tr(),
+                    '${view.historyTokenBudget} tokens · '
+                    '${view.maxHistoryMessages} messages',
+                  ),
+                  row('pendingJobsLabel'.tr(), '${view.pendingJobs}'),
+                  row(
+                    'estimatedTokensLabel'.tr(),
+                    '${breakdown.totalEstimated} '
+                    '(prompt ${breakdown.systemPrompt}, '
+                    'summary ${breakdown.summary}, '
+                    'messages ${breakdown.messages}, '
+                    'tools ${breakdown.toolResults})',
+                  ),
+                  if (view.summary.isNotEmpty) ...[
+                    const Gap(8),
+                    Text(
+                      'summaryCheckpoint'.tr(
+                        namedArgs: {'seq': '${view.summarySeq}'},
+                      ),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const Gap(4),
+                    Container(
+                      constraints: const BoxConstraints(maxHeight: 140),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: SingleChildScrollView(
+                        child: Text(
+                          view.summary,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () =>
+              ref.invalidate(conversationContextProvider(conversationId)),
+          child: Text('refresh'.tr()),
+        ),
+        TextButton(
+          onPressed: compacting.value ? null : compact,
+          child: Text('compactNow'.tr()),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('close'.tr()),
+        ),
+      ],
     );
   }
 }
@@ -1650,9 +2227,10 @@ class _ReasoningSegment extends StatelessWidget {
 /// has seen, then the numbers behind it. Quiet at rest; the ring warms to the
 /// accent as the window fills, and to the error tone at its end.
 class _ContextStatus extends StatelessWidget {
-  const _ContextStatus({required this.usage});
+  const _ContextStatus({required this.usage, this.onTap});
 
   final SnConversationUsage usage;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1662,7 +2240,7 @@ class _ContextStatus extends StatelessWidget {
     final window = usage.contextWindowTokens;
     final hasWindow = used != null && window != null && window > 0;
 
-    return Tooltip(
+    final content = Tooltip(
       message: _contextTooltip(usage),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1680,6 +2258,15 @@ class _ContextStatus extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return content;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+        child: content,
       ),
     );
   }
@@ -1880,10 +2467,12 @@ class _ImageAttachmentTile extends StatelessWidget {
     final failed = attachment.hasFailed;
     return Tooltip(
       message: failed
-          ? 'attachmentFailed'.tr(namedArgs: {
-              'name': attachment.name,
-              'error': attachment.error ?? 'unknownError'.tr(),
-            })
+          ? 'attachmentFailed'.tr(
+              namedArgs: {
+                'name': attachment.name,
+                'error': attachment.error ?? 'unknownError'.tr(),
+              },
+            )
           : attachment.isUploading
           ? 'uploadingAttachment'.tr(namedArgs: {'name': attachment.name})
           : attachment.name,
@@ -1992,7 +2581,9 @@ class _TextAttachmentCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Tooltip(
-      message: onTap == null ? attachment.name : 'editAttachment'.tr(namedArgs: {'name': attachment.name}),
+      message: onTap == null
+          ? attachment.name
+          : 'editAttachment'.tr(namedArgs: {'name': attachment.name}),
       child: Material(
         color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
@@ -2076,7 +2667,9 @@ class _TextAttachmentChip extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  attachment.name.isEmpty ? 'textAttachment'.tr() : attachment.name,
+                  attachment.name.isEmpty
+                      ? 'textAttachment'.tr()
+                      : attachment.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelMedium?.copyWith(
@@ -2277,7 +2870,9 @@ class _AttachmentSheet extends HookConsumerWidget {
                     icon: Symbols.image_search_rounded,
                     title: asked.value.isEmpty
                         ? 'noImagesInDrive'.tr()
-                        : 'nothingMatches'.tr(namedArgs: {'query': asked.value}),
+                        : 'nothingMatches'.tr(
+                            namedArgs: {'query': asked.value},
+                          ),
                     description: 'messageCanCarryImage'.tr(),
                   )
                 : GridView.builder(
@@ -2514,10 +3109,17 @@ bool get _pointerContextMenus =>
 /// Selection is local to this widget: the wide-screen panel and the sheet each
 /// hold their own, and both feed the same controller when a thread is opened.
 class _ConversationList extends HookConsumerWidget {
-  const _ConversationList({required this.activeId, required this.onSelect});
+  const _ConversationList({
+    required this.activeId,
+    required this.onSelect,
+    this.activeAgentId,
+    this.onOpenMain,
+  });
 
   final String? activeId;
   final ValueChanged<String> onSelect;
+  final String? activeAgentId;
+  final VoidCallback? onOpenMain;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -2530,9 +3132,11 @@ class _ConversationList extends HookConsumerWidget {
         conversationsAsync.value ?? const <SnPersonalityConversation>[];
     final loading = conversationsAsync.isLoading;
     final error = conversationsAsync.hasError
-        ? 'failedToLoadConversations'.tr(namedArgs: {
-            'message': personalityErrorMessage(conversationsAsync.error!),
-          })
+        ? 'failedToLoadConversations'.tr(
+            namedArgs: {
+              'message': personalityErrorMessage(conversationsAsync.error!),
+            },
+          )
         : null;
     final groups =
         ref.watch(personalityConversationGroupsProvider).value ??
@@ -2624,7 +3228,9 @@ class _ConversationList extends HookConsumerWidget {
         await api.setConversationGroup(ids, groupId);
         if (!context.mounted) return;
         refresh();
-        showSnackBar(groupId == null ? 'removedFromGroup'.tr() : 'movedToGroup'.tr());
+        showSnackBar(
+          groupId == null ? 'removedFromGroup'.tr() : 'movedToGroup'.tr(),
+        );
       } catch (e) {
         showSnackBar(personalityErrorMessage(e));
       }
@@ -2641,7 +3247,9 @@ class _ConversationList extends HookConsumerWidget {
       final confirmed = await _confirmDialog(
         context,
         title: many
-            ? 'deleteConversationsConfirmation'.tr(namedArgs: {'count': '${ids.length}'})
+            ? 'deleteConversationsConfirmation'.tr(
+                namedArgs: {'count': '${ids.length}'},
+              )
             : 'deleteConversationConfirmation'.tr(),
         message: 'deleteConversationsDescription'.tr(),
         confirmLabel: 'delete'.tr(),
@@ -2709,10 +3317,7 @@ class _ConversationList extends HookConsumerWidget {
     }
 
     Future<void> renameGroup(SnConversationGroup group) async {
-      final name = await _promptGroupName(
-        context,
-        title: 'renameGroup'.tr(),
-      );
+      final name = await _promptGroupName(context, title: 'renameGroup'.tr());
       if (name == null) return;
       final api = ref.read(personalityApiProvider);
       await runGroupMutation(
@@ -2725,8 +3330,7 @@ class _ConversationList extends HookConsumerWidget {
       final confirmed = await _confirmDialog(
         context,
         title: 'deleteGroupConfirmation'.tr(namedArgs: {'name': group.name}),
-        message:
-            'deleteGroupDescription'.tr(),
+        message: 'deleteGroupDescription'.tr(),
         confirmLabel: 'delete'.tr(),
       );
       if (confirmed != true) return;
@@ -2828,6 +3432,17 @@ class _ConversationList extends HookConsumerWidget {
               padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
               child: Row(
                 children: [
+                  if (conversation.isMain) ...[
+                    Tooltip(
+                      message: 'mainConversation'.tr(),
+                      child: Icon(
+                        Icons.home_rounded,
+                        size: 16,
+                        color: scheme.primary,
+                      ),
+                    ),
+                    const Gap(6),
+                  ],
                   Expanded(
                     child: Text(
                       title.isEmpty ? 'untitled'.tr() : title,
@@ -2839,10 +3454,10 @@ class _ConversationList extends HookConsumerWidget {
                     ),
                   ),
                   const Gap(8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 108),
-                      child: Text(
-                        agentNames[conversation.agentId] ?? 'conversation'.tr(),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 108),
+                    child: Text(
+                      agentNames[conversation.agentId] ?? 'conversation'.tr(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(color: muted),
@@ -2955,6 +3570,7 @@ class _ConversationList extends HookConsumerWidget {
           onTap: () => toggleSection(_archivedSectionKey),
         );
       }
+
       Widget newGroupTile() => ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12),
         leading: Icon(Symbols.create_new_folder_rounded, color: scheme.primary),
@@ -2974,6 +3590,31 @@ class _ConversationList extends HookConsumerWidget {
       body = ListView(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         children: [
+          if (activeAgentId != null && onOpenMain != null)
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              visualDensity: VisualDensity.compact,
+              leading: Icon(
+                Icons.home_rounded,
+                color: scheme.primary,
+                size: 20,
+              ),
+              title: Text(
+                'mainConversation'.tr(),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Text(
+                'mainConversationHint'.tr(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              onTap: onOpenMain,
+            ),
           if (conversations.isEmpty && groups.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24),
@@ -3037,7 +3678,9 @@ class _ConversationList extends HookConsumerWidget {
                     icon: const Icon(Symbols.close),
                   ),
                   Text(
-                    'selectedCount'.tr(namedArgs: {'count': '${selected.value.length}'}),
+                    'selectedCount'.tr(
+                      namedArgs: {'count': '${selected.value.length}'},
+                    ),
                     style: theme.textTheme.labelLarge,
                   ),
                   const Spacer(),
@@ -3114,11 +3757,8 @@ class _GroupNameDialog extends HookWidget {
       content: TextField(
         autofocus: true,
         controller: controller,
-        onSubmitted: (value) =>
-            Navigator.of(context).pop(value.trim()),
-        decoration: const InputDecoration(
-          border: OutlineInputBorder(),
-        ),
+        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+        decoration: const InputDecoration(border: OutlineInputBorder()),
       ),
       actions: [
         TextButton(
@@ -3126,8 +3766,7 @@ class _GroupNameDialog extends HookWidget {
           child: Text('cancel'.tr()),
         ),
         FilledButton(
-          onPressed: () =>
-              Navigator.of(context).pop(controller.text.trim()),
+          onPressed: () => Navigator.of(context).pop(controller.text.trim()),
           child: Text('save'.tr()),
         ),
       ],
@@ -3236,6 +3875,7 @@ String _formatBytes(int bytes) {
   if (bytes < 1000000) return _scaled(bytes / 1000, 'kB');
   return _scaled(bytes / 1000000, 'MB');
 }
+
 /// meter uses, for the same reason: a glance, not a ledger.
 String _formatCharacters(int value) {
   if (value <= 0) return 'empty'.tr();
@@ -3254,10 +3894,12 @@ String _formatRelative(DateTime time) {
   final now = DateTime.now();
   final diff = now.difference(local);
   if (diff.inSeconds < 60) return 'justNow'.tr();
-  if (diff.inMinutes < 60) return 'minutesAgo'.tr(namedArgs: {'count': '${diff.inMinutes}'});
+  if (diff.inMinutes < 60)
+    return 'minutesAgo'.tr(namedArgs: {'count': '${diff.inMinutes}'});
   if (diff.inHours < 24 && now.day == local.day) {
     return 'hoursAgo'.tr(namedArgs: {'count': '${diff.inHours}'});
   }
-  if (diff.inDays < 7) return 'daysAgo'.tr(namedArgs: {'count': '${diff.inDays}'});
+  if (diff.inDays < 7)
+    return 'daysAgo'.tr(namedArgs: {'count': '${diff.inDays}'});
   return '${local.year}-${_two(local.month)}-${_two(local.day)}';
 }

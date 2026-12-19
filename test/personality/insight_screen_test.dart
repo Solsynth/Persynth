@@ -92,6 +92,8 @@ class _FakePersonalityApi extends PersonalityApi {
   Future<List<SnPersonalityConversation>> listConversations({
     int take = 50,
     int offset = 0,
+    String? agentId,
+    String? kind,
   }) async => List.of(conversations);
 
   @override
@@ -217,6 +219,7 @@ class _FakePersonalityApi extends PersonalityApi {
     List<String> context = const [],
     String? reasoningEffort,
     bool? disableReasoning,
+    String? model,
     CancelToken? cancelToken,
   }) async* {
     sentMessages.add(message);

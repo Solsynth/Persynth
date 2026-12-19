@@ -120,6 +120,24 @@ the retention stays in force and unarchiving restores it. Deleting a group
 ungroups its conversations and releases that retention; the memories stay
 active, they simply go back to competing for the budget.
 
+Turns are submitted as durable async runs and then read from the run's event
+stream (`POST /personality/conversations/:id/runs`,
+`GET /personality/conversations/:id/runs/:runId/events`), reconnecting with
+`Last-Event-ID`/`after` after a dropped connection and requesting cancellation
+through `/cancel` when the reader stops a turn. A run that pauses for an
+`ask_user` question shows the form above the composer; a user-node tool waiting
+for approval shows an Approve/Deny card there. Both jobs remain reachable from
+the header's **Inbox**, which also gathers unread `notify_user` notifications
+and their actions. Choosing a model in the composer persists an override under
+the agent/system default, shows in the next run and lands on the thread
+(`model`), while the sidebar's **Main conversation** tile opens the agent's
+persistent `kind: main` thread. Tap the context readout to inspect its
+token budget/summary checkpoint or compact the thread now
+(`GET /personality/conversations/:id/context`). Settings → **Catalog** can
+create, edit and delete user-owned agents; Settings → **Devices** approves an
+`agentd login` code, lists online nodes and picks a preferred node; Settings →
+**General** carries notification delivery preferences.
+
 The app passes the refreshed Solar Network user access token to Personality
 Core; it never asks for a separate Personality Core token.
 

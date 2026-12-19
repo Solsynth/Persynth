@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:dio/dio.dart' show CancelToken, DioException, DioExceptionType;
 import 'package:flutter/foundation.dart';
+import 'package:persynth/personality/model_settings.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/personality/reasoning_settings.dart';
@@ -235,6 +236,41 @@ class InsightBubble {
   );
 }
 
+/// A durable `ask_user` job paused on the open run, waiting for this user's
+/// answers before the worker continues the turn.
+@immutable
+class InsightPendingQuestion {
+  const InsightPendingQuestion({
+    required this.runId,
+    required this.jobId,
+    required this.questions,
+  });
+
+  final String runId;
+  final String jobId;
+  final List<SnAskUserQuestion> questions;
+}
+
+/// A user-node tool job paused for approval (`write_file`, `shell_exec`, …).
+@immutable
+class InsightPendingApproval {
+  const InsightPendingApproval({
+    required this.runId,
+    required this.jobId,
+    this.toolCallId = '',
+    this.name = '',
+    this.arguments = const {},
+    this.reason = '',
+  });
+
+  final String runId;
+  final String jobId;
+  final String toolCallId;
+  final String name;
+  final Map<String, dynamic> arguments;
+  final String reason;
+}
+
 @immutable
 class InsightChatState {
   final List<InsightBubble> bubbles;
@@ -259,6 +295,13 @@ class InsightChatState {
   /// thread is open and the total has been read.
   final SnConversationUsage? conversationUsage;
 
+  /// The open run's pending `ask_user` job, when the model is waiting for an
+  /// answer on screen.
+  final InsightPendingQuestion? pendingQuestion;
+
+  /// The open run's pending node-tool approval, when one is waiting on screen.
+  final InsightPendingApproval? pendingApproval;
+
   const InsightChatState({
     this.bubbles = const [],
     this.pendingAttachments = const [],
@@ -268,6 +311,8 @@ class InsightChatState {
     this.error,
     this.unauthorized = false,
     this.conversationUsage,
+    this.pendingQuestion,
+    this.pendingApproval,
   });
 
   InsightChatState copyWith({
@@ -282,6 +327,10 @@ class InsightChatState {
     bool? unauthorized,
     SnConversationUsage? conversationUsage,
     bool clearConversationUsage = false,
+    InsightPendingQuestion? pendingQuestion,
+    bool clearPendingQuestion = false,
+    InsightPendingApproval? pendingApproval,
+    bool clearPendingApproval = false,
   }) => InsightChatState(
     bubbles: bubbles ?? this.bubbles,
     pendingAttachments: pendingAttachments ?? this.pendingAttachments,
@@ -295,6 +344,12 @@ class InsightChatState {
     conversationUsage: clearConversationUsage
         ? null
         : conversationUsage ?? this.conversationUsage,
+    pendingQuestion: clearPendingQuestion
+        ? null
+        : pendingQuestion ?? this.pendingQuestion,
+    pendingApproval: clearPendingApproval
+        ? null
+        : pendingApproval ?? this.pendingApproval,
   );
 
   /// Whether any queued file is still on its way to the drive. The next turn
@@ -323,6 +378,8 @@ class InsightChatState {
 @riverpod
 class InsightChatController extends _$InsightChatController {
   CancelToken? _cancelToken;
+  String? _currentRunId;
+  final Map<String, String> _jobToolCallIds = {};
   int _turnSerial = 0;
   bool _disposed = false;
 
@@ -353,12 +410,15 @@ class InsightChatController extends _$InsightChatController {
   void selectAgent(String agentId) {
     if (state.busy || agentId == state.agentId) return;
     _forgetLoadedPlugins();
+    _jobToolCallIds.clear();
     _set(
       state.copyWith(
         agentId: agentId,
         clearConversationId: true,
         bubbles: const [],
         clearConversationUsage: true,
+        clearPendingQuestion: true,
+        clearPendingApproval: true,
       ),
     );
   }
@@ -379,12 +439,15 @@ class InsightChatController extends _$InsightChatController {
   /// Clears the open thread back to a fresh conversation.
   void _resetConversation() {
     _forgetLoadedPlugins();
+    _jobToolCallIds.clear();
     _set(
       state.copyWith(
         clearConversationId: true,
         bubbles: const [],
         clearError: true,
         clearConversationUsage: true,
+        clearPendingQuestion: true,
+        clearPendingApproval: true,
       ),
     );
   }
@@ -432,6 +495,7 @@ class InsightChatController extends _$InsightChatController {
               ?.firstWhereOrNull((c) => c.id == conversationId)
               ?.agentId ??
           state.agentId;
+      _jobToolCallIds.clear();
       _set(
         state.copyWith(
           conversationId: conversationId,
@@ -441,9 +505,27 @@ class InsightChatController extends _$InsightChatController {
           ],
           clearError: true,
           unauthorized: false,
+          clearPendingQuestion: true,
+          clearPendingApproval: true,
         ),
       );
       unawaited(_refreshUsage());
+    } catch (e) {
+      _fail(e);
+    }
+  }
+
+  /// Opens (creating on first use) the agent's persistent main conversation.
+  /// It is an ordinary conversation on the server; this shortcut only resolves
+  /// its id through the idempotent `kind: main` create endpoint.
+  Future<void> openMainConversation(String agentId) async {
+    if (state.busy) return;
+    try {
+      final conversation = await _api.resolveMainConversation(agentId);
+      if (_disposed) return;
+      _set(state.copyWith(agentId: agentId));
+      ref.invalidate(personalityConversationsProvider);
+      await openConversation(conversation.id);
     } catch (e) {
       _fail(e);
     }
@@ -763,6 +845,7 @@ class InsightChatController extends _$InsightChatController {
       // Read once per turn: the server takes the reasoning controls when the
       // run starts, so a change mid-turn belongs to the next one.
       final reasoning = ref.read(reasoningSettingProvider);
+      final selectedModel = ref.read(modelSettingProvider).trim();
 
       await for (final event in _api.runConversation(
         conversationId: conversationId,
@@ -784,6 +867,7 @@ class InsightChatController extends _$InsightChatController {
         context: ref.read(pluginSystemPromptProvider),
         reasoningEffort: reasoning.effort,
         disableReasoning: reasoning.disableReasoning,
+        model: selectedModel.isEmpty ? null : selectedModel,
         cancelToken: cancelToken,
       )) {
         if (_disposed) return;
@@ -802,13 +886,79 @@ class InsightChatController extends _$InsightChatController {
       _fail(e);
     } finally {
       _cancelToken = null;
+      _currentRunId = null;
       if (!_disposed) {
         _finalizeTurn();
-        _set(state.copyWith(busy: false));
+        _set(
+          state.copyWith(
+            busy: false,
+            clearPendingQuestion: true,
+            clearPendingApproval: true,
+          ),
+        );
         ref.invalidate(personalityConversationsProvider);
         // A stream that ended without its usage event still spent tokens.
         unawaited(_refreshUsage());
       }
+    }
+  }
+
+  /// Answers the durable `ask_user` job currently waiting on screen.
+  Future<void> answerPendingQuestion(List<SnAskUserAnswer> answers) async {
+    final pending = state.pendingQuestion;
+    final conversationId = state.conversationId;
+    if (pending == null || conversationId == null || answers.isEmpty) return;
+    try {
+      await _api.answerRunJob(
+        conversationId: conversationId,
+        runId: pending.runId,
+        jobId: pending.jobId,
+        answers: answers,
+      );
+      if (_disposed) return;
+      if (state.pendingQuestion?.jobId == pending.jobId) {
+        _set(state.copyWith(clearPendingQuestion: true));
+      }
+    } catch (error) {
+      _fail(error);
+    }
+  }
+
+  /// Approves or denies the node tool job currently waiting on screen.
+  Future<void> decidePendingApproval(bool approved) async {
+    final pending = state.pendingApproval;
+    final conversationId = state.conversationId;
+    if (pending == null || conversationId == null) return;
+    try {
+      await _api.decideRunJob(
+        conversationId: conversationId,
+        runId: pending.runId,
+        jobId: pending.jobId,
+        approved: approved,
+      );
+      if (_disposed) return;
+      if (state.pendingApproval?.jobId == pending.jobId) {
+        _set(state.copyWith(clearPendingApproval: true));
+      }
+    } catch (error) {
+      _fail(error);
+    }
+  }
+
+  /// Clears an on-screen prompt that was answered elsewhere (for example from
+  /// the account inbox sheet) so the open conversation stops asking.
+  void clearPendingInputForJob(String jobId) {
+    if (jobId.isEmpty) return;
+    final question = state.pendingQuestion;
+    final approval = state.pendingApproval;
+    if ((question != null && question.jobId == jobId) ||
+        (approval != null && approval.jobId == jobId)) {
+      _set(
+        state.copyWith(
+          clearPendingQuestion: question?.jobId == jobId,
+          clearPendingApproval: approval?.jobId == jobId,
+        ),
+      );
     }
   }
 
@@ -875,10 +1025,23 @@ class InsightChatController extends _$InsightChatController {
     }
   }
 
-  /// Aborts the running turn; whatever streamed in stays on screen.
+  /// Stops the running turn. The stream is aborted locally and, once the server
+  /// has accepted a run, a durable cancellation is requested so the worker
+  /// stops on every instance rather than carrying on invisibly.
   void stop() {
+    final conversationId = state.conversationId;
+    final runId = _currentRunId;
     _cancelToken?.cancel();
     _cancelToken = null;
+    if (conversationId != null && runId != null && runId.isNotEmpty) {
+      unawaited(
+        _api.cancelRun(conversationId, runId).catchError((Object _) {}),
+      );
+    }
+    _jobToolCallIds.clear();
+    _set(
+      state.copyWith(clearPendingQuestion: true, clearPendingApproval: true),
+    );
   }
 
   void toggleTrace(int index) {
@@ -900,31 +1063,193 @@ class InsightChatController extends _$InsightChatController {
 
   void _handleEvent(PersonalityRunEvent event, int turnId) {
     switch (event) {
+      case PersonalityRunStarted(:final runId):
+        _currentRunId = runId;
+      case PersonalityRunAttemptStarted():
+        // A retry restarted this model turn; the next deltas build a fresh row.
+        break;
       case PersonalityMessageDelta(:final delta):
         _appendAssistantDelta(delta, turnId);
       case PersonalityReasoningDelta(:final delta):
         _appendReasoningDelta(delta);
       case PersonalityToolCallStarted(:final id, :final name, :final arguments):
-        _startToolBubble(id, name, arguments);
-      case PersonalityToolCallClient(:final id, :final name, :final arguments):
+        _ensureToolBubble(id, name, arguments);
+      case PersonalityToolCallClient(
+        :final id,
+        :final jobId,
+        :final name,
+        :final arguments,
+      ):
         // The run paused on a call this device must answer; the server emits
         // tool_call.completed once the resumed result is replayed.
-        _startToolBubble(id, name, arguments);
+        if (jobId.isNotEmpty) _jobToolCallIds[jobId] = id;
+        _ensureToolBubble(id, name, arguments);
       case PersonalityToolCallCompleted(
         :final id,
+        :final jobId,
         :final name,
         :final arguments,
         :final result,
       ):
+        if (jobId.isNotEmpty) _jobToolCallIds.remove(jobId);
+        _clearPendingForJob(jobId);
         _completeToolCall(id, name, arguments, result);
+      case PersonalityToolCallInterrupted(
+        :final id,
+        :final jobId,
+        :final name,
+        :final error,
+      ):
+        _jobToolCallIds.remove(jobId);
+        _clearPendingForJob(jobId);
+        _completeToolCall(
+          id,
+          name,
+          const {},
+          'Error: ${error.isEmpty ? 'tool interrupted' : error}',
+        );
+      case PersonalityToolOutput(:final jobId, :final stream, :final delta):
+        _appendToolOutput(jobId, stream, delta);
+      case PersonalityToolApprovalRequired(
+        :final runId,
+        :final jobId,
+        :final id,
+        :final name,
+        :final arguments,
+        :final reason,
+      ):
+        _jobToolCallIds[jobId] = id;
+        _ensureToolBubble(id, name, arguments);
+        _set(
+          state.copyWith(
+            pendingApproval: InsightPendingApproval(
+              runId: runId.isNotEmpty ? runId : (_currentRunId ?? ''),
+              jobId: jobId,
+              toolCallId: id,
+              name: name,
+              arguments: arguments,
+              reason: reason,
+            ),
+          ),
+        );
+      case PersonalityRunAwaitingInput(
+        :final runId,
+        :final jobId,
+        :final kind,
+        :final request,
+      ):
+        _handleAwaitingInput(runId, jobId, kind, request);
       case PersonalityRunCompleted(:final content):
         _completeTurn(content, turnId);
       case PersonalityUsageReported(:final usage):
         _applyUsage(usage, turnId);
       case PersonalityRunFailed(:final error):
         // The run is over; surface it as a failed turn.
-        _set(state.copyWith(error: error));
+        _set(
+          state.copyWith(
+            error: error,
+            clearPendingQuestion: true,
+            clearPendingApproval: true,
+          ),
+        );
+      case PersonalityRunCanceled():
+        _set(
+          state.copyWith(
+            clearPendingQuestion: true,
+            clearPendingApproval: true,
+          ),
+        );
     }
+  }
+
+  void _handleAwaitingInput(
+    String eventRunId,
+    String jobId,
+    String kind,
+    Map<String, dynamic>? request,
+  ) {
+    final runId = eventRunId.isNotEmpty ? eventRunId : (_currentRunId ?? '');
+    final normalizedKind = kind.trim().toLowerCase();
+    if (normalizedKind == 'question') {
+      final questions = parseSnAskUserQuestions(request);
+      if (questions.isEmpty) return;
+      _set(
+        state.copyWith(
+          pendingQuestion: InsightPendingQuestion(
+            runId: runId,
+            jobId: jobId,
+            questions: questions,
+          ),
+          clearPendingApproval: true,
+        ),
+      );
+      return;
+    }
+    if (normalizedKind == 'approval') {
+      final existing = state.pendingApproval;
+      if (existing == null || existing.jobId != jobId) {
+        _set(
+          state.copyWith(
+            pendingApproval: InsightPendingApproval(runId: runId, jobId: jobId),
+            clearPendingQuestion: true,
+          ),
+        );
+      }
+    }
+  }
+
+  void _clearPendingForJob(String jobId) {
+    if (jobId.isEmpty) return;
+    final question = state.pendingQuestion;
+    final approval = state.pendingApproval;
+    if ((question?.jobId == jobId) || (approval?.jobId == jobId)) {
+      _set(
+        state.copyWith(
+          clearPendingQuestion: question?.jobId == jobId,
+          clearPendingApproval: approval?.jobId == jobId,
+        ),
+      );
+    }
+  }
+
+  void _ensureToolBubble(
+    String id,
+    String name,
+    Map<String, dynamic> arguments,
+  ) {
+    final bubbles = List.of(state.bubbles);
+    final index = bubbles.lastIndexWhere(
+      (bubble) => bubble.toolCallId != null && bubble.toolCallId == id,
+    );
+    if (index >= 0) {
+      final current = bubbles[index];
+      bubbles[index] = current.copyWith(
+        text: current.text.trim().isEmpty ? name : current.text,
+        toolArgs: arguments.isEmpty ? current.toolArgs : arguments,
+      );
+      _set(state.copyWith(bubbles: bubbles));
+      return;
+    }
+    _startToolBubble(id, name, arguments);
+  }
+
+  void _appendToolOutput(String jobId, String stream, String delta) {
+    if (jobId.isEmpty || delta.isEmpty) return;
+    final callId = _jobToolCallIds[jobId];
+    if (callId == null) return;
+    final bubbles = List.of(state.bubbles);
+    final index = bubbles.lastIndexWhere(
+      (bubble) => bubble.toolCallId != null && bubble.toolCallId == callId,
+    );
+    if (index < 0) return;
+    final bubble = bubbles[index];
+    final existing = bubble.toolResult ?? '';
+    final combined = existing + delta;
+    final capped = combined.length > 65536
+        ? combined.substring(combined.length - 65536)
+        : combined;
+    bubbles[index] = bubble.copyWith(toolResult: capped, toolRunning: true);
+    _set(state.copyWith(bubbles: bubbles));
   }
 
   /// The finished run's tokens, attached to the reply it belongs to.
@@ -1109,18 +1434,14 @@ class InsightChatController extends _$InsightChatController {
       start--;
     }
     final trimmed = content.trim();
-    bubbles.replaceRange(
-      start,
-      bubbles.length,
-      [
-        if (trimmed.isNotEmpty)
-          InsightBubble(
-            kind: InsightBubbleKind.assistant,
-            text: trimmed,
-            turnId: turnId,
-          ),
-      ],
-    );
+    bubbles.replaceRange(start, bubbles.length, [
+      if (trimmed.isNotEmpty)
+        InsightBubble(
+          kind: InsightBubbleKind.assistant,
+          text: trimmed,
+          turnId: turnId,
+        ),
+    ]);
     _set(state.copyWith(bubbles: bubbles));
     _foldThinking();
   }

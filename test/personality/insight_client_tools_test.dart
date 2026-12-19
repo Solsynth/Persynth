@@ -66,6 +66,7 @@ class _HandoffApi extends PersonalityApi {
     List<String> context = const [],
     String? reasoningEffort,
     bool? disableReasoning,
+    String? model,
     CancelToken? cancelToken,
   }) async* {
     receivedClientTools = clientTools;

@@ -8,6 +8,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/plugins/plugin_registry.dart';
+import 'package:persynth/screens/agent_editor_dialog.dart';
 import 'package:persynth/plugins/web_tools_plugin.dart';
 import 'package:persynth/theme/app_theme.dart';
 
@@ -292,15 +293,14 @@ class SnLedgerBucket {
     this.amount = '0',
   });
 
-  factory SnLedgerBucket.fromJson(Map<String, dynamic> json) =>
-      SnLedgerBucket(
-        key: json['key']?.toString() ?? '',
-        currency: json['currency']?.toString() ?? '',
-        entries: _jsonInt(json['entries']),
-        inputTokens: _jsonInt(json['input_tokens']),
-        outputTokens: _jsonInt(json['output_tokens']),
-        amount: json['amount']?.toString() ?? '0',
-      );
+  factory SnLedgerBucket.fromJson(Map<String, dynamic> json) => SnLedgerBucket(
+    key: json['key']?.toString() ?? '',
+    currency: json['currency']?.toString() ?? '',
+    entries: _jsonInt(json['entries']),
+    inputTokens: _jsonInt(json['input_tokens']),
+    outputTokens: _jsonInt(json['output_tokens']),
+    amount: json['amount']?.toString() ?? '0',
+  );
 
   static List<SnLedgerBucket> listFrom(dynamic raw) {
     if (raw is! List) return const [];
@@ -384,7 +384,8 @@ class SnWebSearchCatalog {
       SnWebSearchCatalog(
         currency: json['currency']?.toString() ?? '',
         engines: [
-          for (final entry in (json['engines'] as List? ?? const []).whereType<Map>())
+          for (final entry
+              in (json['engines'] as List? ?? const []).whereType<Map>())
             SnWebSearchEngine.fromJson(Map<String, dynamic>.from(entry)),
         ],
       );
@@ -431,7 +432,10 @@ class SnLedgerQuery {
 
   Map<String, String> toQueryParameters() => {
     'take': '50',
-    'from': DateTime.now().toUtc().subtract(Duration(days: days)).toIso8601String(),
+    'from': DateTime.now()
+        .toUtc()
+        .subtract(Duration(days: days))
+        .toIso8601String(),
     if (key == 'action' && value != null) 'action': value!,
     if (key == 'surface' && value != null) 'surface': value!,
     if (key == 'device' && value != null) 'device_id': value!,
@@ -463,10 +467,10 @@ int _jsonInt(dynamic raw) {
 
 /// The rolling windows the audit offers.
 Map<int, String> get _ledgerWindows => <int, String>{
-      1: 'window24h'.tr(),
-      7: 'window7d'.tr(),
-      30: 'window30d'.tr(),
-    };
+  1: 'window24h'.tr(),
+  7: 'window7d'.tr(),
+  30: 'window30d'.tr(),
+};
 
 /// How many rows of a breakdown are listed before the rest are counted up.
 const _kBreakdownRows = 4;
@@ -709,6 +713,10 @@ class AiConsoleCatalogTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final agents = ref.watch(personalityAgentsProvider);
     final models = ref.watch(personalityModelsProvider);
+    final modelIds = [
+      for (final model in models.value ?? const <SnPersonalityModel>[])
+        model.id,
+    ];
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -716,7 +724,24 @@ class AiConsoleCatalogTab extends ConsumerWidget {
         spacing: 16,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _SectionTitle('agents'.tr()),
+          Row(
+            children: [
+              Expanded(child: _SectionTitle('agents'.tr())),
+              TextButton.icon(
+                onPressed: () async {
+                  final saved = await showDialog<bool>(
+                    context: context,
+                    builder: (_) => AgentEditorDialog(modelIds: modelIds),
+                  );
+                  if (saved == true) {
+                    ref.invalidate(personalityAgentsProvider);
+                  }
+                },
+                icon: const Icon(Symbols.add_rounded, size: 18),
+                label: Text('newAgent'.tr()),
+              ),
+            ],
+          ),
           agents.when(
             data: (list) {
               return Column(
@@ -761,6 +786,54 @@ class _AgentCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final modelIds = [
+      for (final model
+          in ref.watch(personalityModelsProvider).value ??
+              const <SnPersonalityModel>[])
+        model.id,
+    ];
+
+    Future<void> edit() async {
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (_) => AgentEditorDialog(agent: agent, modelIds: modelIds),
+      );
+      if (saved == true) ref.invalidate(personalityAgentsProvider);
+    }
+
+    Future<void> remove() async {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(
+            'deleteAgentConfirmation'.tr(namedArgs: {'name': agent.name}),
+          ),
+          content: Text('deleteAgentDescription'.tr()),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text('cancel'.tr()),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text('delete'.tr()),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+      try {
+        await ref.read(personalityApiProvider).deleteAgent(agent.id);
+        ref.invalidate(personalityAgentsProvider);
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(personalityErrorMessage(error))),
+          );
+        }
+      }
+    }
+
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -781,6 +854,20 @@ class _AgentCard extends ConsumerWidget {
                 Expanded(
                   child: Text(agent.name, style: theme.textTheme.titleMedium),
                 ),
+                if (agent.isUserOwned) ...[
+                  IconButton(
+                    tooltip: 'editAgent'.tr(),
+                    onPressed: edit,
+                    icon: const Icon(Symbols.edit_rounded, size: 18),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  IconButton(
+                    tooltip: 'delete'.tr(),
+                    onPressed: remove,
+                    icon: const Icon(Symbols.delete_outline_rounded, size: 18),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -799,9 +886,10 @@ class _AgentCard extends ConsumerWidget {
                 ),
               ],
             ),
-            if (agent.description != null)
+            if (agent.description != null && agent.description!.isNotEmpty)
               Text(agent.description!, style: theme.textTheme.bodySmall),
-            if (agent.model != null) _KeyValue('modelLabel'.tr(), agent.model!),
+            if (agent.resolvedDefaultModel != null)
+              _KeyValue('modelLabel'.tr(), agent.resolvedDefaultModel!),
             if (agent.abilities.isNotEmpty)
               Wrap(
                 spacing: 6,
@@ -847,7 +935,7 @@ class _ModelCard extends StatelessWidget {
               _KeyValue(
                 'pricing'.tr(),
                 '${pricing.input ?? '?'} / ${pricing.output ?? '?'}'
-                    ' (${_localizeCurrency(pricing.currency ?? 'USD')})',
+                ' (${_localizeCurrency(pricing.currency ?? 'USD')})',
                 trailing: Text(
                   'per1kTokens'.tr(),
                   style: theme.textTheme.labelSmall,
@@ -1104,10 +1192,7 @@ class _MeteredUsageCard extends StatelessWidget {
           children: [
             Text('meteredUsage'.tr(), style: theme.textTheme.titleSmall),
             if (empty)
-              Text(
-                'nothingMeteredToday'.tr(),
-                style: theme.textTheme.bodySmall,
-              )
+              Text('nothingMeteredToday'.tr(), style: theme.textTheme.bodySmall)
             else ...[
               _UsageInterval(label: 'thisHour'.tr(), usage: usage.hourlyUsage),
               _UsageInterval(label: 'today'.tr(), usage: usage.dailyUsage),
@@ -1323,8 +1408,7 @@ class _SearchProviderCard extends ConsumerWidget {
               ),
               error: (e, _) => _ResponseError(
                 error: e,
-                onRetry: () =>
-                    ref.invalidate(personalitySearchChoiceProvider),
+                onRetry: () => ref.invalidate(personalitySearchChoiceProvider),
               ),
               loading: () => const _ResponseLoading(),
             ),
@@ -1444,8 +1528,7 @@ class _SpendControls extends StatelessWidget {
           ),
         if (query.key != null && query.value != null)
           _Pill(
-            label:
-                '${_ledgerDimensionLabel(query.key!)}: ${query.value}',
+            label: '${_ledgerDimensionLabel(query.key!)}: ${query.value}',
             selected: true,
             icon: Symbols.close,
             onTap: onClear,
@@ -1655,7 +1738,10 @@ class _BucketGroup extends StatelessWidget {
         if (hidden > 0)
           Padding(
             padding: const EdgeInsets.only(left: 2, top: 2),
-            child: Text('moreResults'.tr(namedArgs: {'count': hidden.toString()}), style: theme.textTheme.labelSmall),
+            child: Text(
+              'moreResults'.tr(namedArgs: {'count': hidden.toString()}),
+              style: theme.textTheme.labelSmall,
+            ),
           ),
       ],
     );
