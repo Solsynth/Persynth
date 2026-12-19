@@ -392,5 +392,7 @@
   "toolLabel": "Tool: {tool}",
   "typeAnswer": "Type your answer…",
   "unknown": "Unknown",
-  "ok": "OK"
+  "ok": "OK",
+  "onlineStatus": "Online",
+  "thinkingStatus": "Thinking…"
 }

@@ -313,6 +313,10 @@ class SnPersonalityMessage {
   final String? toolCallId;
   final String? toolName;
 
+  /// When the server recorded the message. Absent on older servers and
+  /// fixtures; the timeline skips time separators it cannot place.
+  final DateTime? createdAt;
+
   const SnPersonalityMessage({
     required this.role,
     required this.content,
@@ -322,6 +326,7 @@ class SnPersonalityMessage {
     this.toolCalls = const [],
     this.toolCallId,
     this.toolName,
+    this.createdAt,
   });
 
   factory SnPersonalityMessage.fromJson(Map<String, dynamic> json) {
@@ -345,6 +350,9 @@ class SnPersonalityMessage {
       toolCalls: SnPersonalityToolCall.listFromJson(meta['tool_calls']),
       toolCallId: meta['tool_call_id']?.toString(),
       toolName: meta['tool_name']?.toString(),
+      createdAt: DateTime.tryParse(
+        json['created_at']?.toString() ?? '',
+      )?.toLocal(),
     );
   }
 }

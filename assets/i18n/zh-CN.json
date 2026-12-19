@@ -392,5 +392,7 @@
   "toolLabel": "工具：{tool}",
   "typeAnswer": "输入你的回答…",
   "unknown": "未知",
-  "ok": "确定"
+  "ok": "确定",
+  "onlineStatus": "在线",
+  "thinkingStatus": "正在思考…"
 }

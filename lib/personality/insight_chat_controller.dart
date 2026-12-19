@@ -195,6 +195,10 @@ class InsightBubble {
   /// Only the assistant row of a turn carries it.
   final SnRunUsage? usage;
 
+  /// When this message was written, when the server or the clock knew. Used
+  /// for the timeline's time dividers; traces carry none.
+  final DateTime? time;
+
   const InsightBubble({
     required this.kind,
     required this.text,
@@ -208,6 +212,7 @@ class InsightBubble {
     this.toolResult,
     this.toolRunning = false,
     this.usage,
+    this.time,
   });
 
   InsightBubble copyWith({
@@ -233,6 +238,7 @@ class InsightBubble {
     toolResult: toolResult ?? this.toolResult,
     toolRunning: toolRunning ?? this.toolRunning,
     usage: usage ?? this.usage,
+    time: time,
   );
 }
 
@@ -281,6 +287,10 @@ class InsightChatState {
   final String? conversationId;
   final String? agentId;
   final bool busy;
+
+  /// A thread is being fetched and replayed. The chat surface shows its
+  /// loading state instead of the welcome card until the messages land.
+  final bool loadingConversation;
   final String? error;
 
   /// Solar Network refused an operation outright: no session, an expired one,
@@ -308,6 +318,7 @@ class InsightChatState {
     this.conversationId,
     this.agentId,
     this.busy = false,
+    this.loadingConversation = false,
     this.error,
     this.unauthorized = false,
     this.conversationUsage,
@@ -322,6 +333,7 @@ class InsightChatState {
     bool clearConversationId = false,
     String? agentId,
     bool? busy,
+    bool? loadingConversation,
     String? error,
     bool clearError = false,
     bool? unauthorized,
@@ -339,6 +351,7 @@ class InsightChatState {
         : conversationId ?? this.conversationId,
     agentId: agentId ?? this.agentId,
     busy: busy ?? this.busy,
+    loadingConversation: loadingConversation ?? this.loadingConversation,
     error: clearError ? null : error ?? this.error,
     unauthorized: unauthorized ?? this.unauthorized,
     conversationUsage: clearConversationUsage
@@ -383,6 +396,10 @@ class InsightChatController extends _$InsightChatController {
   int _turnSerial = 0;
   bool _disposed = false;
 
+  /// The agent whose main thread is being resolved right now, so a rebuild
+  /// while the request is in flight never asks the server twice.
+  String? _resolvingMainFor;
+
   @override
   InsightChatState build() {
     ref.onDispose(() {
@@ -415,6 +432,7 @@ class InsightChatController extends _$InsightChatController {
       state.copyWith(
         agentId: agentId,
         clearConversationId: true,
+        loadingConversation: false,
         bubbles: const [],
         clearConversationUsage: true,
         clearPendingQuestion: true,
@@ -443,6 +461,7 @@ class InsightChatController extends _$InsightChatController {
     _set(
       state.copyWith(
         clearConversationId: true,
+        loadingConversation: false,
         bubbles: const [],
         clearError: true,
         clearConversationUsage: true,
@@ -485,6 +504,13 @@ class InsightChatController extends _$InsightChatController {
   Future<void> openConversation(String conversationId) async {
     if (state.busy) return;
     _forgetLoadedPlugins();
+    _set(
+      state.copyWith(
+        loadingConversation: true,
+        clearConversationUsage: true,
+        clearError: true,
+      ),
+    );
     try {
       final messages = await _api.listMessages(conversationId);
       if (_disposed) return;
@@ -500,6 +526,7 @@ class InsightChatController extends _$InsightChatController {
         state.copyWith(
           conversationId: conversationId,
           agentId: agentId,
+          loadingConversation: false,
           bubbles: [
             for (final message in messages) ..._bubblesFromMessage(message),
           ],
@@ -511,23 +538,62 @@ class InsightChatController extends _$InsightChatController {
       );
       unawaited(_refreshUsage());
     } catch (e) {
+      _set(state.copyWith(loadingConversation: false));
       _fail(e);
     }
   }
 
+  /// Opens the agent's persistent main conversation from the launch surface.
+  ///
+  /// Called when the chat mounts and after an agent switch. A draft started
+  /// with [newConversation] leaves an open conversation behind, so the page's
+  /// launch hook does not fire for it; the reader stays in their new chat.
+  Future<void> ensureMainConversation(String agentId) async {
+    if (state.busy || state.conversationId != null) return;
+    await openMainConversation(agentId);
+  }
+
   /// Opens (creating on first use) the agent's persistent main conversation.
-  /// It is an ordinary conversation on the server; this shortcut only resolves
-  /// its id through the idempotent `kind: main` create endpoint.
+  /// It is an ordinary conversation on the server; this shortcut resolves its
+  /// id from the loaded list when it is already there, and otherwise through
+  /// the idempotent `kind: main` create endpoint.
   Future<void> openMainConversation(String agentId) async {
     if (state.busy) return;
+    if (_resolvingMainFor == agentId) return;
+    _resolvingMainFor = agentId;
+    final startConversationId = state.conversationId;
+    _forgetLoadedPlugins();
+    _set(
+      state.copyWith(
+        agentId: agentId,
+        loadingConversation: true,
+        clearConversationUsage: true,
+        clearError: true,
+      ),
+    );
     try {
-      final conversation = await _api.resolveMainConversation(agentId);
+      final cached = ref
+          .read(personalityConversationsProvider)
+          .value
+          ?.firstWhereOrNull((c) => c.agentId == agentId && c.isMain);
+      final conversation =
+          cached ?? await _api.resolveMainConversation(agentId);
       if (_disposed) return;
-      _set(state.copyWith(agentId: agentId));
+      // A thread opened (or a turn started) while the main id was resolving
+      // owns the surface now; the slower answer must not clobber it.
+      if (state.conversationId != startConversationId &&
+          state.conversationId != null) {
+        _set(state.copyWith(loadingConversation: false));
+        return;
+      }
       ref.invalidate(personalityConversationsProvider);
       await openConversation(conversation.id);
     } catch (e) {
+      if (_disposed) return;
+      _set(state.copyWith(loadingConversation: false));
       _fail(e);
+    } finally {
+      if (_resolvingMainFor == agentId) _resolvingMainFor = null;
     }
   }
 
@@ -807,6 +873,7 @@ class InsightChatController extends _$InsightChatController {
             kind: InsightBubbleKind.user,
             text: content,
             attachments: pending,
+            time: DateTime.now(),
           ),
         ],
         pendingAttachments: const [],
@@ -1377,6 +1444,7 @@ class InsightChatController extends _$InsightChatController {
           text: delta,
           streaming: true,
           turnId: turnId,
+          time: DateTime.now(),
         ),
       );
     }
@@ -1440,6 +1508,7 @@ class InsightChatController extends _$InsightChatController {
           kind: InsightBubbleKind.assistant,
           text: trimmed,
           turnId: turnId,
+          time: start < bubbles.length ? bubbles[start].time : DateTime.now(),
         ),
     ]);
     _set(state.copyWith(bubbles: bubbles));
@@ -1526,7 +1595,11 @@ List<InsightBubble> _bubblesFromMessage(SnPersonalityMessage message) {
       final content = message.content.trim();
       if (content.isNotEmpty) {
         bubbles.add(
-          InsightBubble(kind: InsightBubbleKind.assistant, text: content),
+          InsightBubble(
+            kind: InsightBubbleKind.assistant,
+            text: content,
+            time: message.createdAt,
+          ),
         );
       }
       return bubbles;
@@ -1539,6 +1612,7 @@ List<InsightBubble> _bubblesFromMessage(SnPersonalityMessage message) {
           kind: InsightBubbleKind.user,
           text: content,
           attachments: attachments,
+          time: message.createdAt,
         ),
       ];
     default:

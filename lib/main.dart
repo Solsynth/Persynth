@@ -154,7 +154,13 @@ class MyApp extends StatelessWidget {
       themeMode: ThemeMode.system,
       locale: context.locale,
       supportedLocales: context.supportedLocales,
-      localizationsDelegates: context.localizationDelegates,
+      // `island_ui_foundation` sheets and desktop chrome are built on the
+      // `material_ui` fork and resolve its own MaterialLocalizations; the
+      // Flutter MaterialApp delegates only satisfy the Flutter tree.
+      localizationsDelegates: [
+        ...context.localizationDelegates,
+        mui.GlobalMaterialLocalizations.delegate,
+      ],
       routerConfig: _router.config(),
       builder: (context, child) {
         Widget content = child ?? const SizedBox.shrink();

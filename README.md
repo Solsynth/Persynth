@@ -88,15 +88,27 @@ hand. Keeping to a free engine is therefore a real answer to cost, and needs no
 payment wallet. The card says so plainly while the on-device search plugin is
 on — then the call leaves from this machine and the server never sees it.
 
-The thread list — the sidebar on a wide window, the sheet on a narrow one — is
-where a conversation is managed, and it is dense on purpose: a conversation is
-one line, its title leading and its agent and last activity trailing it, so a
-long account stays scannable. A row's actions are its context menu, on a
-secondary click: move it into a group, take it out of one, or delete it, with
-deletion as the marked-destructive item. Nothing separates the rows. Selecting
-is still the long press — the first one starts a selection, and the strip above
-the list moves the whole set into a group or deletes it behind one
-confirmation. Deletion takes the thread with its messages and runs
+The conversation opens on the agent's persistent main conversation, styled as
+an IM chat with the bot: the header is the bot's contact card — the ASCII-face
+avatar with its live presence dot, the agent's name, and whether it is online
+or thinking — and tapping it switches agents. Messages are grouped bubbles with
+the bot's avatar beside each of its runs and quiet clock chips between
+conversations separated in time; the newest reply sits at the bottom above the
+rounded composer. A new chat is a draft until its first message creates a
+thread. Threads other than the main conversation are not listed beside the chat
+on any window size: the header's **Conversations** button opens the thread
+directory as a sheet, with the **Main conversation** tile at its top for coming
+back.
+
+The thread directory is where a conversation is managed, and it is dense on
+purpose: a conversation is one line, its title leading and its agent and last
+activity trailing it, so a long account stays scannable. A row's actions are its
+context menu, on a secondary click: move it into a group, take it out of one,
+or delete it, with deletion as the marked-destructive item. Nothing separates
+the rows. Selecting is still the long press — the first one starts a selection,
+and the strip above
+the list moves the whole set into a group or deletes it behind one confirmation.
+Deletion takes the thread with its messages and runs
 (`DELETE /personality/conversations/:id`,
 `POST /personality/conversations/batch-delete`); what the companion learned
 from it stays in the memory store, which is its own explicit action
@@ -130,8 +142,8 @@ for approval shows an Approve/Deny card there. Both jobs remain reachable from
 the header's **Inbox**, which also gathers unread `notify_user` notifications
 and their actions. Choosing a model in the composer persists an override under
 the agent/system default, shows in the next run and lands on the thread
-(`model`), while the sidebar's **Main conversation** tile opens the agent's
-persistent `kind: main` thread. Tap the context readout to inspect its
+(`model`), while the conversations sheet's **Main conversation** tile opens
+the agent's persistent `kind: main` thread. Tap the context readout to inspect its
 token budget/summary checkpoint or compact the thread now
 (`GET /personality/conversations/:id/context`). Settings → **Catalog** can
 create, edit and delete user-owned agents; Settings → **Devices** approves an

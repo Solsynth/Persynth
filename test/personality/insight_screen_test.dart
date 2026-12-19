@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:persynth/auth/solar_auth_controller.dart';
@@ -49,6 +50,9 @@ class _FakePersonalityApi extends PersonalityApi {
 
   final List<PersonalityRunEvent> reply;
   final List<SnPersonalityMessage> history;
+
+  /// Every agent whose main thread the page resolved on its own, in order.
+  final List<String> resolvedMainFor = [];
 
   /// The account's threads, mutated in place so a refetch after a delete or a
   /// group change reads back what the server would now return.
@@ -193,6 +197,19 @@ class _FakePersonalityApi extends PersonalityApi {
     lastMessageAt: conversation.lastMessageAt,
     groupId: groupId,
   );
+
+  @override
+  Future<SnPersonalityConversation> resolveMainConversation(
+    String agentId,
+  ) async {
+    resolvedMainFor.add(agentId);
+    return SnPersonalityConversation(
+      id: 'main-1',
+      agentId: agentId,
+      title: 'Main',
+      kind: 'main',
+    );
+  }
 
   @override
   Future<List<SnPersonalityMessage>> listMessages(
@@ -380,6 +397,18 @@ Finder _tooltipSaying(String text) => find.byWidgetPredicate(
   (widget) => widget is Tooltip && (widget.message ?? '').contains(text),
 );
 
+/// Opens the second-level conversations menu from the header.
+Future<void> _openConversations(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Symbols.forum_rounded));
+  await tester.pumpAndSettle();
+}
+
+/// Dismisses a modal sheet by tapping its barrier above the sheet.
+Future<void> _dismissSheet(WidgetTester tester) async {
+  await tester.tapAt(const Offset(8, 8));
+  await tester.pumpAndSettle();
+}
+
 /// A real image in the repository, for the tests that need a picked file to
 /// exist on disk: `Image.file` decodes it instead of falling back.
 const kTestImagePath = 'test/fixtures/pet_image.png';
@@ -454,7 +483,10 @@ Future<void> _pumpConversationPage(
               theme: buildPersynthTheme(Brightness.light),
               locale: context.locale,
               supportedLocales: context.supportedLocales,
-              localizationsDelegates: context.localizationDelegates,
+              localizationsDelegates: [
+                ...context.localizationDelegates,
+                mui.GlobalMaterialLocalizations.delegate,
+              ],
             ),
           ),
         ),
@@ -479,27 +511,30 @@ void main() {
         );
   });
 
-  testWidgets('shows the companion, the thread list, and the start hint', (
+  testWidgets('opens on the main conversation without listing other threads', (
     tester,
   ) async {
-    await _pumpConversationPage(tester, _FakePersonalityApi());
+    final api = _FakePersonalityApi();
+    await _pumpConversationPage(tester, api);
 
-    // The agent appears twice: in the header picker and beside the row title.
+    // The agent appears twice: in the contact header and in the welcome card.
     expect(find.text('Michan'), findsNWidgets(2));
-    expect(
-      tester
-          .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
-          .value,
-      'a1',
-    );
-    expect(find.text('First thread'), findsOneWidget);
+    expect(find.byType(DropdownButton<String>), findsNothing);
+    // The main thread was resolved on launch, and no thread directory is
+    // shown beside it.
+    expect(api.resolvedMainFor, ['a1']);
+    expect(find.text('First thread'), findsNothing);
+    expect(find.text('Conversations'), findsNothing);
     expect(
       find.textContaining('start a conversation with Michan'),
       findsOneWidget,
     );
-    // The thread list is bare: its title and new-chat live in the app bar.
-    expect(find.text('Conversations'), findsNothing);
     expect(find.byIcon(Symbols.edit_square_rounded), findsOneWidget);
+
+    // Other threads live in the second-level conversations menu.
+    await _openConversations(tester);
+    expect(find.text('Conversations'), findsOneWidget);
+    expect(find.text('First thread'), findsOneWidget);
   });
 
   testWidgets('streams a turn into the thread log', (tester) async {
@@ -668,11 +703,10 @@ void main() {
 
     await _pumpConversationPage(tester, _FakePersonalityApi());
 
-    // The side panel is a wide-screen affordance.
+    // No thread directory is shown beside the chat on any width.
     expect(find.text('First thread'), findsNothing);
 
-    await tester.tap(find.byIcon(Symbols.forum_rounded));
-    await tester.pumpAndSettle();
+    await _openConversations(tester);
 
     expect(find.text('Conversations'), findsOneWidget);
     expect(find.text('First thread'), findsOneWidget);
@@ -767,9 +801,6 @@ void main() {
     );
     await _pumpConversationPage(tester, api);
 
-    await tester.tap(find.text('First thread'));
-    await tester.pumpAndSettle();
-
     expect(find.text('what is up'), findsOneWidget);
     // One assistant message is one row; the blank line inside it is the
     // model's own paragraphing, not a boundary between bubbles.
@@ -796,15 +827,21 @@ void main() {
     );
     await _pumpConversationPage(tester, api);
 
-    // The composer starts bare; the numbers arrive with the open thread.
-    expect(find.textContaining('/ 128k'), findsNothing);
-
-    await tester.tap(find.text('First thread'));
-    await tester.pumpAndSettle();
-
+    // The main thread is open on launch, so its totals arrive with it.
     expect(find.text('7.2k / 128k · 57.5k tok · 12 runs'), findsOneWidget);
     // The title is the companion's name, not a ledger.
     expect(find.textContaining('tokens ·'), findsNothing);
+
+    // A fresh draft carries no thread yet, so the composer goes bare; opening
+    // the main conversation from the menu brings the totals back.
+    await tester.tap(find.byIcon(Symbols.edit_square_rounded));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('/ 128k'), findsNothing);
+
+    await _openConversations(tester);
+    await tester.tap(find.text('Main conversation'));
+    await tester.pumpAndSettle();
+    expect(find.text('7.2k / 128k · 57.5k tok · 12 runs'), findsOneWidget);
   });
 
   testWidgets('moves a finished turn\'s spend into the composer readout', (
@@ -1020,9 +1057,6 @@ void main() {
       ],
     );
     await _pumpConversationPage(tester, api);
-
-    await tester.tap(find.text('First thread'));
-    await tester.pumpAndSettle();
 
     expect(find.text('what does this say?'), findsOneWidget);
     expect(find.text('Pasted text 2026-10-02 143005.txt'), findsOneWidget);
@@ -1268,9 +1302,6 @@ void main() {
     );
     await _pumpConversationPage(tester, api);
 
-    await tester.tap(find.text('First thread'));
-    await tester.pumpAndSettle();
-
     // A restored thread has ids and nothing else, so the picture has to come
     // from the drive — and it does, with the account's own token.
     expect(_drivePictures('file-1'), findsOneWidget);
@@ -1394,6 +1425,7 @@ void main() {
       ],
     );
     await _pumpConversationPage(tester, api);
+    await _openConversations(tester);
 
     expect(find.text('First thread'), findsOneWidget);
     expect(find.text('Second thread'), findsOneWidget);
@@ -1442,6 +1474,7 @@ void main() {
       ],
     );
     await _pumpConversationPage(tester, api);
+    await _openConversations(tester);
 
     // A row's own menu is a secondary click, so a one-off deletion goes
     // through the same strip the batch does.
@@ -1475,6 +1508,7 @@ void main() {
       ],
     );
     await _pumpConversationPage(tester, api);
+    await _openConversations(tester);
 
     // The create action leads the list, so a full page of threads never has to
     // be scrolled past to reach it — the tap lands on it where it stands.
@@ -1507,6 +1541,7 @@ void main() {
       ],
     );
     await _pumpConversationPage(tester, api);
+    await _openConversations(tester);
 
     // No groups yet: today's plain list, plus the tile that makes one.
     expect(find.text('Ungrouped'), findsNothing);
@@ -1532,7 +1567,7 @@ void main() {
 
     await tester.longPress(find.text('First thread'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Move to group'));
+    await tester.tap(find.byTooltip('Move to group…'));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
@@ -1575,6 +1610,7 @@ void main() {
       groups: [const SnConversationGroup(id: 'g1', name: 'Work')],
     );
     await _pumpConversationPage(tester, api);
+    await _openConversations(tester);
 
     // The grouped thread is hidden until the tile opens; the ungrouped one is
     // always there.
@@ -1612,6 +1648,7 @@ void main() {
       ],
     );
     await _pumpConversationPage(tester, api);
+    await _openConversations(tester);
 
     // Filed away: neither the group nor its thread is at the top level.
     expect(find.text('Work'), findsNothing);
@@ -1649,6 +1686,7 @@ void main() {
       ],
     );
     await _pumpConversationPage(tester, api);
+    await _openConversations(tester);
 
     await tester.longPress(find.text('First thread'));
     await tester.pumpAndSettle();
@@ -1656,7 +1694,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2 selected'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Move to group'));
+    await tester.tap(find.byTooltip('Move to group…'));
     await tester.pumpAndSettle();
     // The archived group is not offered.
     expect(
@@ -1689,10 +1727,12 @@ void main() {
     );
     await _pumpConversationPage(tester, api);
 
+    await _openConversations(tester);
     await tester.tap(find.text('First thread'));
     await tester.pumpAndSettle();
     expect(find.text('what is up'), findsOneWidget);
 
+    await _openConversations(tester);
     await tester.longPress(find.text('First thread'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Delete'));
@@ -1701,6 +1741,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.deleted, ['c1']);
+    await _dismissSheet(tester);
     // The composer and the log are back to a fresh conversation, and the row
     // is gone from the list.
     expect(find.text('what is up'), findsNothing);
