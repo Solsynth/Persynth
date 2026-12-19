@@ -2,12 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:persynth/auth/solar_auth_service.dart';
+import 'package:persynth/shared/user_agent.dart';
 
 /// One shared auth service instance. The secure-storage session is the single
 /// source of truth; this avoids constructing per-call instances and lets the
 /// API client and the UI agree on the same session.
 final solarAuthProvider = Provider<SolarAuthService>(
-  (ref) => SolarAuthService(),
+  (ref) => SolarAuthService(userAgent: () => ref.read(userAgentProvider).value),
 );
 
 /// What the stored session says right now.
@@ -63,17 +64,19 @@ class SolarAuthNotifier extends Notifier<SolarAuthState> {
   Future<SolarUser> signIn() async {
     state = const SolarAuthState(SolarAuthStatus.signingIn, null);
     try {
-      final user = await ref.read(solarAuthProvider).signIn(
-        // The web needs a code approved while this waits; publishing it is what
-        // puts it on screen. The other platforms never call this.
-        onDeviceCode: (authorization) {
-          state = SolarAuthState(
-            SolarAuthStatus.signingIn,
-            null,
-            deviceCode: authorization,
+      final user = await ref
+          .read(solarAuthProvider)
+          .signIn(
+            // The web needs a code approved while this waits; publishing it is what
+            // puts it on screen. The other platforms never call this.
+            onDeviceCode: (authorization) {
+              state = SolarAuthState(
+                SolarAuthStatus.signingIn,
+                null,
+                deviceCode: authorization,
+              );
+            },
           );
-        },
-      );
       state = SolarAuthState(SolarAuthStatus.signedIn, user);
       return user;
     } on SolarAuthException {
@@ -104,6 +107,5 @@ class SolarAuthNotifier extends Notifier<SolarAuthState> {
   }
 }
 
-final solarAuthStateProvider = NotifierProvider<SolarAuthNotifier, SolarAuthState>(
-  SolarAuthNotifier.new,
-);
+final solarAuthStateProvider =
+    NotifierProvider<SolarAuthNotifier, SolarAuthState>(SolarAuthNotifier.new);

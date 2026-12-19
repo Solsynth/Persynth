@@ -60,7 +60,9 @@ class _FakeAuth extends SolarAuthService {
 ResponseBody _json(int status, String body) => ResponseBody.fromString(
   body,
   status,
-  headers: {Headers.contentTypeHeader: ['application/json']},
+  headers: {
+    Headers.contentTypeHeader: ['application/json'],
+  },
 );
 
 String _authHeader(Map<String, dynamic> headers) {
@@ -80,6 +82,7 @@ void main() {
       serverUrl: 'https://x.solian.app',
       auth: auth,
       onAuthExpired: () => expired++,
+      userAgent: () async => 'Persynth/1.0.0+7 (test)',
     );
     dio.httpClientAdapter = adapter;
 
@@ -89,35 +92,41 @@ void main() {
     expect(adapter.requests, hasLength(2));
     expect(_authHeader(adapter.requestHeaders[0]), 'Bearer expired-token');
     expect(_authHeader(adapter.requestHeaders[1]), 'Bearer fresh-token');
+    expect(adapter.requestHeaders[0]['User-Agent'], 'Persynth/1.0.0+7 (test)');
+    expect(adapter.requestHeaders[1]['User-Agent'], 'Persynth/1.0.0+7 (test)');
     expect(auth.refreshCalls, 1);
     expect(expired, 0);
   });
 
-  test('a failed refresh surfaces the 401 and flags the expired session', () async {
-    final adapter = _StubAdapter([_json(401, '{"detail":"expired"}')]);
-    final auth = _FakeAuth()..next = null;
-    var expired = 0;
-    final dio = buildPersonalityApiDio(
-      serverUrl: 'https://x.solian.app',
-      auth: auth,
-      onAuthExpired: () => expired++,
-    );
-    dio.httpClientAdapter = adapter;
+  test(
+    'a failed refresh surfaces the 401 and flags the expired session',
+    () async {
+      final adapter = _StubAdapter([_json(401, '{"detail":"expired"}')]);
+      final auth = _FakeAuth()..next = null;
+      var expired = 0;
+      final dio = buildPersonalityApiDio(
+        serverUrl: 'https://x.solian.app',
+        auth: auth,
+        onAuthExpired: () => expired++,
+        userAgent: () async => 'Persynth/1.0.0+7 (test)',
+      );
+      dio.httpClientAdapter = adapter;
 
-    await expectLater(
-      dio.get('/personality/agents'),
-      throwsA(
-        isA<DioException>().having(
-          (e) => e.response?.statusCode,
-          'status',
-          401,
+      await expectLater(
+        dio.get('/personality/agents'),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.response?.statusCode,
+            'status',
+            401,
+          ),
         ),
-      ),
-    );
-    expect(adapter.requests, hasLength(1));
-    expect(auth.refreshCalls, 1);
-    expect(expired, 1);
-  });
+      );
+      expect(adapter.requests, hasLength(1));
+      expect(auth.refreshCalls, 1);
+      expect(expired, 1);
+    },
+  );
 
   test('concurrent 401s share a single refresh', () async {
     final adapter = _StubAdapter([
@@ -135,6 +144,7 @@ void main() {
       serverUrl: 'https://x.solian.app',
       auth: auth,
       onAuthExpired: () {},
+      userAgent: () async => 'Persynth/1.0.0+7 (test)',
     );
     dio.httpClientAdapter = adapter;
 
@@ -157,10 +167,14 @@ void main() {
       serverUrl: 'https://x.solian.app',
       auth: auth,
       onAuthExpired: () => expired++,
+      userAgent: () async => 'Persynth/1.0.0+7 (test)',
     );
     dio.httpClientAdapter = adapter;
 
-    await expectLater(dio.get('/personality/agents'), throwsA(isA<DioException>()));
+    await expectLater(
+      dio.get('/personality/agents'),
+      throwsA(isA<DioException>()),
+    );
     expect(adapter.requests, hasLength(1));
     expect(auth.refreshCalls, 0);
     expect(expired, 0);

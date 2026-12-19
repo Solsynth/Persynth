@@ -144,7 +144,7 @@ Core; it never asks for a separate Personality Core token.
 Register the callback for every target that uses one with the Solar Network
 OAuth client:
 
-- `synthpet://oauth/callback` — Android, iOS and macOS.
+- `persynth://oauth/callback` — Android, iOS and macOS.
 - `http://127.0.0.1:42872/oauth/callback` — Windows and Linux, which cannot
   register a scheme and listen on that fixed loopback port instead.
 
@@ -160,7 +160,7 @@ defaults, configure them at build/run time:
 
 ```sh
 flutter run \
-  --dart-define=SOLAR_OAUTH_CLIENT_ID=synthpet \
+  --dart-define=SOLAR_OAUTH_CLIENT_ID=persona \
   --dart-define=PERSONALITY_CORE_AGENT=agent
 ```
 

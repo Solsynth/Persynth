@@ -38,7 +38,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="synthpet" />
+                <data android:scheme="persynth" />
             </intent-filter>
         </activity>
         <!-- The release the update sheet downloads is handed to the system

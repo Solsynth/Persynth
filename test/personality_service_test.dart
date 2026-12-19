@@ -14,6 +14,7 @@ void main() {
     late Request request;
     final service = PersonalityCoreService(
       tokenResolver: () async => 'token-123',
+      userAgent: () async => 'Persynth/test',
       client: MockClient((incoming) async {
         request = incoming;
         return Response(
@@ -36,6 +37,7 @@ void main() {
       endsWith('/personality/v1/chat/completions'),
     );
     expect(request.headers['authorization'], 'Bearer token-123');
+    expect(request.headers['User-Agent'], 'Persynth/test');
     expect(jsonDecode(request.body), {
       'model': 'mochi',
       'stream': false,

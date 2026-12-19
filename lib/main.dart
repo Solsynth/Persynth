@@ -18,6 +18,7 @@ import 'package:persynth/plugins/script_tools_api.dart';
 import 'package:persynth/router.dart';
 import 'package:persynth/shared/app_update.dart';
 import 'package:persynth/shared/desktop_window_service.dart';
+import 'package:persynth/shared/user_agent.dart';
 import 'package:persynth/theme/app_theme.dart';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -81,6 +82,16 @@ Future<void> main(List<String> args) async {
       ...authHostOverrides(),
     ],
   );
+  // The API clients only attach an already-resolved user agent, so resolve it
+  // before anything can issue a request. A silent plugin must not block launch;
+  // requests then fall back to their platform default user agent.
+  try {
+    await scope
+        .read(userAgentProvider.future)
+        .timeout(const Duration(seconds: 2));
+  } catch (_) {
+    // Keep launching; the header is optional for the API clients.
+  }
   // The catalogues of the user's MCP servers come from a request, so they are
   // asked for here, at launch, rather than by the first run that reads the
   // registry: a message sent straight after that would otherwise offer the

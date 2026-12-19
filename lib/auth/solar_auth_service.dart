@@ -8,6 +8,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:persynth/shared/user_agent.dart';
+
 /// What the user has to approve before a device-flow sign-in can finish: the
 /// code, and the page that takes it. [verificationUriComplete] carries the code
 /// in the URL, so opening it saves typing it.
@@ -70,16 +72,20 @@ class SolarAuthService {
     FlutterSecureStorage? storage,
     http.Client? client,
     bool? isWeb,
+    UserAgentResolver? userAgent,
   }) : _storage = storage ?? const FlutterSecureStorage(),
-       _client = client ?? http.Client(),
+       _client = UserAgentClient(
+         client ?? http.Client(),
+         userAgent ?? currentAppUserAgent,
+       ),
        _isWeb = isWeb ?? kIsWeb;
 
   static const apiBase = 'https://api.solian.app';
   static const clientId = String.fromEnvironment(
     'SOLAR_OAUTH_CLIENT_ID',
-    defaultValue: 'synthpet',
+    defaultValue: 'persona',
   );
-  static const callbackScheme = 'synthpet';
+  static const callbackScheme = 'persynth';
   static const redirectUri = '$callbackScheme://oauth/callback';
   static const loopbackPort = 42872;
   static const loopbackCallbackUrlScheme = 'http://127.0.0.1:$loopbackPort';
@@ -91,8 +97,7 @@ class SolarAuthService {
   /// page, and the package that could receive an HTTPS redirect needs a page
   /// on the app's own origin to forward it — a page and a registered redirect
   /// per origin, for a flow the provider already answers without either.
-  static const deviceCodeGrant =
-      'urn:ietf:params:oauth:grant-type:device_code';
+  static const deviceCodeGrant = 'urn:ietf:params:oauth:grant-type:device_code';
 
   static const sessionKey = 'synthpet_solar_network_oauth_session';
 
@@ -513,7 +518,7 @@ class SolarAuthService {
 
   /// Where the provider returns the authorization code.
   ///
-  /// Android, iOS and macOS answer the `synthpet` scheme; Windows and Linux
+  /// Android, iOS and macOS answer the `persynth` scheme; Windows and Linux
   /// cannot register one and listen on a loopback port instead. The web does
   /// neither — it never reaches this, because it signs in with the device flow
   /// in [_authorizeDevice].

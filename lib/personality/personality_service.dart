@@ -5,17 +5,28 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart' show MediaType;
 
 import 'package:persynth/auth/solar_auth_service.dart';
+import 'package:persynth/shared/user_agent.dart';
 
 typedef PersonalityTokenResolver = Future<String?> Function();
 
 class PersonalityCoreService {
-  const PersonalityCoreService({this.client, this.tokenResolver});
+  const PersonalityCoreService({
+    this.client,
+    this.tokenResolver,
+    this.userAgent,
+  });
 
   /// Resolves the caller's access token. Defaults to the global Solar identity
   /// provider so callers never thread tokens through individual calls.
   final PersonalityTokenResolver? tokenResolver;
 
   final http.Client? client;
+
+  /// Identifies the app on every request; defaults to [appUserAgent].
+  final UserAgentResolver? userAgent;
+
+  http.Client _decorate(http.Client client) =>
+      UserAgentClient(client, userAgent ?? currentAppUserAgent);
 
   Future<String> _requireToken() async {
     final resolve = tokenResolver ?? SolarAuthService().accessToken;
@@ -69,7 +80,7 @@ class PersonalityCoreService {
     void Function(int sent, int total)? onProgress,
     Future<void>? abortTrigger,
   }) async {
-    final uploadClient = client ?? http.Client();
+    final uploadClient = _decorate(client ?? http.Client());
     final ownsClient = client == null;
     try {
       final request =
@@ -108,7 +119,7 @@ class PersonalityCoreService {
     int offset = 0,
     int take = 40,
   }) async {
-    final requestClient = client ?? http.Client();
+    final requestClient = _decorate(client ?? http.Client());
     final ownsClient = client == null;
     final trimmedQuery = query?.trim() ?? '';
     try {
@@ -146,7 +157,7 @@ class PersonalityCoreService {
     if (id.isEmpty) {
       throw const PersonalityCoreException('A file id is required.');
     }
-    final requestClient = client ?? http.Client();
+    final requestClient = _decorate(client ?? http.Client());
     final ownsClient = client == null;
     try {
       final response = await requestClient.get(
@@ -181,7 +192,7 @@ class PersonalityCoreService {
     required String prompt,
     String baseUrl = productionBaseUrl,
   }) async {
-    final requestClient = client ?? http.Client();
+    final requestClient = _decorate(client ?? http.Client());
     try {
       final response = await requestClient.post(
         Uri.parse('${_root(baseUrl)}/v1/chat/completions'),

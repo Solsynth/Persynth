@@ -108,6 +108,7 @@ dependencies:
   # Read by the settings row that names the installed build beside the check
   # for a newer one; the update service reads its own copy of the same values.
   package_info_plus: ^10.2.2
+  device_info_plus: ^13.3.0
   super_context_menu: ^0.9.1
   easy_localization: ^3.0.8
 

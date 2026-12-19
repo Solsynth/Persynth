@@ -13,6 +13,7 @@ class _StubClient extends http.BaseClient {
 
   final List<http.Response> _answers;
   final List<String> paths = [];
+  final List<Map<String, String>> headers = [];
 
   /// The form fields of each request, in wire order.
   final List<Map<String, String>> bodies = [];
@@ -20,6 +21,7 @@ class _StubClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     paths.add(request.url.path);
+    headers.add(Map<String, String>.from(request.headers));
     bodies.add(
       request is http.Request
           ? Uri.splitQueryString(request.body)
@@ -68,67 +70,91 @@ void main() {
         );
   });
 
-  test('a device sign-in is shown the code and polls until it is approved', () async {
-    final client = _StubClient([
-      _discovery(),
-      _deviceCode(),
-      // The user has not answered yet, twice, then does.
-      _json({'error': 'authorization_pending'}, 400),
-      _json({'error': 'authorization_pending'}, 400),
-      _json({'access_token': 'access', 'refresh_token': 'refresh'}),
-      _json({'nick': 'Michan', 'name': 'michan'}),
-    ]);
-    final shown = <SolarDeviceAuthorization>[];
-    final service = SolarAuthService(client: client, isWeb: true);
+  test(
+    'a device sign-in is shown the code and polls until it is approved',
+    () async {
+      final client = _StubClient([
+        _discovery(),
+        _deviceCode(),
+        // The user has not answered yet, twice, then does.
+        _json({'error': 'authorization_pending'}, 400),
+        _json({'error': 'authorization_pending'}, 400),
+        _json({'access_token': 'access', 'refresh_token': 'refresh'}),
+        _json({'nick': 'Michan', 'name': 'michan'}),
+      ]);
+      final shown = <SolarDeviceAuthorization>[];
+      final service = SolarAuthService(
+        client: client,
+        isWeb: true,
+        userAgent: () async => 'Persynth/test',
+      );
 
-    final user = await service.signIn(onDeviceCode: shown.add);
+      final user = await service.signIn(onDeviceCode: shown.add);
 
-    expect(user.name, 'Michan');
-    expect(shown, hasLength(1));
-    expect(shown.single.userCode, 'ABCD-EFGH');
-    expect(shown.single.verificationUri.toString(), 'https://id.example/auth/device');
-    expect(
-      shown.single.verificationUriComplete.queryParameters['code'],
-      'ABCD-EFGH',
-    );
+      expect(user.name, 'Michan');
+      expect(shown, hasLength(1));
+      expect(shown.single.userCode, 'ABCD-EFGH');
+      expect(
+        shown.single.verificationUri.toString(),
+        'https://id.example/auth/device',
+      );
+      expect(
+        shown.single.verificationUriComplete.queryParameters['code'],
+        'ABCD-EFGH',
+      );
 
-    // Discovery, the code, two refusals to answer, the token, the account.
-    expect(client.paths, [
-      '/.well-known/openid-configuration',
-      '/stargate/auth/open/device/code',
-      '/stargate/auth/open/token',
-      '/stargate/auth/open/token',
-      '/stargate/auth/open/token',
-      '/stargate/accounts/me',
-    ]);
-    expect(client.bodies[1], {'client_id': 'synthpet', 'scope': '*'});
-    expect(client.bodies[4], {
-      'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
-      'device_code': 'device-secret',
-      'client_id': 'synthpet',
-    });
-  });
+      // Discovery, the code, two refusals to answer, the token, the account.
+      expect(client.paths, [
+        '/.well-known/openid-configuration',
+        '/stargate/auth/open/device/code',
+        '/stargate/auth/open/token',
+        '/stargate/auth/open/token',
+        '/stargate/auth/open/token',
+        '/stargate/accounts/me',
+      ]);
+      expect(
+        client.headers.map((headers) => headers['User-Agent']),
+        everyElement('Persynth/test'),
+      );
+      expect(client.bodies[1], {'client_id': 'persona', 'scope': '*'});
+      expect(client.bodies[4], {
+        'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
+        'device_code': 'device-secret',
+        'client_id': 'persona',
+      });
+    },
+  );
 
-  test('a code that is never approved fails rather than polling forever', () async {
-    final client = _StubClient([
-      _discovery(),
-      _deviceCode(interval: 0),
-      _json({'error': 'expired_token'}, 400),
-    ]);
-    final service = SolarAuthService(client: client, isWeb: true);
+  test(
+    'a code that is never approved fails rather than polling forever',
+    () async {
+      final client = _StubClient([
+        _discovery(),
+        _deviceCode(interval: 0),
+        _json({'error': 'expired_token'}, 400),
+      ]);
+      final service = SolarAuthService(
+        client: client,
+        isWeb: true,
+        userAgent: () async => 'Persynth/test',
+      );
 
-    await expectLater(
-      service.signIn(),
-      throwsA(
-        isA<SolarAuthException>().having(
-          (error) => error.message,
-          'message',
-          contains('expired'),
+      await expectLater(
+        service.signIn(),
+        throwsA(
+          isA<SolarAuthException>().having(
+            (error) => error.message,
+            'message',
+            contains('expired'),
+          ),
         ),
-      ),
-    );
-    expect(client.paths.where((path) => path.endsWith('/token')), hasLength(1));
-  });
+      );
+      expect(
+        client.paths.where((path) => path.endsWith('/token')),
+        hasLength(1),
+      );
+    },
+  );
 
   test('a declined sign-in reports the refusal', () async {
     final client = _StubClient([
@@ -136,7 +162,11 @@ void main() {
       _deviceCode(interval: 0),
       _json({'error': 'access_denied'}, 400),
     ]);
-    final service = SolarAuthService(client: client, isWeb: true);
+    final service = SolarAuthService(
+      client: client,
+      isWeb: true,
+      userAgent: () async => 'Persynth/test',
+    );
 
     await expectLater(
       service.signIn(),
@@ -157,7 +187,11 @@ void main() {
         'token_endpoint': 'https://api.example/stargate/auth/open/token',
       }),
     ]);
-    final service = SolarAuthService(client: client, isWeb: true);
+    final service = SolarAuthService(
+      client: client,
+      isWeb: true,
+      userAgent: () async => 'Persynth/test',
+    );
 
     await expectLater(
       service.signIn(),

@@ -6,6 +6,7 @@ import 'package:persynth/auth/solar_auth_controller.dart';
 import 'package:persynth/auth/solar_auth_service.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_service.dart';
+import 'package:persynth/shared/user_agent.dart';
 
 /// The default Personality Core server, matching the app's own API base.
 const kPersonalityServerDefault = 'https://api.solian.app';
@@ -61,7 +62,9 @@ Dio buildPersonalityApiDio({
   required String serverUrl,
   required SolarAuthService auth,
   required void Function() onAuthExpired,
+  UserAgentResolver? userAgent,
 }) {
+  final resolveUserAgent = userAgent ?? currentAppUserAgent;
   final dio = Dio(
     BaseOptions(
       baseUrl: serverUrl,
@@ -96,6 +99,10 @@ Dio buildPersonalityApiDio({
           }
         } catch (_) {
           // No session or storage unavailable: proceed unauthenticated.
+        }
+        final agent = (await resolveUserAgent())?.trim();
+        if (agent != null && agent.isNotEmpty) {
+          options.headers['User-Agent'] = agent;
         }
         handler.next(options);
       },
@@ -140,6 +147,7 @@ final personalityApiClientProvider = Provider<Dio>((ref) {
     onAuthExpired: () {
       ref.read(solarAuthStateProvider.notifier).markSignedOut();
     },
+    userAgent: () => ref.read(userAgentProvider).value,
   );
 });
 
@@ -153,7 +161,9 @@ final personalityApiProvider = Provider<PersonalityApi>(
 /// drive. It resolves the account token itself, so callers never thread one
 /// through.
 final personalityCoreServiceProvider = Provider<PersonalityCoreService>(
-  (ref) => const PersonalityCoreService(),
+  (ref) => PersonalityCoreService(
+    userAgent: () => ref.read(userAgentProvider).value,
+  ),
 );
 
 /// The Solar Network drive on the deployment the app is configured for: the
