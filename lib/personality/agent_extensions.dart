@@ -593,3 +593,118 @@ class SnConversationRun {
         completedAt: _extDate(json['completed_at']),
       );
 }
+
+/// Connection status of the user's server-side Solar Network OAuth token
+/// (`GET /personality/auth/oauth/status`).
+@immutable
+class SnSolarOAuthStatus {
+  const SnSolarOAuthStatus({
+    this.connected = false,
+    this.scopes = const [],
+    this.expiresAt,
+    this.revokedAt,
+    this.needsReauth = false,
+    this.hasRefresh = false,
+    this.configured = false,
+    this.updatedAt,
+  });
+
+  final bool connected;
+  final List<String> scopes;
+  final DateTime? expiresAt;
+  final DateTime? revokedAt;
+  final bool needsReauth;
+  final bool hasRefresh;
+  final bool configured;
+  final DateTime? updatedAt;
+
+  factory SnSolarOAuthStatus.fromJson(Map<String, dynamic> json) {
+    final rawScopes = json['scopes'];
+    final scopes = rawScopes is List
+        ? [
+            for (final item in rawScopes)
+              if (item is String && item.trim().isNotEmpty) item.trim(),
+          ]
+        : const <String>[];
+    return SnSolarOAuthStatus(
+      connected: json['connected'] == true,
+      scopes: scopes,
+      expiresAt: _extDate(json['expires_at']),
+      revokedAt: _extDate(json['revoked_at']),
+      needsReauth: json['needs_reauth'] == true,
+      hasRefresh: json['has_refresh'] == true,
+      configured: json['configured'] == true,
+      updatedAt: _extDate(json['updated_at']),
+    );
+  }
+}
+
+/// Result of starting a server-side OAuth PKCE handshake
+/// (`POST /personality/auth/oauth/start`).
+@immutable
+class SnSolarOAuthStart {
+  const SnSolarOAuthStart({
+    required this.authorizationUrl,
+    required this.state,
+    this.scopes = const [],
+    this.expiresAt,
+  });
+
+  final String authorizationUrl;
+  final String state;
+  final List<String> scopes;
+  final DateTime? expiresAt;
+
+  factory SnSolarOAuthStart.fromJson(Map<String, dynamic> json) {
+    final rawScopes = json['scopes'];
+    final scopes = rawScopes is List
+        ? [
+            for (final item in rawScopes)
+              if (item is String && item.trim().isNotEmpty) item.trim(),
+          ]
+        : const <String>[];
+    return SnSolarOAuthStart(
+      authorizationUrl: _extString(json['authorization_url']),
+      state: _extString(json['state']),
+      scopes: scopes,
+      expiresAt: _extDate(json['expires_at']),
+    );
+  }
+}
+
+/// Account-level approval policy for server-side write tools
+/// (`GET/PUT /personality/tools/approval-preference`).
+@immutable
+class SnToolApprovalPreference {
+  const SnToolApprovalPreference({
+    this.accountId = '',
+    this.mode = 'always_ask',
+    this.skillModes = const {},
+    this.updatedAt,
+  });
+
+  final String accountId;
+  final String mode;
+  final Map<String, String> skillModes;
+  final DateTime? updatedAt;
+
+  factory SnToolApprovalPreference.fromJson(Map<String, dynamic> json) {
+    final rawSkills = _extMap(json['skill_modes']);
+    final skillModes = <String, String>{};
+    if (rawSkills != null) {
+      for (final entry in rawSkills.entries) {
+        final key = entry.key.trim();
+        final value = entry.value?.toString().trim() ?? '';
+        if (key.isNotEmpty && value.isNotEmpty) {
+          skillModes[key] = value;
+        }
+      }
+    }
+    return SnToolApprovalPreference(
+      accountId: _extString(json['account_id']),
+      mode: _extString(json['mode'], 'always_ask'),
+      skillModes: skillModes,
+      updatedAt: _extDate(json['updated_at']),
+    );
+  }
+}

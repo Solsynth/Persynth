@@ -36,3 +36,16 @@ final conversationContextProvider = FutureProvider.autoDispose
           .watch(personalityApiProvider)
           .conversationContext(conversationId);
     });
+
+/// Connection status of the account's server-side Solar Network OAuth token.
+final solarOAuthStatusProvider =
+    FutureProvider.autoDispose<SnSolarOAuthStatus>((ref) {
+      return ref.watch(personalityApiProvider).solarOAuthStatus();
+    });
+
+/// Account-level write-tool approval policy (`always_ask`, `auto_review`,
+/// `always_allow`) and per-skill overrides.
+final toolApprovalPreferenceProvider =
+    FutureProvider.autoDispose<SnToolApprovalPreference>((ref) {
+      return ref.watch(personalityApiProvider).toolApprovalPreference();
+    });

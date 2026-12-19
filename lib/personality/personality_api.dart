@@ -1667,4 +1667,92 @@ class PersonalityApi {
       data: {'user_code': userCode.trim().toUpperCase()},
     );
   }
+
+  /// Reports whether the server holds an active Solar Network OAuth token for
+  /// server-side user skills.
+  Future<SnSolarOAuthStatus> solarOAuthStatus() async {
+    final resp = await _client.get('/personality/auth/oauth/status');
+    final data = resp.data;
+    if (data is! Map) return const SnSolarOAuthStatus();
+    return SnSolarOAuthStatus.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Starts a server-side Solar Network OAuth PKCE flow and returns the
+  /// authorization URL to open in the user's browser.
+  Future<SnSolarOAuthStart> startSolarOAuth({
+    String? redirectUri,
+    List<String>? scopes,
+  }) async {
+    final resp = await _client.post(
+      '/personality/auth/oauth/start',
+      data: {
+        if (redirectUri != null && redirectUri.trim().isNotEmpty)
+          'redirect_uri': redirectUri.trim(),
+        if (scopes != null && scopes.isNotEmpty) 'scopes': scopes,
+      },
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Invalid OAuth start response.');
+    }
+    return SnSolarOAuthStart.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Exchanges an authorization code + optional PKCE verifier directly on the
+  /// server and saves the resulting token for server-side tools.
+  Future<SnSolarOAuthStatus> exchangeSolarOAuthCode({
+    required String code,
+    String? codeVerifier,
+    String? redirectUri,
+  }) async {
+    final resp = await _client.post(
+      '/personality/auth/oauth/exchange',
+      data: {
+        'code': code.trim(),
+        if (codeVerifier != null && codeVerifier.trim().isNotEmpty)
+          'code_verifier': codeVerifier.trim(),
+        if (redirectUri != null && redirectUri.trim().isNotEmpty)
+          'redirect_uri': redirectUri.trim(),
+      },
+    );
+    final data = resp.data;
+    if (data is! Map) return const SnSolarOAuthStatus();
+    return SnSolarOAuthStatus.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Disconnects and deletes the server's saved Solar Network OAuth token.
+  Future<void> disconnectSolarOAuth() async {
+    await _client.delete('/personality/auth/oauth');
+  }
+
+  /// Reads the account's write-tool approval policy (`always_ask`,
+  /// `auto_review`, or `always_allow`) and per-skill overrides.
+  Future<SnToolApprovalPreference> toolApprovalPreference() async {
+    final resp = await _client.get('/personality/tools/approval-preference');
+    final data = resp.data;
+    if (data is! Map) return const SnToolApprovalPreference();
+    return SnToolApprovalPreference.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Updates the account's write-tool approval policy and per-skill overrides.
+  Future<SnToolApprovalPreference> setToolApprovalPreference({
+    required String mode,
+    Map<String, String>? skillModes,
+  }) async {
+    final resp = await _client.put(
+      '/personality/tools/approval-preference',
+      data: {
+        'mode': mode,
+        'skill_modes': ?skillModes,
+      },
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      return SnToolApprovalPreference(
+        mode: mode,
+        skillModes: skillModes ?? const {},
+      );
+    }
+    return SnToolApprovalPreference.fromJson(Map<String, dynamic>.from(data));
+  }
 }

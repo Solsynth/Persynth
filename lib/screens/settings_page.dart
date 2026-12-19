@@ -18,6 +18,7 @@ import 'package:persynth/plugins/plugin_registry.dart';
 import 'package:persynth/screens/ai_console_tabs.dart';
 import 'package:persynth/screens/compute_nodes_tab.dart';
 import 'package:persynth/screens/notification_preferences_card.dart';
+import 'package:persynth/screens/server_tools_card.dart';
 import 'package:persynth/shared/app_update.dart';
 
 /// The width the settings content is held to, matching the conversation's
@@ -260,6 +261,9 @@ class _GeneralSettingsTab extends HookConsumerWidget {
         const SizedBox(height: 20),
         _SectionHeader('notifications'.tr()),
         const NotificationPreferencesCard(),
+        const SizedBox(height: 20),
+        _SectionHeader('serverTools'.tr()),
+        const ServerToolsCard(),
         const SizedBox(height: 20),
         _SectionHeader('language'.tr()),
         const _LanguageSection(),

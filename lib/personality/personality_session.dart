@@ -1,6 +1,7 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:persynth/personality/insight_chat_controller.dart';
+import 'package:persynth/personality/interaction_providers.dart';
 import 'package:persynth/personality/personality_api.dart';
 
 /// Drops everything that was fetched for one account: the agent list, the
@@ -14,4 +15,6 @@ void invalidatePersonalitySession(WidgetRef ref) {
   ref.invalidate(personalityAgentsProvider);
   ref.invalidate(personalityConversationsProvider);
   ref.invalidate(insightChatControllerProvider);
+  ref.invalidate(solarOAuthStatusProvider);
+  ref.invalidate(toolApprovalPreferenceProvider);
 }
