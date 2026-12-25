@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Softens a scrollable's leading and trailing edges while there is more
 /// content to scroll past them.

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The app's two faces, the pair the rest of the fleet ships: [sans] is the
 /// voice of the interface, [mono] the terminal one. Mono is not decoration —
@@ -380,10 +380,10 @@ ThemeData buildPersynthTheme(Brightness brightness) {
           color: p.onSurfaceVariant,
         ),
         labelSmall: base.textTheme.labelSmall?.copyWith(
-          fontFamily: PersynthFonts.mono,
-          fontSize: 10.5,
-          letterSpacing: 0.4,
-          fontWeight: FontWeight.w400,
+          fontFamily: PersynthFonts.sans,
+          fontSize: 11,
+          letterSpacing: 0.2,
+          fontWeight: FontWeight.w500,
           color: p.onSurfaceVariant,
         ),
       );

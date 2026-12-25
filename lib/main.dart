@@ -1,11 +1,10 @@
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
-import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -148,12 +147,9 @@ class MyApp extends StatelessWidget {
       themeMode: ThemeMode.system,
       locale: context.locale,
       supportedLocales: context.supportedLocales,
-      // `island_ui_foundation` sheets and desktop chrome are built on the
-      // `material_ui` fork and resolve its own MaterialLocalizations; the
-      // Flutter MaterialApp delegates only satisfy the Flutter tree.
       localizationsDelegates: [
         ...context.localizationDelegates,
-        mui.GlobalMaterialLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
       ],
       routerConfig: _router.config(),
       builder: (context, child) {
@@ -180,47 +176,24 @@ class MyApp extends StatelessWidget {
         // chrome. Everything else gets the quiet desktop frame.
         if (isPetWindow && DesktopWindowFrame.isPlatformDesktop) return content;
 
-        // DesktopWindowFrame (island_ui_foundation) paints with the
-        // `material_ui` fork's Material, which reads a separate theme system
-        // from Flutter's. Without a material_ui Theme in scope it falls back
-        // to the fork's default (always-light) scheme. Mirror the app scheme
-        // so the chrome (the shell step, by design) follows light/dark mode,
-        // and the app family so the frame's own text is set in Nunito rather
-        // than whatever the fork defaults to on this platform.
-        final scheme = Theme.of(context).colorScheme;
-        final brightness = Theme.of(context).brightness;
-        final chromeScheme = mui.ColorScheme.fromSeed(
-          seedColor: scheme.primary,
-          brightness: brightness,
-        ).copyWith(surfaceContainer: scheme.surfaceContainer);
-        final chromeTheme = mui.ThemeData(
-          brightness: brightness,
-          colorScheme: chromeScheme,
-          // The fork's `copyWith` carries no font family, so the family is
-          // set at construction — the same way the fleet's fork themes are
-          // built.
-          fontFamily: PersynthFonts.sans,
-        );
-
         // The launch update check rides with the main window's frame. The pet
         // window is a second engine of the same app, and one check per launch
-        // is what the preference in settings promises.
+        // is what the preference in settings promises. Both the app and
+        // DesktopWindowFrame share the same `material_ui` theme from
+        // `buildPersynthTheme`, so no wrapper theme is needed here.
         return UpdateCheckOnLaunch(
-          child: mui.Theme(
-            data: chromeTheme,
-            child: DesktopWindowFrame(
-              isDesktopPlatform: DesktopWindowFrame.isPlatformDesktop,
-              title: Text(
-                isPetWindow ? 'appNameMochi'.tr() : 'appNamePersynth'.tr(),
-                style: TextStyle(
-                  fontFamily: PersynthFonts.sans,
-                  fontSize: 11,
-                  letterSpacing: 1.1,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+          child: DesktopWindowFrame(
+            isDesktopPlatform: DesktopWindowFrame.isPlatformDesktop,
+            title: Text(
+              isPetWindow ? 'appNameMochi'.tr() : 'appNamePersynth'.tr(),
+              style: TextStyle(
+                fontFamily: PersynthFonts.sans,
+                fontSize: 11,
+                letterSpacing: 1.1,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-              child: content,
             ),
+            child: content,
           ),
         );
       },

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:auto_route/auto_route.dart';
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -21,6 +21,7 @@ import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/personality/personality_service.dart';
 import 'package:persynth/personality/reasoning_settings.dart';
 import 'package:persynth/router.dart';
+import 'package:persynth/screens/conversation_navigation.dart';
 import 'package:persynth/screens/settings_page.dart';
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/media_lightbox.dart';
@@ -378,10 +379,24 @@ class _PendingUpload {
   final int total = 100;
 }
 
+/// The message composer's text field, distinguished from the sidebar search
+/// bar and modal sheet fields by its placeholder.
+Finder _composerField() => find.byWidgetPredicate(
+  (widget) =>
+      widget is TextField &&
+      widget.decoration?.hintText == 'messageCompanion'.tr(),
+);
+
+/// The sidebar's search field, by its placeholder.
+Finder _sidebarSearchField() => find.byWidgetPredicate(
+  (widget) =>
+      widget is TextField && widget.decoration?.hintText == 'actionSearch'.tr(),
+);
+
 /// The chat controller behind the pumped page, for driving the pieces a test
 /// cannot pick by hand.
 InsightChatController _chatOf(WidgetTester tester) => ProviderScope.containerOf(
-  tester.element(find.byType(TextField)),
+  tester.element(_composerField()),
 ).read(insightChatControllerProvider.notifier);
 
 /// The composer's send button, whatever it is doing at the moment.
@@ -398,9 +413,9 @@ Finder _tooltipSaying(String text) => find.byWidgetPredicate(
   (widget) => widget is Tooltip && (widget.message ?? '').contains(text),
 );
 
-/// Opens the second-level conversations menu from the header.
+/// Ensures the conversations directory is settled and visible (the desktop
+/// left sidebar is always visible on wide viewports).
 Future<void> _openConversations(WidgetTester tester) async {
-  await tester.tap(find.byIcon(Symbols.forum_rounded));
   await tester.pumpAndSettle();
 }
 
@@ -515,30 +530,56 @@ void main() {
         );
   });
 
-  testWidgets('opens on the main conversation without listing other threads', (
+  testWidgets('opens on the main conversation beside the desktop sidebar', (
     tester,
   ) async {
     final api = _FakePersonalityApi();
     await _pumpConversationPage(tester, api);
 
-    // The agent appears twice: in the contact header and in the welcome card.
-    expect(find.text('Michan'), findsNWidgets(2));
+    expect(find.byType(ConversationSidebar), findsOneWidget);
     expect(find.byType(DropdownButton<String>), findsNothing);
-    // The main thread was resolved on launch, and no thread directory is
-    // shown beside it.
+    // The main thread is resolved on launch while agents and conversations
+    // stay visible in the left sidebar.
     expect(api.resolvedMainFor, ['a1']);
-    expect(find.text('First thread'), findsNothing);
-    expect(find.text('Conversations'), findsNothing);
+    expect(find.text('Agents'), findsOneWidget);
+    expect(find.text('Conversations'), findsOneWidget);
+    expect(find.text('First thread'), findsOneWidget);
     expect(
       find.textContaining('start a conversation with Michan'),
       findsOneWidget,
     );
-    expect(find.byIcon(Symbols.edit_square_rounded), findsOneWidget);
+    expect(find.byIcon(Symbols.edit_square_rounded), findsNWidgets(2));
+  });
 
-    // Other threads live in the second-level conversations menu.
-    await _openConversations(tester);
-    expect(find.text('Conversations'), findsOneWidget);
-    expect(find.text('First thread'), findsOneWidget);
+  testWidgets('filters conversations from the sidebar search bar', (
+    tester,
+  ) async {
+    final api = _FakePersonalityApi(
+      conversations: [
+        SnPersonalityConversation(
+          id: 'c1',
+          agentId: 'a1',
+          title: 'Morning briefing',
+          lastMessageAt: DateTime(2026, 1, 1),
+        ),
+        SnPersonalityConversation(
+          id: 'c2',
+          agentId: 'a1',
+          title: 'Weekly roadmap',
+          lastMessageAt: DateTime(2026, 1, 2),
+        ),
+      ],
+    );
+    await _pumpConversationPage(tester, api);
+
+    expect(find.text('Morning briefing'), findsOneWidget);
+    expect(find.text('Weekly roadmap'), findsOneWidget);
+
+    await tester.enterText(_sidebarSearchField(), 'roadmap');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Morning briefing'), findsNothing);
+    expect(find.text('Weekly roadmap'), findsOneWidget);
   });
 
   testWidgets('streams a turn into the thread log', (tester) async {
@@ -552,7 +593,7 @@ void main() {
     );
     await _pumpConversationPage(tester, api);
 
-    await tester.enterText(find.byType(TextField), 'hi there');
+    await tester.enterText(_composerField(), 'hi there');
     await tester.pump();
     await tester.tap(find.byIcon(Symbols.send_rounded));
     await tester.pumpAndSettle();
@@ -587,7 +628,7 @@ void main() {
     );
     await _pumpConversationPage(tester, api);
 
-    await tester.enterText(find.byType(TextField), 'look it up');
+    await tester.enterText(_composerField(), 'look it up');
     await tester.pump();
     await tester.tap(find.byIcon(Symbols.send_rounded));
     await tester.pumpAndSettle();
@@ -626,7 +667,7 @@ void main() {
     );
     await _pumpConversationPage(tester, api);
 
-    await tester.enterText(find.byType(TextField), 'look it up');
+    await tester.enterText(_composerField(), 'look it up');
     await tester.pump();
     await tester.tap(find.byIcon(Symbols.send_rounded));
     await tester.pumpAndSettle();
@@ -672,7 +713,7 @@ void main() {
     );
     await _pumpConversationPage(tester, api);
 
-    await tester.enterText(find.byType(TextField), 'look it up');
+    await tester.enterText(_composerField(), 'look it up');
     await tester.pump();
     await tester.tap(find.byIcon(Symbols.send_rounded));
     await tester.pumpAndSettle();
@@ -698,23 +739,37 @@ void main() {
     expect(_contrastRatio(chevron!, canvas), greaterThanOrEqualTo(3));
   });
 
-  testWidgets('opens the thread list in a sheet on narrow screens', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(400, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'shows agents and conversations on the first page on narrow screens',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    await _pumpConversationPage(tester, _FakePersonalityApi());
+      await _pumpConversationPage(tester, _FakePersonalityApi());
 
-    // No thread directory is shown beside the chat on any width.
-    expect(find.text('First thread'), findsNothing);
+      // Mobile starts on the hub first page with agents and conversations.
+      expect(find.byType(ConversationHubPage), findsOneWidget);
+      expect(find.byType(ConversationSidebar), findsNothing);
+      expect(find.text('Conversations'), findsOneWidget);
+      expect(find.text('First thread'), findsOneWidget);
+      expect(_composerField(), findsNothing);
 
-    await _openConversations(tester);
+      // Tapping a thread pushes into the chat screen with a back button.
+      await tester.tap(find.text('First thread'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Conversations'), findsOneWidget);
-    expect(find.text('First thread'), findsOneWidget);
-  });
+      expect(_composerField(), findsOneWidget);
+      expect(find.byIcon(Symbols.arrow_back_rounded), findsOneWidget);
+
+      // Going back returns to the hub first page.
+      await tester.tap(find.byIcon(Symbols.arrow_back_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ConversationHubPage), findsOneWidget);
+      expect(_composerField(), findsNothing);
+    },
+  );
 
   testWidgets('opens the settings page from the header', (tester) async {
     await _pumpConversationPage(tester, _FakePersonalityApi());
@@ -752,7 +807,7 @@ void main() {
 
     // The fresh session brings the chat surface back.
     expect(find.text('Unauthorized'), findsNothing);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(_composerField(), findsOneWidget);
   });
 
   testWidgets('shows its unauthorized status when the server refuses a turn', (
@@ -761,7 +816,7 @@ void main() {
     final api = _FakePersonalityApi(failure: _forbidden());
     await _pumpConversationPage(tester, api);
 
-    await tester.enterText(find.byType(TextField), 'hi there');
+    await tester.enterText(_composerField(), 'hi there');
     await tester.pump();
     await tester.tap(find.byIcon(Symbols.send_rounded));
     await tester.pumpAndSettle();
@@ -770,14 +825,14 @@ void main() {
     // the chat surface gives way to the status and the sign-in it needs.
     expect(find.text('Unauthorized'), findsOneWidget);
     expect(find.textContaining('refused the last request'), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
+    expect(_composerField(), findsNothing);
 
     // The session is still there, so the reader can put the chat back.
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
 
     expect(find.text('Unauthorized'), findsNothing);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(_composerField(), findsOneWidget);
   });
 
   testWidgets('replays a persisted thread into the same rows', (tester) async {
@@ -836,14 +891,18 @@ void main() {
     // The title is the companion's name, not a ledger.
     expect(find.textContaining('tokens ·'), findsNothing);
 
-    // A fresh draft carries no thread yet, so the composer goes bare; opening
-    // the main conversation from the menu brings the totals back.
-    await tester.tap(find.byIcon(Symbols.edit_square_rounded));
+    // A fresh draft carries no thread yet, so the composer goes bare; selecting
+    // the agent in the sidebar reopens its main conversation with totals.
+    await tester.tap(find.byIcon(Symbols.edit_square_rounded).first);
     await tester.pumpAndSettle();
     expect(find.textContaining('/ 128k'), findsNothing);
 
-    await _openConversations(tester);
-    await tester.tap(find.text('Main conversation'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ConversationSidebar),
+        matching: find.text('Michan'),
+      ).first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('7.2k / 128k · 57.5k tok · 12 runs'), findsOneWidget);
   });
@@ -877,7 +936,7 @@ void main() {
     );
     await _pumpConversationPage(tester, api);
 
-    await tester.enterText(find.byType(TextField), 'capital of France?');
+    await tester.enterText(_composerField(), 'capital of France?');
     await tester.pump();
     await tester.tap(find.byIcon(Symbols.send_rounded));
     await tester.pumpAndSettle();
@@ -914,7 +973,7 @@ void main() {
     // without the switch an agent that ships with thinking disabled would
     // drop the request and the pill would read as a control that does
     // nothing.
-    await tester.enterText(find.byType(TextField), 'think hard');
+    await tester.enterText(_composerField(), 'think hard');
     await tester.pump();
     await tester.tap(find.byIcon(Symbols.send_rounded));
     await tester.pumpAndSettle();
@@ -929,7 +988,7 @@ void main() {
 
     // The untouched state states neither control, leaving the agent's own
     // setting in charge of how the companion thinks.
-    await tester.enterText(find.byType(TextField), 'just answer');
+    await tester.enterText(_composerField(), 'just answer');
     await tester.pump();
     await tester.tap(find.byIcon(Symbols.send_rounded));
     await tester.pumpAndSettle();
@@ -940,11 +999,11 @@ void main() {
   testWidgets('a short paste stays in the message field', (tester) async {
     await _pumpConversationPage(tester, _FakePersonalityApi());
 
-    await tester.enterText(find.byType(TextField), 'hello there');
+    await tester.enterText(_composerField(), 'hello there');
     await tester.pump();
 
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      tester.widget<TextField>(_composerField()).controller!.text,
       'hello there',
     );
     expect(find.textContaining('Pasted text'), findsNothing);
@@ -955,12 +1014,12 @@ void main() {
   ) async {
     await _pumpConversationPage(tester, _FakePersonalityApi());
 
-    await tester.enterText(find.byType(TextField), 'x' * 1500);
+    await tester.enterText(_composerField(), 'x' * 1500);
     await tester.pump();
 
     // The field keeps the message; the document keeps the document.
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      tester.widget<TextField>(_composerField()).controller!.text,
       '',
     );
     expect(find.textContaining('Pasted text'), findsOneWidget);
@@ -972,7 +1031,7 @@ void main() {
   ) async {
     await _pumpConversationPage(tester, _FakePersonalityApi());
 
-    await tester.enterText(find.byType(TextField), 'y' * 1200);
+    await tester.enterText(_composerField(), 'y' * 1200);
     await tester.pump();
 
     await tester.tap(find.textContaining('Pasted text'));
@@ -1000,7 +1059,7 @@ void main() {
     );
     await _pumpConversationPage(tester, api);
 
-    await tester.enterText(find.byType(TextField), 'z' * 1500);
+    await tester.enterText(_composerField(), 'z' * 1500);
     await tester.pump();
 
     await tester.tap(find.byIcon(Symbols.send_rounded));
@@ -1025,7 +1084,7 @@ void main() {
     final api = _FakePersonalityApi();
     await _pumpConversationPage(tester, api);
 
-    await tester.enterText(find.byType(TextField), 'q' * 1200);
+    await tester.enterText(_composerField(), 'q' * 1200);
     await tester.pump();
     await tester.tap(find.textContaining('Pasted text'));
     await tester.pumpAndSettle();
@@ -1135,7 +1194,7 @@ void main() {
     await tester.pump();
     expect(find.byIcon(Symbols.refresh_rounded), findsNothing);
 
-    await tester.enterText(find.byType(TextField), 'look at this');
+    await tester.enterText(_composerField(), 'look at this');
     await tester.pump();
     await tester.tap(find.byIcon(Symbols.send_rounded));
     await tester.pumpAndSettle();
@@ -1521,7 +1580,7 @@ void main() {
     );
     await tester.tap(newGroup);
     await tester.pumpAndSettle();
-    expect(find.byType(SheetScaffold), findsNWidgets(2));
+    expect(find.byType(SheetScaffold), findsOneWidget);
   });
 
   testWidgets('creates a group tile and moves a conversation into it', (

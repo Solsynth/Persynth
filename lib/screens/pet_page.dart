@@ -2,7 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:auto_route/auto_route.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:persynth/auth/solar_auth_service.dart';

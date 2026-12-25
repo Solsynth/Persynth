@@ -6,9 +6,8 @@ import 'dart:math' as math;
 
 import 'package:auto_route/auto_route.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -26,16 +25,16 @@ import 'package:persynth/personality/personality_service.dart';
 import 'package:persynth/personality/reasoning_settings.dart';
 import 'package:persynth/router.dart';
 import 'package:persynth/screens/ai_console_tabs.dart';
-import 'package:persynth/screens/conversation_context_menus.dart';
+import 'package:persynth/screens/conversation_navigation.dart';
 import 'package:persynth/screens/inbox_sheet.dart';
 import 'package:persynth/theme/app_theme.dart';
+import 'package:persynth/widgets/agent_avatar.dart';
 import 'package:persynth/widgets/app_sheet.dart';
 import 'package:persynth/widgets/ask_user_form.dart';
 import 'package:persynth/widgets/scroll_edge_fade.dart';
 import 'package:persynth/widgets/drive_image.dart';
 import 'package:persynth/widgets/media_lightbox.dart';
 import 'package:persynth/widgets/message_markdown.dart';
-import 'package:super_context_menu/super_context_menu.dart';
 
 /// Insight: a live conversation with a personality agent, with the account's
 /// other threads in a responsive sidebar.
@@ -77,18 +76,20 @@ class ConversationPage extends HookConsumerWidget {
     final lastInput = useRef('');
     final restoringInput = useRef(false);
 
+    final isWide = isWideConversationLayout(context);
+    final mobileShowingChat = useState(false);
+
     final agentId = chat.agentId ?? (agents.isEmpty ? null : agents.first.id);
     final agentName = _agentLabel(agents, agentId);
     final agentDescription = _agentDescription(agents, agentId);
     final conversationUsage = chat.conversationUsage;
 
-    // The chat opens on the agent's persistent main conversation, so the bot
-    // itself is the surface — not a directory of every thread the account has
-    // ever opened. A draft started with New chat keeps the same agent, so this
-    // hook does not re-fire for it; a fresh sign-in or an agent switch lands
-    // on that agent's main thread again.
+    // On wide layouts the chat pane sits beside the sidebar from the first
+    // frame, so open the active agent's persistent main conversation right
+    // away. On narrow layouts the user starts on the hub first page and opens
+    // a thread or agent explicitly.
     useEffect(() {
-      if (unauthorized || agentId == null) return null;
+      if (unauthorized || agentId == null || !isWide) return null;
       final current = ref.read(insightChatControllerProvider);
       if (current.busy || current.conversationId != null) return null;
       // A hook body runs inside build, where riverpod forbids raising state;
@@ -99,7 +100,7 @@ class ConversationPage extends HookConsumerWidget {
         ),
       );
       return null;
-    }, [agentId, unauthorized]);
+    }, [agentId, unauthorized, isWide]);
 
     void handleSend() {
       if (chat.busy) return;
@@ -223,8 +224,9 @@ class ConversationPage extends HookConsumerWidget {
                         horizontal: SolSpace.md,
                         vertical: SolSpace.xs,
                       ),
-                      leading: _BotAvatar(
+                      leading: AgentAvatar(
                         size: 36,
+                        agentId: agent.id,
                         busy: chat.busy && agent.id == agentId,
                         ringColor: sheetScheme.surfaceContainerLow,
                       ),
@@ -249,8 +251,9 @@ class ConversationPage extends HookConsumerWidget {
                           : null,
                       onTap: () {
                         Navigator.of(sheetContext).pop();
-                        if (agent.id != agentId)
+                        if (agent.id != agentId) {
                           controller.selectAgent(agent.id);
+                        }
                       },
                     ),
                 ],
@@ -261,33 +264,28 @@ class ConversationPage extends HookConsumerWidget {
       );
     }
 
-    // Threads live in a second-level menu: the app opens on the main
-    // conversation, and the account's other threads, groups and archives stay
-    // one tap away in a sheet rather than occupying a permanent sidebar.
-    void openConversationsSheet() {
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (sheetContext) => SheetScaffold(
-          titleText: 'conversations'.tr(),
-          onClose: () => Navigator.of(sheetContext).pop(),
-          child: _ConversationList(
-            activeId: chat.conversationId,
-            activeAgentId: agentId,
-            onOpenMain: agentId == null
-                ? null
-                : () {
-                    Navigator.pop(sheetContext);
-                    controller.openMainConversation(agentId);
-                  },
-            onSelect: (id) {
-              Navigator.pop(sheetContext);
-              controller.openConversation(id);
-            },
-          ),
-        ),
-      );
+    void selectAgent(String nextAgentId, {bool openChat = false}) {
+      if (nextAgentId != agentId) {
+        controller.selectAgent(nextAgentId);
+      } else {
+        controller.openMainConversation(nextAgentId);
+      }
+      if (openChat) mobileShowingChat.value = true;
+    }
+
+    void selectConversation(String id, {bool openChat = false}) {
+      controller.openConversation(id);
+      if (openChat) mobileShowingChat.value = true;
+    }
+
+    void startNewConversation({bool openChat = false}) {
+      if (chat.busy) return;
+      controller.newConversation();
+      if (openChat) mobileShowingChat.value = true;
+    }
+
+    void openSettings() {
+      context.router.push(const SettingsRoute());
     }
 
     Future<void> openInboxSheet() async {
@@ -298,78 +296,53 @@ class ConversationPage extends HookConsumerWidget {
         builder: (sheetContext) => InboxSheet(
           onOpenConversation: (id) {
             Navigator.of(sheetContext).maybePop();
-            controller.openConversation(id);
+            selectConversation(id, openChat: !isWide);
           },
         ),
       );
     }
 
-    final mainContent = Column(
-      children: [
-        if (!unauthorized && chat.error != null)
-          _ErrorBanner(
-            message: chat.error!,
-            onDismiss: controller.dismissError,
-          ),
-        Expanded(
-          child: unauthorized
-              ? _UnauthorizedState(
-                  // Without a session, what ended is the session; the refusal
-                  // copy belongs to one that is still there and was turned away.
-                  signedOut: authStatus != SolarAuthStatus.signedIn,
-                  agentName: agentName,
-                  // A refusal that does not hold is the reader's to dismiss;
-                  // without a session there is nothing here to retry.
-                  onRetry: chat.unauthorized
-                      ? controller.clearUnauthorized
-                      : null,
-                )
-              : _InsightThread(
-                  bubbles: chat.bubbles,
-                  agentName: agentName,
-                  agentDescription: agentDescription,
-                  loading: chat.loadingConversation,
-                  busy: chat.busy,
-                  onToggleTrace: controller.toggleTrace,
-                ),
+    if (unauthorized) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text('appNamePersynth'.tr()),
+          actions: [
+            IconButton(
+              tooltip: 'settings'.tr(),
+              onPressed: openSettings,
+              icon: const Icon(Symbols.tune_rounded),
+            ),
+            const Gap(4),
+          ],
         ),
-        if (!unauthorized &&
-            (chat.pendingQuestion != null ||
-                chat.pendingApproval != null ||
-                chat.pendingContinue != null))
-          _RunInputPrompt(
-            question: chat.pendingQuestion,
-            approval: chat.pendingApproval,
-            pendingContinue: chat.pendingContinue,
-            onAnswer: controller.answerPendingQuestion,
-            onDecision: controller.decidePendingApproval,
-            onContinue: controller.continuePendingRun,
-          ),
-        if (!unauthorized)
-          _Composer(
-            controller: inputController,
-            focusNode: focusNode,
-            attachments: chat.pendingAttachments,
-            busy: chat.busy,
-            enterToSend: enterToSend,
-            usage: conversationUsage,
-            conversationId: chat.conversationId,
-            onSend: handleSend,
-            onStop: controller.stop,
-            onInputChanged: handleInputChanged,
-            onAttach: attach,
-            onEditAttachment: chat.busy ? null : editTextAttachment,
-            onRemoveAttachment: chat.busy
-                ? null
-                : controller.removePendingAttachment,
-            onRetryAttachment: chat.busy ? null : controller.retryAttachment,
-          ),
-      ],
-    );
+        body: _UnauthorizedState(
+          // Without a session, what ended is the session; the refusal copy
+          // belongs to one that is still there and was turned away.
+          signedOut: authStatus != SolarAuthStatus.signedIn,
+          agentName: agentName,
+          // A refusal that does not hold is the reader's to dismiss; without a
+          // session there is nothing here to retry.
+          onRetry: chat.unauthorized ? controller.clearUnauthorized : null,
+        ),
+      );
+    }
 
-    return Scaffold(
+    final chatSurfaceColor = isWide
+        ? scheme.surfaceContainerLowest
+        : scheme.surface;
+
+    final chatPane = Scaffold(
+      backgroundColor: chatSurfaceColor,
       appBar: AppBar(
-        titleSpacing: 12,
+        automaticallyImplyLeading: false,
+        leading: isWide
+            ? null
+            : IconButton(
+                tooltip: 'back'.tr(),
+                onPressed: () => mobileShowingChat.value = false,
+                icon: const Icon(Symbols.arrow_back_rounded),
+              ),
+        titleSpacing: isWide ? SolSpace.lg : SolSpace.xs,
         title: InkWell(
           borderRadius: BorderRadius.circular(SolRadius.md),
           onTap: agents.isEmpty ? null : openAgentSheet,
@@ -378,10 +351,11 @@ class ConversationPage extends HookConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _BotAvatar(
+                AgentAvatar(
                   size: 34,
+                  agentId: agentId,
                   busy: chat.busy,
-                  ringColor: scheme.surfaceContainer,
+                  ringColor: chatSurfaceColor,
                 ),
                 const Gap(10),
                 Flexible(
@@ -432,28 +406,164 @@ class ConversationPage extends HookConsumerWidget {
           ),
         ),
         actions: [
-          _InboxButton(onPressed: openInboxSheet),
-          IconButton(
-            tooltip: 'conversations'.tr(),
-            onPressed: openConversationsSheet,
-            icon: const Icon(Symbols.forum_rounded),
-          ),
           IconButton(
             tooltip: 'newChat'.tr(),
-            onPressed: chat.busy ? null : controller.newConversation,
+            onPressed: chat.busy ? null : startNewConversation,
             icon: const Icon(Symbols.edit_square_rounded),
-          ),
-          IconButton(
-            tooltip: 'settings'.tr(),
-            onPressed: () => context.router.push(const SettingsRoute()),
-            icon: const Icon(Symbols.tune_rounded),
           ),
           const Gap(4),
         ],
       ),
-      // One conversation surface, edge to edge: the main chat is the app, and
-      // every other thread is behind the header's conversations sheet.
-      body: mainContent,
+      body: Column(
+        children: [
+          _AnimatedSlot(
+            visible: chat.error != null,
+            child: chat.error != null
+                ? _ErrorBanner(
+                    message: chat.error!,
+                    onDismiss: controller.dismissError,
+                  )
+                : const SizedBox.shrink(),
+          ),
+          Expanded(
+            child: _InsightThread(
+              bubbles: chat.bubbles,
+              agentId: agentId,
+              agentName: agentName,
+              agentDescription: agentDescription,
+              surfaceColor: chatSurfaceColor,
+              loading: chat.loadingConversation,
+              busy: chat.busy,
+              onToggleTrace: controller.toggleTrace,
+            ),
+          ),
+          _AnimatedSlot(
+            visible:
+                chat.pendingQuestion != null ||
+                chat.pendingApproval != null ||
+                chat.pendingContinue != null,
+            child:
+                (chat.pendingQuestion != null ||
+                    chat.pendingApproval != null ||
+                    chat.pendingContinue != null)
+                ? _RunInputPrompt(
+                    question: chat.pendingQuestion,
+                    approval: chat.pendingApproval,
+                    pendingContinue: chat.pendingContinue,
+                    onAnswer: controller.answerPendingQuestion,
+                    onDecision: controller.decidePendingApproval,
+                    onContinue: controller.continuePendingRun,
+                  )
+                : const SizedBox.shrink(),
+          ),
+          _Composer(
+            controller: inputController,
+            focusNode: focusNode,
+            attachments: chat.pendingAttachments,
+            busy: chat.busy,
+            enterToSend: enterToSend,
+            usage: conversationUsage,
+            conversationId: chat.conversationId,
+            onSend: handleSend,
+            onStop: controller.stop,
+            onInputChanged: handleInputChanged,
+            onAttach: attach,
+            onEditAttachment: chat.busy ? null : editTextAttachment,
+            onRemoveAttachment: chat.busy
+                ? null
+                : controller.removePendingAttachment,
+            onRetryAttachment: chat.busy ? null : controller.retryAttachment,
+          ),
+        ],
+      ),
+    );
+
+    if (isWide) {
+      // Solian ChatScreen split: resizable sidebar on the page paper beside a
+      // rounded elevated chat card.
+      return Scaffold(
+        backgroundColor: scheme.surface,
+        body: SafeArea(
+          child: Row(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: SolSpace.xs),
+                child: ConversationSidebar(
+                  agents: agents,
+                  activeAgentId: agentId,
+                  activeConversationId: chat.conversationId,
+                  busy: chat.busy,
+                  onSelectAgent: (id) => selectAgent(id),
+                  onSelectConversation: (id) => selectConversation(id),
+                  onNewConversation: startNewConversation,
+                  onOpenInbox: openInboxSheet,
+                  onOpenSettings: openSettings,
+                ),
+              ),
+              const Gap(SolSpace.xs),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    top: SolSpace.sm,
+                    right: SolSpace.sm,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(SolRadius.card),
+                      topRight: Radius.circular(SolRadius.card),
+                    ),
+                    child: Material(
+                      color: scheme.surfaceContainerLowest,
+                      child: chatPane,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Narrow / mobile layout: Grok Bot-style first page with agents and
+    // conversations, pushing into the active chat with native back navigation.
+    return PopScope(
+      canPop: !mobileShowingChat.value,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && mobileShowingChat.value) {
+          mobileShowingChat.value = false;
+        }
+      },
+      child: Navigator(
+        pages: [
+          MaterialPage<void>(
+            key: const ValueKey('conversation-hub'),
+            child: ConversationHubPage(
+              agents: agents,
+              activeAgentId: agentId,
+              activeConversationId: chat.conversationId,
+              busy: chat.busy,
+              onSelectAgent: (id) => selectAgent(id, openChat: true),
+              onSelectConversation: (id) =>
+                  selectConversation(id, openChat: true),
+              onNewConversation: () => startNewConversation(openChat: true),
+              onOpenInbox: openInboxSheet,
+              onOpenSettings: openSettings,
+            ),
+          ),
+          if (mobileShowingChat.value)
+            MaterialPage<void>(
+              key: const ValueKey('conversation-chat'),
+              child: chatPane,
+            ),
+        ],
+        onDidRemovePage: (page) {
+          if (page.key == const ValueKey('conversation-chat') &&
+              mobileShowingChat.value) {
+            mobileShowingChat.value = false;
+          }
+        },
+      ),
     );
   }
 }
@@ -476,29 +586,6 @@ String? _agentDescription(List<SnPersonalityAgent> agents, String? agentId) {
     return description.isEmpty ? null : description;
   }
   return null;
-}
-
-/// The inbox action with the account's open-item count, quietly absent while
-/// there is nothing waiting.
-class _InboxButton extends ConsumerWidget {
-  const _InboxButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final counts = ref.watch(agentInboxProvider).value?.counts;
-    final count = counts?.total ?? 0;
-    return IconButton(
-      tooltip: 'inbox'.tr(),
-      onPressed: onPressed,
-      icon: Badge.count(
-        count: count,
-        isLabelVisible: count > 0,
-        child: const Icon(Symbols.inbox_rounded),
-      ),
-    );
-  }
 }
 
 /// Sits above the composer while the open run waits for this caller: either an
@@ -743,151 +830,9 @@ class _ContinueRunCardState extends State<_ContinueRunCard> {
   }
 }
 
-/// The live status of the companion: idle (green) or answering (pulsing).
-class _StatusDot extends StatefulWidget {
-  const _StatusDot({required this.busy, this.size = 10});
-
-  final bool busy;
-  final double size;
-
-  @override
-  State<_StatusDot> createState() => _StatusDotState();
-}
-
-class _StatusDotState extends State<_StatusDot>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.busy) _controller.repeat();
-  }
-
-  @override
-  void didUpdateWidget(covariant _StatusDot oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.busy && !_controller.isAnimating) {
-      _controller.repeat();
-    } else if (!widget.busy && _controller.isAnimating) {
-      _controller.stop();
-      _controller.value = 0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final unit = widget.size / 10;
-    return SizedBox.square(
-      dimension: widget.size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          if (widget.busy)
-            AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) => Container(
-                width: 10 * (0.4 + _controller.value * 0.6) * unit,
-                height: 10 * (0.4 + _controller.value * 0.6) * unit,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: scheme.primary.withValues(
-                    alpha: 0.6 - _controller.value * 0.6,
-                  ),
-                ),
-              ),
-            ),
-          Container(
-            width: 8 * unit,
-            height: 8 * unit,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: widget.busy ? scheme.primary : Colors.green,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The companion's face in a round chip, with its live presence dot — the
-/// contact avatar of the IM header and every assistant bubble group. The glyph
-/// is the pet's own ASCII face, so the bot is typography rather than stock art.
+/// The companion's avatar dimensions in the thread timeline.
 const double _kBotAvatarSize = 30;
 const double _kBotAvatarGap = 8;
-
-class _BotAvatar extends StatelessWidget {
-  const _BotAvatar({
-    required this.size,
-    required this.busy,
-    this.ringColor,
-    this.showPresence = true,
-  });
-
-  final double size;
-  final bool busy;
-  final Color? ringColor;
-  final bool showPresence;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dotSize = size >= 60 ? 14.0 : (size <= 32 ? 9.0 : 10.0);
-    return SizedBox.square(
-      dimension: size,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            width: size,
-            height: size,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: scheme.surfaceContainerHigh,
-            ),
-            child: Text(
-              busy ? '0.o' : '0.0',
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: PersynthFonts.mono,
-                fontSize: size * 0.34,
-                fontWeight: FontWeight.w600,
-                height: 1,
-                letterSpacing: -size * 0.02,
-                color: scheme.onSurface,
-              ),
-            ),
-          ),
-          if (showPresence)
-            Positioned(
-              right: -1,
-              bottom: -1,
-              child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: ringColor ?? scheme.surface,
-                ),
-                child: _StatusDot(busy: busy, size: dotSize),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
 
 class _ErrorBanner extends StatelessWidget {
   const _ErrorBanner({required this.message, required this.onDismiss});
@@ -1029,16 +974,20 @@ class _UnauthorizedState extends StatelessWidget {
 class _InsightThread extends StatelessWidget {
   const _InsightThread({
     required this.bubbles,
+    required this.agentId,
     required this.agentName,
     required this.agentDescription,
+    required this.surfaceColor,
     required this.loading,
     required this.busy,
     required this.onToggleTrace,
   });
 
   final List<InsightBubble> bubbles;
+  final String? agentId;
   final String agentName;
   final String? agentDescription;
+  final Color surfaceColor;
 
   /// The main thread is being resolved and replayed; the welcome card waits.
   final bool loading;
@@ -1061,14 +1010,15 @@ class _InsightThread extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     if (bubbles.isEmpty) {
       if (loading) {
         return const Center(child: CircularProgressIndicator());
       }
       return _WelcomeState(
+        agentId: agentId,
         agentName: agentName,
         agentDescription: agentDescription,
+        surfaceColor: surfaceColor,
       );
     }
 
@@ -1117,17 +1067,21 @@ class _InsightThread extends StatelessWidget {
         itemBuilder: (context, index) {
           final Widget row;
           if (busy && index == 0) {
-            row = Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _BotAvatar(
-                  size: _kBotAvatarSize,
-                  busy: true,
-                  ringColor: scheme.surface,
-                ),
-                const Gap(_kBotAvatarGap),
-                const Flexible(child: _TurnIndicator()),
-              ],
+            row = _BubbleReveal(
+              key: const ValueKey('turn-indicator'),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AgentAvatar(
+                    size: _kBotAvatarSize,
+                    agentId: agentId,
+                    busy: true,
+                    ringColor: surfaceColor,
+                  ),
+                  const Gap(_kBotAvatarGap),
+                  const Flexible(child: _TurnIndicator()),
+                ],
+              ),
             );
           } else {
             final entry =
@@ -1136,11 +1090,17 @@ class _InsightThread extends StatelessWidget {
               row = _TimeDivider(time: entry.time!);
             } else {
               final bubbleIndex = entry.index;
-              row = _BubbleRow(
-                bubble: bubbles[bubbleIndex],
-                startsGroup: startsGroup[bubbleIndex],
-                endsGroup: endsGroup[bubbleIndex],
-                onToggleTrace: () => onToggleTrace(bubbleIndex),
+              final bubble = bubbles[bubbleIndex];
+              row = _BubbleReveal(
+                key: ValueKey('bubble-$bubbleIndex-${bubble.kind.name}'),
+                child: _BubbleRow(
+                  bubble: bubble,
+                  agentId: agentId,
+                  surfaceColor: surfaceColor,
+                  startsGroup: startsGroup[bubbleIndex],
+                  endsGroup: endsGroup[bubbleIndex],
+                  onToggleTrace: () => onToggleTrace(bubbleIndex),
+                ),
               );
             }
           }
@@ -1250,9 +1210,16 @@ class _ChatBubbleShape {
 /// The chat's welcome card: the bot's own face is the hero, with who it is and
 /// where to begin. Shown while the main conversation has no messages yet.
 class _WelcomeState extends StatelessWidget {
-  const _WelcomeState({required this.agentName, this.agentDescription});
+  const _WelcomeState({
+    required this.agentId,
+    required this.agentName,
+    required this.surfaceColor,
+    this.agentDescription,
+  });
 
+  final String? agentId;
   final String agentName;
+  final Color surfaceColor;
   final String? agentDescription;
 
   @override
@@ -1270,10 +1237,11 @@ class _WelcomeState extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _BotAvatar(
+                AgentAvatar(
                   size: 76,
+                  agentId: agentId,
                   busy: false,
-                  ringColor: scheme.surface,
+                  ringColor: surfaceColor,
                   showPresence: false,
                 ),
                 const Gap(SolSpace.lg),
@@ -1304,12 +1272,16 @@ class _WelcomeState extends StatelessWidget {
 class _BubbleRow extends StatelessWidget {
   const _BubbleRow({
     required this.bubble,
+    required this.agentId,
+    required this.surfaceColor,
     required this.startsGroup,
     required this.endsGroup,
     required this.onToggleTrace,
   });
 
   final InsightBubble bubble;
+  final String? agentId;
+  final Color surfaceColor;
   final bool startsGroup;
   final bool endsGroup;
   final VoidCallback onToggleTrace;
@@ -1326,6 +1298,8 @@ class _BubbleRow extends StatelessWidget {
       case InsightBubbleKind.assistant:
         return _AssistantBubble(
           bubble: bubble,
+          agentId: agentId,
+          surfaceColor: surfaceColor,
           startsGroup: startsGroup,
           endsGroup: endsGroup,
         );
@@ -1535,17 +1509,22 @@ class _UserBubble extends ConsumerWidget {
 class _AssistantBubble extends StatelessWidget {
   const _AssistantBubble({
     required this.bubble,
+    required this.agentId,
+    required this.surfaceColor,
     required this.startsGroup,
     required this.endsGroup,
   });
 
   final InsightBubble bubble;
+  final String? agentId;
+  final Color surfaceColor;
   final bool startsGroup;
   final bool endsGroup;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final shape = _ChatBubbleShape(
       alignRight: false,
       connectsAbove: !startsGroup,
@@ -1560,10 +1539,11 @@ class _AssistantBubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (startsGroup)
-            _BotAvatar(
+            AgentAvatar(
               size: _kBotAvatarSize,
+              agentId: agentId,
               busy: bubble.streaming,
-              ringColor: scheme.surface,
+              ringColor: surfaceColor,
             )
           else
             const SizedBox(width: _kBotAvatarSize),
@@ -1575,18 +1555,34 @@ class _AssistantBubble extends StatelessWidget {
                 color: scheme.surfaceContainerHigh,
                 shape: RoundedRectangleBorder(borderRadius: shape.borderRadius),
                 clipBehavior: Clip.antiAlias,
-                child: Padding(
-                  // A reply is a document: a wider inset than the one a sent
-                  // message gets, so its first and last lines have room off the
-                  // bubble's edge.
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: SolSpace.lg,
-                    vertical: SolSpace.md,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [MessageMarkdown(text: bubble.text)],
+                child: AnimatedSize(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 160),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topLeft,
+                  child: Padding(
+                    // A reply is a document: a wider inset than the one a sent
+                    // message gets, so its first and last lines have room off
+                    // the bubble's edge.
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: SolSpace.lg,
+                      vertical: SolSpace.md,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        MessageMarkdown(text: bubble.text),
+                        _AnimatedSlot(
+                          visible: bubble.streaming,
+                          child: const Padding(
+                            padding: EdgeInsets.only(top: SolSpace.sm),
+                            child: _StreamingPulse(),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1594,6 +1590,159 @@ class _AssistantBubble extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Reveals a newly added timeline bubble with a short rise and fade, matching
+/// MaidKit's `agent_timeline.dart` `_Reveal`.
+class _BubbleReveal extends StatefulWidget {
+  const _BubbleReveal({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<_BubbleReveal> createState() => _BubbleRevealState();
+}
+
+class _BubbleRevealState extends State<_BubbleReveal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+  );
+  late final Animation<double> _curve = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+  );
+  late final Animation<Offset> _slide = Tween<Offset>(
+    begin: const Offset(0, 0.04),
+    end: Offset.zero,
+  ).animate(_curve);
+
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _curve,
+      child: SlideTransition(position: _slide, child: widget.child),
+    );
+  }
+}
+
+/// Smooth size + fade + vertical glide container for transient composer and
+/// prompt slots, matching MaidKit's `maidagent_composer.dart` `_AnimatedSlot`.
+class _AnimatedSlot extends StatelessWidget {
+  const _AnimatedSlot({required this.visible, required this.child});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveDuration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+    return AnimatedSize(
+      duration: effectiveDuration,
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: visible
+          ? TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: 1),
+              duration: effectiveDuration,
+              curve: Curves.easeOut,
+              builder: (context, progress, child) => Opacity(
+                opacity: progress,
+                child: Transform.translate(
+                  offset: Offset(0, 4 * (1 - progress)),
+                  child: child,
+                ),
+              ),
+              child: child,
+            )
+          : const SizedBox(width: double.infinity, height: 0),
+    );
+  }
+}
+
+/// A soft pulsing three-dot wave shown at the foot of a streaming assistant
+/// bubble while chunks are actively arriving.
+class _StreamingPulse extends StatefulWidget {
+  const _StreamingPulse();
+
+  @override
+  State<_StreamingPulse> createState() => _StreamingPulseState();
+}
+
+class _StreamingPulseState extends State<_StreamingPulse>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1050),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < 3; i++) ...[
+              if (i > 0) const SizedBox(width: 4),
+              Builder(
+                builder: (context) {
+                  final phase = (_controller.value - i * 0.16) % 1.0;
+                  final wave = phase < 0.5
+                      ? Curves.easeOutCubic.transform(phase * 2)
+                      : 1 - Curves.easeInCubic.transform((phase - 0.5) * 2);
+                  return Transform.scale(
+                    scale: 0.72 + wave * 0.38,
+                    child: Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: scheme.primary.withValues(
+                          alpha: 0.35 + wave * 0.65,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -1823,11 +1972,10 @@ class _TraceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final detailStyle = theme.textTheme.labelSmall?.copyWith(
-      fontSize: 11.5,
+    final detailStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12,
       height: 1.5,
       color: scheme.onSurfaceVariant,
-      fontFamily: PersynthFonts.mono,
     );
     final snippet = bubble.text.trim().split('\n').first;
 
@@ -1899,11 +2047,10 @@ class _ToolTraceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final detailStyle = theme.textTheme.labelSmall?.copyWith(
-      fontSize: 11.5,
+    final detailStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12,
       height: 1.5,
       color: scheme.onSurfaceVariant,
-      fontFamily: PersynthFonts.mono,
     );
     // `outline` is the hairline tone here — a control outline, which on the
     // light canvas is all but invisible as text. The labels are secondary
@@ -2119,7 +2266,7 @@ class _Composer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         SolSpace.lg,
@@ -2130,58 +2277,71 @@ class _Composer extends ConsumerWidget {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
-          child: Material(
-            elevation: 0,
-            color: scheme.surfaceContainerHigh,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(SolRadius.xxl),
+          // Solian's PillSurface: floating rounded capsule with a perimeter
+          // spinner arc that laps its edge while a turn is streaming.
+          child: PillSurface(
+            radius: BorderRadius.circular(SolRadius.xxl),
+            loading: busy,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: SolSpace.sm,
+              vertical: SolSpace.xs,
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: SolSpace.sm,
-                vertical: SolSpace.xs,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (attachments.isNotEmpty) ...[
-                    const Gap(4),
-                    SizedBox(
-                      height: 64,
-                      child: ScrollEdgeFade(
-                        axis: Axis.horizontal,
-                        builder: (context, scrollController) =>
-                            ListView.separated(
-                              controller: scrollController,
-                              scrollDirection: Axis.horizontal,
-                              itemCount: attachments.length,
-                              separatorBuilder: (_, _) => const Gap(8),
-                              itemBuilder: (context, index) =>
-                                  _PendingAttachment(
-                                    attachment: attachments[index],
-                                    onOpen: () => _openAttachmentLightbox(
-                                      context,
-                                      ref,
-                                      attachments: attachments,
-                                      surface: _kStripSurface,
-                                      attachmentId: attachments[index].id,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (attachments.isNotEmpty)
+                  _BubbleReveal(
+                    key: const ValueKey('composer-attachments'),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: SizedBox(
+                        height: 64,
+                        child: ScrollEdgeFade(
+                          axis: Axis.horizontal,
+                          builder: (context, scrollController) =>
+                              ListView.separated(
+                                controller: scrollController,
+                                scrollDirection: Axis.horizontal,
+                                itemCount: attachments.length,
+                                separatorBuilder: (_, _) => const Gap(8),
+                                itemBuilder: (context, index) =>
+                                    _BubbleReveal(
+                                      key: ValueKey(
+                                        'att-${attachments[index].id}',
+                                      ),
+                                      child: _PendingAttachment(
+                                        attachment: attachments[index],
+                                        onOpen: () => _openAttachmentLightbox(
+                                          context,
+                                          ref,
+                                          attachments: attachments,
+                                          surface: _kStripSurface,
+                                          attachmentId: attachments[index].id,
+                                        ),
+                                        onRemove: onRemoveAttachment == null
+                                            ? null
+                                            : () => onRemoveAttachment!(index),
+                                        onEdit: onEditAttachment == null
+                                            ? null
+                                            : () => onEditAttachment!(index),
+                                        onRetry: onRetryAttachment == null
+                                            ? null
+                                            : () => onRetryAttachment!(index),
+                                      ),
                                     ),
-                                    onRemove: onRemoveAttachment == null
-                                        ? null
-                                        : () => onRemoveAttachment!(index),
-                                    onEdit: onEditAttachment == null
-                                        ? null
-                                        : () => onEditAttachment!(index),
-                                    onRetry: onRetryAttachment == null
-                                        ? null
-                                        : () => onRetryAttachment!(index),
-                                  ),
-                            ),
+                              ),
+                        ),
                       ),
                     ),
-                  ],
-                  Row(
+                  ),
+                AnimatedSize(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 160),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.bottomCenter,
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Padding(
@@ -2224,9 +2384,9 @@ class _Composer extends ConsumerWidget {
                       ValueListenableBuilder<TextEditingValue>(
                         valueListenable: controller,
                         builder: (context, value, _) {
-                          // A file still going up, or one that failed, keeps the
-                          // turn here: what was written and what would be sent
-                          // have to be the same thing.
+                          // A file still going up, or one that failed, keeps
+                          // the turn here: what was written and what would be
+                          // sent have to be the same thing.
                           final uploading = attachments
                               .where((attachment) => attachment.isUploading)
                               .length;
@@ -2251,20 +2411,36 @@ class _Composer extends ConsumerWidget {
                             onPressed: busy
                                 ? onStop
                                 : (canSend ? onSend : null),
-                            icon: Icon(
-                              busy
-                                  ? Symbols.stop_circle_rounded
-                                  : Symbols.send_rounded,
+                            icon: AnimatedSwitcher(
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 160),
+                              transitionBuilder: (child, animation) =>
+                                  ScaleTransition(
+                                    scale: animation,
+                                    child: FadeTransition(
+                                      opacity: animation,
+                                      child: child,
+                                    ),
+                                  ),
+                              child: Icon(
+                                busy
+                                    ? Symbols.stop_circle_rounded
+                                    : Symbols.send_rounded,
+                                key: ValueKey(
+                                  busy ? 'composer-stop' : 'composer-send',
+                                ),
+                              ),
                             ),
                           );
                         },
                       ),
                     ],
                   ),
-                  const Gap(SolSpace.xs),
-                  _ComposerFooter(usage: usage, conversationId: conversationId),
-                ],
-              ),
+                ),
+                const Gap(SolSpace.xs),
+                _ComposerFooter(usage: usage, conversationId: conversationId),
+              ],
             ),
           ),
         ),
@@ -2308,18 +2484,26 @@ class _ComposerFooter extends ConsumerWidget {
           Expanded(
             child: Align(
               alignment: Alignment.centerRight,
-              child: hasUsage
-                  ? _ContextStatus(
-                      usage: usage,
-                      onTap: conversationId == null
-                          ? null
-                          : () => _showContextDialog(
-                              context,
-                              ref,
-                              conversationId!,
-                            ),
-                    )
-                  : const SizedBox.shrink(),
+              child: AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 200),
+                transitionBuilder: (child, animation) =>
+                    FadeTransition(opacity: animation, child: child),
+                child: hasUsage
+                    ? _ContextStatus(
+                        key: ValueKey(_contextSummary(usage)),
+                        usage: usage,
+                        onTap: conversationId == null
+                            ? null
+                            : () => _showContextDialog(
+                                context,
+                                ref,
+                                conversationId!,
+                              ),
+                      )
+                    : const SizedBox.shrink(key: ValueKey('no-usage')),
+              ),
             ),
           ),
         ],
@@ -2794,7 +2978,7 @@ class _ReasoningSegment extends StatelessWidget {
 /// has seen, then the numbers behind it. Quiet at rest; the ring warms to the
 /// accent as the window fills, and to the error tone at its end.
 class _ContextStatus extends StatelessWidget {
-  const _ContextStatus({required this.usage, this.onTap});
+  const _ContextStatus({super.key, required this.usage, this.onTap});
 
   final SnConversationUsage usage;
   final VoidCallback? onTap;
@@ -3672,745 +3856,6 @@ class _SheetFailure extends StatelessWidget {
   }
 }
 
-/// The move-to-group picker's answer: the group to move into, or null for
-/// "ungrouped". Distinct from a dismissed picker, which is a null result.
-class _GroupChoice {
-  const _GroupChoice(this.groupId);
-
-  final String? groupId;
-}
-
-/// The key of the collapsible tile that holds the archived groups.
-const String _archivedSectionKey = '__archived__';
-
-/// Whether the list opens its context menus on a secondary click, which is
-/// what a pointer platform offers.
-///
-/// The touch platforms keep long-press for the selection gesture, so their
-/// rows carry no menu at all — the selection strip holds the same actions — and
-/// only their group tiles, which never take part in a selection, keep one.
-bool get _pointerContextMenus =>
-    defaultTargetPlatform != TargetPlatform.android &&
-    defaultTargetPlatform != TargetPlatform.iOS;
-
-/// The account's threads, with collapsible group tiles entwined in the list.
-///
-/// Selection is local to this widget: the wide-screen panel and the sheet each
-/// hold their own, and both feed the same controller when a thread is opened.
-class _ConversationList extends HookConsumerWidget {
-  const _ConversationList({
-    required this.activeId,
-    required this.onSelect,
-    this.activeAgentId,
-    this.onOpenMain,
-  });
-
-  final String? activeId;
-  final ValueChanged<String> onSelect;
-  final String? activeAgentId;
-  final VoidCallback? onOpenMain;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    // Watched here rather than captured by the host, so the wide-screen panel
-    // and the sheet always render current data.
-    final conversationsAsync = ref.watch(personalityConversationsProvider);
-    final conversations =
-        conversationsAsync.value ?? const <SnPersonalityConversation>[];
-    final loading = conversationsAsync.isLoading;
-    final error = conversationsAsync.hasError
-        ? 'failedToLoadConversations'.tr(
-            namedArgs: {
-              'message': personalityErrorMessage(conversationsAsync.error!),
-            },
-          )
-        : null;
-    final groups =
-        ref.watch(personalityConversationGroupsProvider).value ??
-        const <SnConversationGroup>[];
-    final groupNames = {for (final group in groups) group.id: group.name};
-    final agentNames = {
-      for (final agent
-          in ref.watch(personalityAgentsProvider).value ??
-              const <SnPersonalityAgent>[])
-        agent.id: agent.name.trim().isEmpty
-            ? 'unnamedAgent'.tr()
-            : agent.name.trim(),
-    };
-
-    final activeGroups = [
-      for (final group in groups)
-        if (!group.archived) group,
-    ];
-    final archivedGroups = [
-      for (final group in groups)
-        if (group.archived) group,
-    ];
-
-    // The loaded page is split here rather than on the server: each group's
-    // threads, and the ones no (known) group holds.
-    final grouped = <String, List<SnPersonalityConversation>>{};
-    final ungrouped = <SnPersonalityConversation>[];
-    for (final conversation in conversations) {
-      final id = conversation.groupId;
-      if (id != null && groupNames.containsKey(id)) {
-        (grouped[id] ??= []).add(conversation);
-      } else {
-        ungrouped.add(conversation);
-      }
-    }
-
-    final selected = useState<Set<String>>(const <String>{});
-    final selecting = selected.value.isNotEmpty;
-
-    // Expanded sections, keyed by group id; `_archivedSectionKey` is the tile
-    // that holds the archived groups. Every section starts collapsed.
-    final expanded = useState<Set<String>>(const <String>{});
-
-    void toggleSection(String key) {
-      final next = Set<String>.of(expanded.value);
-      if (!next.add(key)) next.remove(key);
-      expanded.value = next;
-    }
-
-    // The group holding the open thread opens itself, and so does the archived
-    // tile when that thread lives in an archived group.
-    useEffect(() {
-      String? openGroupId;
-      for (final conversation in conversations) {
-        if (conversation.id == activeId) {
-          openGroupId = conversation.groupId;
-          break;
-        }
-      }
-      if (openGroupId == null) return null;
-      SnConversationGroup? openGroup;
-      for (final group in groups) {
-        if (group.id == openGroupId) {
-          openGroup = group;
-          break;
-        }
-      }
-      if (openGroup == null) return null;
-      final next = Set<String>.of(expanded.value);
-      var changed = next.add(openGroup.id);
-      if (openGroup.archived) {
-        changed = next.add(_archivedSectionKey) || changed;
-      }
-      if (changed) expanded.value = next;
-      return null;
-    }, [activeId, groups, conversations]);
-
-    // Both providers feed this list, so every mutation refetches both, and the
-    // selection never survives one.
-    void refresh() {
-      ref.invalidate(personalityConversationsProvider);
-      ref.invalidate(personalityConversationGroupsProvider);
-      selected.value = const <String>{};
-    }
-
-    Future<void> assignGroup(List<String> ids, String? groupId) async {
-      final api = ref.read(personalityApiProvider);
-      try {
-        await api.setConversationGroup(ids, groupId);
-        if (!context.mounted) return;
-        refresh();
-        showSnackBar(
-          groupId == null ? 'removedFromGroup'.tr() : 'movedToGroup'.tr(),
-        );
-      } catch (e) {
-        showSnackBar(personalityErrorMessage(e));
-      }
-    }
-
-    Future<void> moveToGroup(List<String> ids) async {
-      final choice = await _pickConversationGroup(context, activeGroups);
-      if (choice == null) return;
-      await assignGroup(ids, choice.groupId);
-    }
-
-    Future<void> deleteConversations(List<String> ids) async {
-      final many = ids.length > 1;
-      final confirmed = await _confirmDialog(
-        context,
-        title: many
-            ? 'deleteConversationsConfirmation'.tr(
-                namedArgs: {'count': '${ids.length}'},
-              )
-            : 'deleteConversationConfirmation'.tr(),
-        message: 'deleteConversationsDescription'.tr(),
-        confirmLabel: 'delete'.tr(),
-      );
-      if (!confirmed || !context.mounted) return;
-      final api = ref.read(personalityApiProvider);
-      final controller = ref.read(insightChatControllerProvider.notifier);
-      try {
-        if (many) {
-          await api.deleteConversations(ids);
-        } else {
-          await api.deleteConversation(ids.single);
-        }
-        for (final id in ids) {
-          controller.conversationRemoved(id);
-        }
-        if (!context.mounted) return;
-        refresh();
-        showSnackBar(
-          many
-              ? 'conversationsDeleted'.plural(ids.length)
-              : 'conversationDeleted'.tr(),
-        );
-      } catch (e) {
-        showSnackBar(personalityErrorMessage(e));
-      }
-    }
-
-    Future<void> runRowAction(
-      ConversationRowAction action,
-      SnPersonalityConversation conversation,
-    ) async {
-      switch (action) {
-        case ConversationRowAction.moveToGroup:
-          await moveToGroup([conversation.id]);
-        case ConversationRowAction.removeFromGroup:
-          await assignGroup([conversation.id], null);
-        case ConversationRowAction.delete:
-          await deleteConversations([conversation.id]);
-      }
-    }
-
-    // Group mutations refetch both providers and drop the selection, exactly as
-    // the row mutations do; only the success line differs.
-    Future<void> runGroupMutation(
-      Future<void> Function() action,
-      String success,
-    ) async {
-      try {
-        await action();
-        if (!context.mounted) return;
-        refresh();
-        showSnackBar(success);
-      } catch (e) {
-        showSnackBar(personalityErrorMessage(e));
-      }
-    }
-
-    void setGroupArchived(SnConversationGroup group, bool archived) {
-      final api = ref.read(personalityApiProvider);
-      runGroupMutation(
-        () => api.updateConversationGroup(group.id, archived: archived),
-        archived ? 'archivedMemoriesStayPinned'.tr() : 'groupRestored'.tr(),
-      );
-    }
-
-    Future<void> renameGroup(SnConversationGroup group) async {
-      final name = await _promptGroupName(context, title: 'renameGroup'.tr());
-      if (name == null) return;
-      final api = ref.read(personalityApiProvider);
-      await runGroupMutation(
-        () => api.updateConversationGroup(group.id, name: name),
-        'groupRenamed'.tr(),
-      );
-    }
-
-    Future<void> deleteGroup(SnConversationGroup group) async {
-      final confirmed = await _confirmDialog(
-        context,
-        title: 'deleteGroupConfirmation'.tr(namedArgs: {'name': group.name}),
-        message: 'deleteGroupDescription'.tr(),
-        confirmLabel: 'delete'.tr(),
-      );
-      if (!confirmed) return;
-      final api = ref.read(personalityApiProvider);
-      await runGroupMutation(
-        () => api.deleteConversationGroup(group.id),
-        'groupDeleted'.tr(),
-      );
-    }
-
-    Future<void> createGroup() async {
-      final name = await _promptGroupName(context, title: 'newGroup'.tr());
-      if (name == null) return;
-      final api = ref.read(personalityApiProvider);
-      await runGroupMutation(
-        () => api.createConversationGroup(name: name),
-        'groupCreated'.tr(),
-      );
-    }
-
-    Future<void> runGroupAction(
-      ConversationGroupAction action,
-      SnConversationGroup group,
-    ) async {
-      switch (action) {
-        case ConversationGroupAction.rename:
-          await renameGroup(group);
-        case ConversationGroupAction.archive:
-          setGroupArchived(group, true);
-        case ConversationGroupAction.unarchive:
-          setGroupArchived(group, false);
-        case ConversationGroupAction.delete:
-          await deleteGroup(group);
-      }
-    }
-
-    final Widget body;
-    if (error != null) {
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                error,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
-              ),
-              const Gap(8),
-              TextButton(
-                onPressed: () =>
-                    ref.invalidate(personalityConversationsProvider),
-                child: Text('retry'.tr()),
-              ),
-            ],
-          ),
-        ),
-      );
-    } else if (loading && conversations.isEmpty && groups.isEmpty) {
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: const CircularProgressIndicator(),
-        ),
-      );
-    } else {
-      // One compact line: the title leads, the agent and the time trail it,
-      // and the row's own actions live in its context menu rather than behind
-      // a button that would cost every row a second line. Selecting tints the
-      // whole line; tapping an already-selected row drops it again.
-      Widget row(SnPersonalityConversation conversation, {double indent = 0}) {
-        final inSelection = selected.value.contains(conversation.id);
-        final active = conversation.id == activeId;
-        final title = conversation.title.trim();
-        final lastMessageAt = conversation.lastMessageAt;
-
-        void toggle() {
-          final next = Set<String>.of(selected.value);
-          if (!next.add(conversation.id)) next.remove(conversation.id);
-          selected.value = next;
-        }
-
-        final muted = scheme.onSurfaceVariant.withValues(alpha: 0.8);
-        Widget tile = Material(
-          color: inSelection
-              ? scheme.primaryContainer.withValues(alpha: 0.5)
-              : active
-              ? scheme.secondaryContainer.withValues(alpha: 0.55)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(SolRadius.md),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: selecting ? toggle : () => onSelect(conversation.id),
-            onLongPress: selecting
-                ? null
-                : () => selected.value = {...selected.value, conversation.id},
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                SolSpace.md,
-                SolSpace.sm + SolSpace.xxs,
-                SolSpace.md,
-                SolSpace.sm + SolSpace.xxs,
-              ),
-              child: Row(
-                children: [
-                  if (conversation.isMain) ...[
-                    Tooltip(
-                      message: 'mainConversation'.tr(),
-                      child: Icon(
-                        Icons.home_rounded,
-                        size: 16,
-                        color: scheme.primary,
-                      ),
-                    ),
-                    const Gap(6),
-                  ],
-                  Expanded(
-                    child: Text(
-                      title.isEmpty ? 'untitled'.tr() : title,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.1,
-                      ),
-                    ),
-                  ),
-                  const Gap(8),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 108),
-                    child: Text(
-                      agentNames[conversation.agentId] ?? 'conversation'.tr(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(color: muted),
-                    ),
-                  ),
-                  if (lastMessageAt != null) ...[
-                    const Gap(8),
-                    Text(
-                      _formatRelative(lastMessageAt),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: muted,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        );
-        if (_pointerContextMenus) {
-          tile = ContextMenuWidget(
-            contextMenuIsAllowed: (_) => !selecting,
-            menuProvider: (_) => conversationRowMenu(
-              grouped: conversation.groupId != null,
-              onSelected: (action) => runRowAction(action, conversation),
-            ),
-            child: tile,
-          );
-        }
-        return indent == 0
-            ? tile
-            : Padding(
-                padding: EdgeInsets.only(left: indent),
-                child: tile,
-              );
-      }
-
-      // A group tile: tapping it folds its conversations in and out, and its
-      // context menu renames, archives and deletes it. It keeps the menu on the
-      // touch platforms too: a tile never joins a selection, so long-press is
-      // free here, while a row's is not.
-      Widget groupTile(SnConversationGroup group, {double indent = 0}) {
-        final isExpanded = expanded.value.contains(group.id);
-        final description = group.description.trim();
-        final tile = ContextMenuWidget(
-          menuProvider: (_) => conversationGroupMenu(
-            archived: group.archived,
-            onSelected: (action) => runGroupAction(action, group),
-          ),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-            visualDensity: VisualDensity.compact,
-            leading: Icon(
-              isExpanded ? Symbols.folder_open_rounded : Symbols.folder_rounded,
-              color: scheme.onSurfaceVariant,
-            ),
-            title: Text(
-              group.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            subtitle: Text(
-              description.isNotEmpty
-                  ? description
-                  : 'conversationCount'.plural(group.conversationCount),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            onTap: () => toggleSection(group.id),
-          ),
-        );
-        return indent == 0
-            ? tile
-            : Padding(
-                padding: EdgeInsets.only(left: indent),
-                child: tile,
-              );
-      }
-
-      // The muted tile that gathers every archived group, itself collapsible.
-      Widget archivedTile() {
-        final isExpanded = expanded.value.contains(_archivedSectionKey);
-        return ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          visualDensity: VisualDensity.compact,
-          leading: Icon(
-            isExpanded ? Symbols.folder_open_rounded : Symbols.folder_rounded,
-            color: scheme.onSurfaceVariant,
-          ),
-          title: Text(
-            'archived'.tr(),
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          subtitle: Text(
-            'archivedGroupCount'.plural(archivedGroups.length),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          onTap: () => toggleSection(_archivedSectionKey),
-        );
-      }
-
-      Widget newGroupTile() => ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-        leading: Icon(Symbols.create_new_folder_rounded, color: scheme.primary),
-        title: Text(
-          'newGroup'.tr(),
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: scheme.primary,
-          ),
-        ),
-        onTap: () => createGroup(),
-      );
-
-      List<SnPersonalityConversation> inGroup(String id) =>
-          grouped[id] ?? const <SnPersonalityConversation>[];
-
-      body = ScrollEdgeFade(
-        builder: (context, scrollController) => ListView(
-          controller: scrollController,
-          padding: const EdgeInsets.fromLTRB(
-            SolSpace.md,
-            SolSpace.sm,
-            SolSpace.md,
-            SolSpace.lg,
-          ),
-          children: [
-            if (activeAgentId != null && onOpenMain != null)
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                visualDensity: VisualDensity.compact,
-                leading: Icon(
-                  Icons.home_rounded,
-                  color: scheme.primary,
-                  size: 20,
-                ),
-                title: Text(
-                  'mainConversation'.tr(),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: Text(
-                  'mainConversationHint'.tr(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                onTap: onOpenMain,
-              ),
-            if (!selecting) newGroupTile(),
-            if (conversations.isEmpty && groups.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'noConversationsYet'.tr(),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            for (final group in activeGroups) ...[
-              groupTile(group),
-              if (expanded.value.contains(group.id))
-                for (final conversation in inGroup(group.id))
-                  row(conversation, indent: 16),
-            ],
-            if (activeGroups.isEmpty)
-              for (final conversation in ungrouped) row(conversation)
-            else ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                child: Text(
-                  'ungrouped'.tr(),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant.withValues(alpha: 0.9),
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.4,
-                  ),
-                ),
-              ),
-              for (final conversation in ungrouped) row(conversation),
-            ],
-            if (archivedGroups.isNotEmpty) ...[
-              archivedTile(),
-              if (expanded.value.contains(_archivedSectionKey))
-                for (final group in archivedGroups) ...[
-                  groupTile(group, indent: 16),
-                  if (expanded.value.contains(group.id))
-                    for (final conversation in inGroup(group.id))
-                      row(conversation, indent: 32),
-                ],
-            ],
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        if (selecting)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              SolSpace.md,
-              SolSpace.sm,
-              SolSpace.md,
-              SolSpace.xs,
-            ),
-            child: Material(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(SolRadius.md),
-              clipBehavior: Clip.antiAlias,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: SolSpace.xs,
-                  vertical: SolSpace.xxs,
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'exitSelection'.tr(),
-                      onPressed: () => selected.value = const <String>{},
-                      icon: const Icon(Symbols.close),
-                    ),
-                    Text(
-                      'selectedCount'.tr(
-                        namedArgs: {'count': '${selected.value.length}'},
-                      ),
-                      style: theme.textTheme.labelLarge,
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: 'moveToGroupAction'.tr(),
-                      onPressed: () => moveToGroup(selected.value.toList()),
-                      icon: const Icon(Symbols.playlist_add),
-                    ),
-                    IconButton(
-                      tooltip: 'delete'.tr(),
-                      onPressed: () =>
-                          deleteConversations(selected.value.toList()),
-                      icon: const Icon(Symbols.delete_outline),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        Expanded(child: body),
-      ],
-    );
-  }
-}
-
-/// The move-to-group picker: each group, plus the choice to ungroup. A null
-/// result means the reader dismissed it without choosing.
-Future<_GroupChoice?> _pickConversationGroup(
-  BuildContext context,
-  List<SnConversationGroup> groups,
-) {
-  return showAppSheet<_GroupChoice>(
-    context,
-    title: 'moveToGroup'.tr(),
-    heightFactor: 0.55,
-    builder: (sheetContext) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final group in groups)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: SolSpace.md),
-            leading: const Icon(Symbols.folder_rounded),
-            title: Text(group.name),
-            onTap: () => Navigator.of(sheetContext).pop(_GroupChoice(group.id)),
-          ),
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: SolSpace.md),
-          leading: const Icon(Symbols.folder_open_rounded),
-          title: Text('ungrouped'.tr()),
-          onTap: () => Navigator.of(sheetContext).pop(const _GroupChoice(null)),
-        ),
-      ],
-    ),
-  );
-}
-
-/// Asks for a group name, returning the trimmed text or null when cancelled.
-Future<String?> _promptGroupName(
-  BuildContext context, {
-  required String title,
-  String initial = '',
-}) {
-  return showAppSheet<String>(
-    context,
-    title: title,
-    heightFactor: 0.48,
-    scrollable: false,
-    builder: (_) => _GroupNameSheet(initial: initial),
-  );
-}
-
-class _GroupNameSheet extends HookWidget {
-  const _GroupNameSheet({required this.initial});
-
-  final String initial;
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = useTextEditingController(text: initial);
-
-    return SheetFormBody(
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text('cancel'.tr()),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-          child: Text('save'.tr()),
-        ),
-      ],
-      child: TextField(
-        autofocus: true,
-        controller: controller,
-        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
-        decoration: const InputDecoration(),
-      ),
-    );
-  }
-}
-
-/// A yes/no confirmation as a bottom sheet.
-Future<bool> _confirmDialog(
-  BuildContext context, {
-  required String title,
-  required String message,
-  required String confirmLabel,
-}) {
-  return showConfirmSheet(
-    context,
-    title: title,
-    message: message,
-    confirmLabel: confirmLabel,
-  );
-}
-
 /// A quiet centered placeholder: icon over a title and a one-line hint.
 class _EmptyState extends StatelessWidget {
   const _EmptyState({
@@ -4497,20 +3942,4 @@ String _formatCharacters(int value) {
       ? text.substring(0, text.length - 2)
       : text;
   return 'charactersCountK'.tr(namedArgs: {'count': trimmed});
-}
-
-/// A tiny relative-time label for conversation timestamps.
-String _formatRelative(DateTime time) {
-  final local = time.toLocal();
-  final now = DateTime.now();
-  final diff = now.difference(local);
-  if (diff.inSeconds < 60) return 'justNow'.tr();
-  if (diff.inMinutes < 60)
-    return 'minutesAgo'.tr(namedArgs: {'count': '${diff.inMinutes}'});
-  if (diff.inHours < 24 && now.day == local.day) {
-    return 'hoursAgo'.tr(namedArgs: {'count': '${diff.inHours}'});
-  }
-  if (diff.inDays < 7)
-    return 'daysAgo'.tr(namedArgs: {'count': '${diff.inDays}'});
-  return '${local.year}-${_two(local.month)}-${_two(local.day)}';
 }

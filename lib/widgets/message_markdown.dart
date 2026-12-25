@@ -1,7 +1,13 @@
 import 'package:easy_localization/easy_localization.dart';
+// `flutter_markdown_plus` compiles against the Flutter SDK's `ThemeData`,
+// while the app's `MaterialApp.router` provides `material_ui`'s `Theme`. Read
+// colors and brightness from `mui.Theme.of(context)` so markdown replies follow
+// the real light/dark palette instead of falling back to Flutter's light theme.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 import 'package:persynth/auth/solar_auth_service.dart';
 import 'package:persynth/theme/app_theme.dart';
@@ -90,7 +96,7 @@ class MessageMarkdown extends StatelessWidget {
     String content,
     MarkdownStyleSheet styleSheet,
   ) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = mui.Theme.of(context).colorScheme;
     return MarkdownBody(
       data: content,
       selectable: true,
@@ -192,9 +198,8 @@ List<String> _paragraphs(String text) {
 /// body split into paragraphs have to be spaced by the same sheet, and only a
 /// test can see that they are.
 MarkdownStyleSheet persynthMarkdownStyleSheet(BuildContext context) {
-  final theme = Theme.of(context);
-  final scheme = theme.colorScheme;
-  final base = MarkdownStyleSheet.fromTheme(theme);
+  final scheme = mui.Theme.of(context).colorScheme;
+  final base = MarkdownStyleSheet.fromTheme(Theme.of(context));
   final soft = scheme.onSurfaceVariant;
 
   TextStyle sans(
@@ -321,7 +326,7 @@ class _BrokenImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = mui.Theme.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -350,7 +355,7 @@ class _StickerImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = mui.Theme.of(context).colorScheme;
     return Tooltip(
       message: ':$placeholder:',
       child: ClipRRect(

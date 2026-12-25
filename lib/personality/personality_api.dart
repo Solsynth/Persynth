@@ -1608,7 +1608,7 @@ class PersonalityApi {
       '/persona/notifications/preference',
       data: {
         'enabled': ?enabled,
-        if (minPriority != null) 'min_priority': minPriority,
+        'min_priority': ?minPriority,
       },
     );
     final data = resp.data;
