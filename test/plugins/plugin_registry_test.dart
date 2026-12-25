@@ -6,7 +6,6 @@ import 'package:persynth/personality/local_tool.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/plugins/plugin.dart';
 import 'package:persynth/plugins/plugin_registry.dart';
-import 'package:persynth/plugins/social_plugin.dart';
 import 'package:persynth/plugins/web_tools_plugin.dart';
 
 /// A plugin that exists only in the test: proof that a capability added to the
@@ -28,6 +27,9 @@ class _EchoPlugin extends SnPlugin {
 
   @override
   bool get onDemand => true;
+
+  @override
+  Map<String, String> get overrides => const {'server_echo': 'echo'};
 
   @override
   List<SnLocalTool> buildTools(SnPluginContext context) => [
@@ -92,31 +94,21 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
-    'a Solar set the user switches on rides on the run in registry order',
+    'ships the on-device web tools on by default, in registry order',
     () async {
       final container = await _launch();
-      final notifier = container.read(pluginEnablementProvider.notifier);
-      await notifier.setEnabled('notifications', true);
-      await notifier.setEnabled('ritual', true);
 
-      // Eager sets contribute their definitions immediately, in the order
-      // kBuiltInPlugins declares, and nothing is left for the model to load.
-      expect(_names(container), [
-        'web_search',
-        'web_fetch',
-        'read_notifications',
-        'unread_notifications',
-        'mark_all_notifications_read',
-        'daily_fortune',
-        'today_check_in',
-        'check_in',
-      ]);
+      expect(_names(container), ['web_search', 'web_fetch']);
       expect(container.read(pluginSkillsProvider), isEmpty);
     },
   );
 
   test('a loaded plugin replaces the server copies of what it does', () async {
-    final container = await _launch();
+    final container = await _launch(const {}, const [
+      WebSearchPlugin(),
+      WebFetchPlugin(),
+      _EchoPlugin(),
+    ]);
 
     // The web set is on out of the box, so from the first run it claims the
     // two server tools it answers: search, and reading a page.
@@ -128,24 +120,16 @@ void main() {
     // An on-demand set replaces nothing until the model has loaded it — its
     // tools are not on the run yet, so the server's copies have to stay.
     final notifier = container.read(pluginEnablementProvider.notifier);
-    await notifier.setEnabled('social', true);
+    await notifier.setEnabled('echo', true);
     expect(container.read(pluginOverridesProvider), [
       'read_webpage',
       'web_search',
     ]);
 
-    await _load(container, 'social');
+    await _load(container, 'echo');
     expect(container.read(pluginOverridesProvider), [
-      'create_post',
-      'get_post',
-      'get_post_replies',
-      'list_feed',
-      'list_post_replies',
-      'list_user_posts',
-      'react_to_post',
       'read_webpage',
-      'reply_to_post',
-      'search_posts',
+      'server_echo',
       'web_search',
     ]);
   });
@@ -156,7 +140,7 @@ void main() {
     // claim written down where it can be held to account.
     final container = await _launch();
     final context = container.read(pluginContextProvider);
-    for (final plugin in kBuiltInPlugins) {
+    for (final plugin in [...kBuiltInPlugins, const _EchoPlugin()]) {
       final built = plugin.buildTools(context).map((tool) => tool.name).toSet();
       for (final entry in plugin.overrides.entries) {
         expect(
@@ -180,104 +164,39 @@ void main() {
     }
   });
 
-  test('a Solar set that needs activating is advertised, not sent', () async {
-    final container = await _launch();
-    final notifier = container.read(pluginEnablementProvider.notifier);
-    await notifier.setEnabled('social', true);
-    await notifier.setEnabled('chat', true);
-
-    // Neither set costs more than its name until the model asks for it.
-    expect(_names(container), ['web_search', 'web_fetch', loadSkillToolName]);
-    expect(container.read(pluginSkillsProvider).map((skill) => skill.name), [
-      'social',
-      'chat',
-    ]);
-
-    final loaded = await _load(container, 'chat');
-    expect(loaded, contains('"ok":true'));
-    expect(_names(container), [
-      'web_search',
-      'web_fetch',
-      'read_conversations',
-      'read_conversation',
-      'send_message',
-      'message_someone',
-      'unread_messages',
-      loadSkillToolName,
-    ]);
-  });
-
-  test('every Solar set is off until the user grants it', () async {
-    final container = await _launch();
-
-    // The registry lists them, because settings is where the grant is made...
-    expect(
-      container.read(pluginRegistryProvider).map((plugin) => plugin.id),
-      containsAll([
-        'social',
-        'chat',
-        'notifications',
-        'agenda',
-        'ritual',
-        'profile',
-        'wallet',
-      ]),
-    );
-
-    // ...and none of them is on, or offered, before that.
-    expect(container.read(enabledPluginsProvider).map((plugin) => plugin.id), [
-      'web_search',
-      'web_fetch',
-    ]);
-    expect(_names(container), ['web_search', 'web_fetch']);
-  });
-
   test(
-    'offers the web tools by default and holds the social set back',
+    'an on-demand plugin is advertised, not sent until it is loaded',
     () async {
-      final container = await _launch();
+      final container = await _launch(const {}, const [
+        WebSearchPlugin(),
+        WebFetchPlugin(),
+        _EchoPlugin(),
+      ]);
+      await container
+          .read(pluginEnablementProvider.notifier)
+          .setEnabled('echo', true);
 
-      expect(_names(container), ['web_search', 'web_fetch']);
+      // The set costs only its name until the model asks for it.
+      expect(_names(container), ['web_search', 'web_fetch', loadSkillToolName]);
+      expect(container.read(pluginSkillsProvider).map((skill) => skill.name), [
+        'echo',
+      ]);
+
+      final loaded = await _load(container, 'echo');
+      expect(loaded, contains('"ok":true'));
+      expect(_names(container), ['web_search', 'web_fetch', 'echo']);
       expect(container.read(pluginSkillsProvider), isEmpty);
     },
   );
 
-  test('an on-demand plugin costs one definition until it is loaded', () async {
-    final container = await _launch();
-    await container
-        .read(pluginEnablementProvider.notifier)
-        .setEnabled('social', true);
-
-    // The social tools are not offered — only the way to load them, and the
-    // name the model would ask for.
-    expect(_names(container), ['web_search', 'web_fetch', loadSkillToolName]);
-    expect(container.read(pluginSkillsProvider).map((skill) => skill.name), [
-      'social',
-    ]);
-
-    final loaded = await _load(container, 'social');
-    expect(loaded, contains('"ok":true'));
-
-    // Loading is what puts them on the run, in registry order, with the
-    // activation tool gone because nothing is left to load.
-    expect(_names(container), [
-      'web_search',
-      'web_fetch',
-      'read_timeline',
-      'read_post',
-      'search_posts',
-      'read_profile',
-      'create_post',
-      'reply_to_post',
-      'react_to_post',
-    ]);
-    expect(container.read(pluginSkillsProvider), isEmpty);
-  });
-
   test(
     'a loaded plugin contributes its prompt text, an unloaded one does not',
     () async {
-      final container = await _launch();
+      final container = await _launch(const {}, const [
+        WebSearchPlugin(),
+        WebFetchPlugin(),
+        _EchoPlugin(),
+      ]);
 
       expect(container.read(pluginSystemPromptProvider).length, 2);
       expect(
@@ -291,40 +210,48 @@ void main() {
 
       await container
           .read(pluginEnablementProvider.notifier)
-          .setEnabled('social', true);
+          .setEnabled('echo', true);
       expect(
         container.read(pluginSystemPromptProvider).length,
         2,
         reason: 'an unloaded plugin has said nothing yet',
       );
 
-      await _load(container, 'social');
+      await _load(container, 'echo');
       final fragments = container.read(pluginSystemPromptProvider);
-      expect(fragments.length, 4);
-      expect(fragments[2], contains('local_read_timeline'));
+      expect(fragments.length, 3);
+      expect(fragments.last, 'An echo tool is loaded.');
     },
   );
 
   test('an unknown skill is answered with what can be loaded', () async {
-    final container = await _launch();
+    final container = await _launch(const {}, const [
+      WebSearchPlugin(),
+      WebFetchPlugin(),
+      _EchoPlugin(),
+    ]);
     await container
         .read(pluginEnablementProvider.notifier)
-        .setEnabled('social', true);
+        .setEnabled('echo', true);
 
     final answer = await _load(container, 'nope');
 
     expect(answer, contains('"ok":false'));
-    expect(answer, contains('local_social'));
+    expect(answer, contains('local_echo'));
   });
 
   test('switching a plugin off takes its tools off the run', () async {
-    final container = await _launch();
+    final container = await _launch(const {}, const [
+      WebSearchPlugin(),
+      WebFetchPlugin(),
+      _EchoPlugin(),
+    ]);
     final enablement = container.read(pluginEnablementProvider.notifier);
-    await enablement.setEnabled('social', true);
-    await _load(container, 'social');
-    expect(_names(container), contains('search_posts'));
+    await enablement.setEnabled('echo', true);
+    await _load(container, 'echo');
+    expect(_names(container), contains('echo'));
 
-    await enablement.setEnabled('social', false);
+    await enablement.setEnabled('echo', false);
 
     // The grant is withdrawn, not merely declined: the tools are no longer
     // offered at all, and the model is never told they exist.
@@ -337,7 +264,6 @@ void main() {
     final enablement = container.read(pluginEnablementProvider.notifier);
     await enablement.setEnabled('web_search', false);
     await enablement.setEnabled('web_fetch', false);
-    await enablement.setEnabled('social', false);
 
     expect(_names(container), isEmpty);
     expect(container.read(pluginSystemPromptProvider), isEmpty);
@@ -347,24 +273,21 @@ void main() {
     final container = await _launch();
     await container
         .read(pluginEnablementProvider.notifier)
-        .setEnabled('social', true);
+        .setEnabled('web_fetch', false);
 
     final preferences = container.read(sharedPreferencesProvider);
     expect(
-      preferences.getBool(const SocialPlugin().storeKey),
-      isTrue,
+      preferences.getBool(const WebFetchPlugin().storeKey),
+      isFalse,
       reason: 'the switch must keep the key it has always used',
     );
-    // The web switches are on by default, so nothing has had to be stored
-    // for either of them.
+    // The search switch is on by default, so nothing has had to be stored
+    // for it.
     expect(preferences.getBool(const WebSearchPlugin().storeKey), isNull);
-    expect(preferences.getBool(const WebFetchPlugin().storeKey), isNull);
 
     // The next launch reads the same switches back.
     final relaunched = _containerWith(preferences, null);
-    expect(relaunched.read(pluginEnablementProvider), contains('social'));
-    expect(relaunched.read(pluginEnablementProvider), contains('web_search'));
-    expect(relaunched.read(pluginEnablementProvider), contains('web_fetch'));
+    expect(relaunched.read(pluginEnablementProvider), {'web_search'});
   });
 
   test('a switch split in two keeps the choice the one switch made', () async {

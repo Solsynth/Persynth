@@ -179,12 +179,15 @@ flutter run \
 ## Plugins
 
 Everything the companion can do on this machine is a plugin: the on-device web
-tools, the Solar Network sets, any script plugin the user installs, and any MCP
-server the user connects. A plugin owns three things — the tools the model may
-call, the system prompt text that explains them, and the settings switch the
-user grants it with. Nothing in the chat loop, the run request or the settings
-page names one: they all read `lib/plugins/plugin_registry.dart`, so adding a
-capability is one class plus one line in `kBuiltInPlugins`.
+tools, any script plugin the user installs, and any MCP server the user
+connects. The user's Solar Network account tools (moments, messages,
+notifications, calendar, rituals, profile, wallet, mail and boards) live on the
+server and are not duplicated as client plugins. A plugin owns three things —
+the tools the model may call, the system prompt text that explains them, and
+the settings switch the user grants it with. Nothing in the chat loop, the run
+request or the settings page names one: they all read
+`lib/plugins/plugin_registry.dart`, so adding a capability is one class plus
+one line in `kBuiltInPlugins`.
 
 A plugin that is switched off is not offered to the model at all, so the switch
 is a capability boundary rather than a refusal the model could argue past.
@@ -194,13 +197,13 @@ is a capability boundary rather than a refusal the model could argue past.
 A plugin's tools ride on every run, or — if it sets `onDemand` — load only once
 the model asks for them by name, through `list_skills`. That is worth doing when
 a tool set is large or rarely used: its definitions cost context on every
-request whether or not they are called. `Moments & feed` is on demand for
-exactly that reason.
+request whether or not they are called. Script and MCP plugins are on demand
+for exactly that reason.
 
 ### Replacing the server's tools
 
 Some of these tools do what a server-side tool already does — the app's
-`web_search` against the server's, `read_timeline` against its `list_feed`. A
+`web_search` against the server's, `web_fetch` against its `read_webpage`. A
 plugin declares those in `overrides`, and the server drops its own copies for
 the run. The model is offered one tool per job, and the one that survives is
 the one that leaves from the user's own address carrying their token, which is
@@ -218,59 +221,6 @@ resume that hands over the new tools, to take its copies back.
 A skill is hidden from `list_skills` only when every tool it would add has been
 replaced. A half-replaced skill stays listed, because activating it still adds
 the tools the caller did not claim.
-
-### The Solar Network sets
-
-Most of what ships is the user's own Solar Network account, reached from this
-machine with their token. Each set is its own switch, and all of them start
-off: reading someone's messages or posting in their name is a grant they make,
-not one the app assumes.
-
-| Switch | Id | Tools | Load |
-| --- | --- | --- | --- |
-| Moments & feed | `social` | `read_timeline`, `read_post`, `search_posts`, `read_profile`, `create_post`, `reply_to_post`, `react_to_post` | on demand |
-| Messages | `chat` | `read_conversations`, `read_conversation`, `send_message`, `message_someone`, `unread_messages` | on demand |
-| Notifications | `notifications` | `read_notifications`, `unread_notifications`, `mark_all_notifications_read` | every run |
-| Calendar | `agenda` | `read_agenda`, `next_notable_day`, `create_event` | every run |
-| Daily rituals | `ritual` | `daily_fortune`, `today_check_in`, `check_in` | every run |
-| Profile & standing | `profile` | `whoami`, `read_account`, `social_credits`, `achievements` | on demand |
-| Wallet | `wallet` | `read_wallet`, `wallet_stats` | on demand |
-| Mail | `mail` | `read_mailbox`, `read_mail`, `read_email`, `unread_mail`, `send_email`, `mark_mail`, `move_mail` | on demand |
-| Boards | `boards` | `list_boards`, `list_tasks`, `read_task`, `create_task`, `update_task`, `list_task_comments`, `add_task_comment` | on demand |
-
-The tool names above are what the plugin calls them. The model reads them under
-the server's `local_` prefix, like every other caller-owned name.
-
-### Why the tools name their own paths
-
-They do not go through `solar_network_sdk`. That client's routes and response
-models have both drifted from the services they describe, and the drift only
-shows up at runtime: the home feed, post search, a publisher's posts, the daily
-fortune, every room-scoped chat call and both notification writes answered
-`404`, one method swallowed a `404` into `null` so its tool reported "nothing
-there" forever, and parsing a response threw
-`type 'Null' is not a subtype of type 'num'` on a field the server had stopped
-sending.
-
-So a tool names its path and projects only the fields it reports, which makes a
-field that disappears a missing value rather than an exception. To check the
-paths are still there after a service upgrade:
-
-```sh
-dart run tool/verify_solar_routes.dart
-```
-
-It exercises every path the tools call against the live gateway — an endpoint
-that exists answers `401` without a token, a path that has moved answers `404` —
-and exits non-zero if any is gone.
-
-Two of the sets are worth reading before adding more. **Wallet is read-only by
-construction**: moving money on Solar Network is authorised by the user's local
-payment PIN, which this app does not hold and must not ask for, so there is no
-transfer, order or gift tool anywhere in it. And **there is no per-notification
-mark-read**: the service has no route for one, and listing notifications is what
-marks them viewed — which is why `read_notifications` sends `unmark=true`, so
-reading the inbox leaves it exactly as it was.
 
 ### Script plugins
 

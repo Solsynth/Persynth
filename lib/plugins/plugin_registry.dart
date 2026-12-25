@@ -27,19 +27,10 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:persynth/personality/local_tool.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/plugins/agenda_plugin.dart';
-import 'package:persynth/plugins/boards_plugin.dart';
-import 'package:persynth/plugins/chat_plugin.dart';
-import 'package:persynth/plugins/mail_plugin.dart';
 import 'package:persynth/plugins/mcp_server_plugin.dart';
 import 'package:persynth/plugins/mcp_servers.dart';
-import 'package:persynth/plugins/notifications_plugin.dart';
 import 'package:persynth/plugins/plugin.dart';
 import 'package:persynth/plugins/plugin_host.dart';
-import 'package:persynth/plugins/profile_plugin.dart';
-import 'package:persynth/plugins/ritual_plugin.dart';
-import 'package:persynth/plugins/social_plugin.dart';
-import 'package:persynth/plugins/wallet_plugin.dart';
 import 'package:persynth/plugins/web_tools_plugin.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -56,19 +47,7 @@ const String loadSkillToolName = 'load_skill';
 ///
 /// Order is load-bearing for the tool list: it is what the model reads, and
 /// the tests pin it. Add a plugin at the end unless there is a reason not to.
-const List<SnPlugin> kBuiltInPlugins = [
-  WebSearchPlugin(),
-  WebFetchPlugin(),
-  SocialPlugin(),
-  ChatPlugin(),
-  NotificationsPlugin(),
-  AgendaPlugin(),
-  RitualPlugin(),
-  ProfilePlugin(),
-  WalletPlugin(),
-  MailPlugin(),
-  BoardsPlugin(),
-];
+const List<SnPlugin> kBuiltInPlugins = [WebSearchPlugin(), WebFetchPlugin()];
 
 /// The plugins this build offers: the compiled-in ones, then the script
 /// plugins the runtime has loaded, then the MCP servers the user connected.

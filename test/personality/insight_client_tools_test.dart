@@ -11,6 +11,47 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _agent = SnPersonalityAgent(id: 'a1', name: 'Michan', enabled: true);
 
+/// An on-demand plugin used across the handoff tests: the real registry now
+/// ships only the on-device web tools, so activation is proven with a
+/// controllable test capability.
+class _EchoPlugin extends SnPlugin {
+  const _EchoPlugin();
+
+  @override
+  String get id => 'echo';
+
+  @override
+  String get label => 'Echo';
+
+  @override
+  String get description => 'Repeats what it is given.';
+
+  @override
+  String get summary => 'Repeat text back';
+
+  @override
+  bool get onDemand => true;
+
+  @override
+  Map<String, String> get overrides => const {'server_echo': 'echo_tool'};
+
+  @override
+  List<SnLocalTool> buildTools(SnPluginContext context) => [
+    SnLocalTool(
+      name: 'echo_tool',
+      description: 'Repeat text.',
+      parameters: const {
+        'type': 'object',
+        'properties': {
+          'text': {'type': 'string'},
+        },
+        'required': ['text'],
+      },
+      execute: (arguments) async => '${arguments['text']}',
+    ),
+  ];
+}
+
 Future<String> _stubSearch(Map<String, dynamic> arguments) async =>
     'device result for ${arguments['query']}';
 
@@ -118,6 +159,10 @@ ProviderContainer _pluginContainer(SharedPreferences prefs, _HandoffApi api) {
           http: ref.watch(pluginHttpClientProvider),
         ),
       ),
+      pluginRegistryProvider.overrideWithValue([
+        ...kBuiltInPlugins,
+        const _EchoPlugin(),
+      ]),
     ],
   );
 }
@@ -218,23 +263,23 @@ void main() {
   test('a plugin loaded mid-run is handed to the server on resume', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    // The model loads the social set: the call arrives under the server's
-    // namespace, and the skill is the one the registry advertises.
+    // The model loads the on-demand test capability: the call arrives under
+    // the server's namespace, and the skill is the one the registry advertises.
     final api = _HandoffApi(
       callName: '${kLocalToolNamespace}load_skill',
-      callArguments: const {'skill': 'local_social'},
+      callArguments: const {'skill': 'local_echo'},
     );
     final container = _pluginContainer(prefs, api);
     addTearDown(container.dispose);
     await container
         .read(pluginEnablementProvider.notifier)
-        .setEnabled('social', true);
+        .setEnabled('echo', true);
     final controller = container.read(insightChatControllerProvider.notifier);
     controller.selectAgent('a1');
 
-    // Before loading, the social tools are not offered at all.
+    // Before loading, the plugin's tools are not offered at all.
     final offeredBefore = api.receivedClientTools;
-    await controller.send('what is happening on Solar Network');
+    await controller.send('repeat this');
 
     expect(offeredBefore, isNull, reason: 'the fake answers only once');
     expect(
@@ -245,15 +290,7 @@ void main() {
     // Loading happened here, and the resume is what tells the server so: the
     // tools it just made callable ride with the result.
     expect(api.resumedTools, hasLength(1));
-    expect(api.resumedTools.single.map((tool) => tool.name), [
-      'read_timeline',
-      'read_post',
-      'search_posts',
-      'read_profile',
-      'create_post',
-      'reply_to_post',
-      'react_to_post',
-    ]);
+    expect(api.resumedTools.single.map((tool) => tool.name), ['echo_tool']);
     expect(api.resumed.single.$4, contains('"ok":true'));
   });
 
@@ -280,13 +317,13 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final api = _HandoffApi(
       callName: '${kLocalToolNamespace}load_skill',
-      callArguments: const {'skill': 'social'},
+      callArguments: const {'skill': 'echo'},
     );
     final container = _pluginContainer(prefs, api);
     addTearDown(container.dispose);
     await container
         .read(pluginEnablementProvider.notifier)
-        .setEnabled('social', true);
+        .setEnabled('echo', true);
     final controller = container.read(insightChatControllerProvider.notifier);
     controller.selectAgent('a1');
 
@@ -296,19 +333,9 @@ void main() {
     // the replacements, and the server kept its own copies.
     expect(api.receivedOverrides, ['read_webpage', 'web_search']);
 
-    // Loading is what moves the job — the resume drops the server's post
-    // tools in the same step that it adds the local ones.
-    expect(api.resumedOverrides.single, [
-      'create_post',
-      'get_post',
-      'get_post_replies',
-      'list_feed',
-      'list_post_replies',
-      'list_user_posts',
-      'react_to_post',
-      'reply_to_post',
-      'search_posts',
-    ]);
+    // Loading is what moves the job — the resume drops the server's tool in
+    // the same step that it adds the local one.
+    expect(api.resumedOverrides.single, ['server_echo']);
   });
 
   test('a server-owned name is never treated as a client tool', () async {

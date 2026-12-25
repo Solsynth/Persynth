@@ -10,7 +10,6 @@ import 'package:persynth/auth/solar_auth_controller.dart';
 import 'package:persynth/auth/solar_auth_service.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/plugins/plugin_registry.dart';
-import 'package:persynth/plugins/social_plugin.dart';
 import 'package:persynth/plugins/web_tools_plugin.dart';
 import 'package:persynth/screens/settings_page.dart';
 import 'package:persynth/theme/app_theme.dart';
@@ -76,7 +75,7 @@ void main() {
     }
   });
 
-  testWidgets('the local tool switches decide what the companion may call', (
+  testWidgets('the on-device web switches decide what the companion may call', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -104,7 +103,7 @@ void main() {
     List<String> offered() =>
         container.read(pluginToolsProvider).map((tool) => tool.name).toList();
 
-    // The web switches are on out of the box; the social set is held back.
+    // The on-device web switches are on out of the box.
     expect(offered(), ['web_search', 'web_fetch']);
 
     // Search and fetch are one row each, and both start on.
@@ -115,19 +114,21 @@ void main() {
       expect(tester.widget<SwitchListTile>(row).value, isTrue, reason: label);
     }
 
-    final social = find.widgetWithText(SwitchListTile, 'Moments & feed');
-    await tester.ensureVisible(social);
-    await tester.pumpAndSettle();
-    expect(tester.widget<SwitchListTile>(social).value, isFalse);
-
-    await tester.tap(social);
-    await tester.pumpAndSettle();
-
-    expect(container.read(pluginEnablementProvider), contains('social'));
-    expect(preferences.getBool(const SocialPlugin().storeKey), isTrue);
-    // The social tools are on demand: switching the plugin on offers the way
-    // to load them, and loading is what puts them on the run.
-    expect(offered(), ['web_search', 'web_fetch', loadSkillToolName]);
+    // The Solar Network sets are server tools now: their switches must not
+    // linger in the client plugin list as duplicates.
+    for (final label in [
+      'Moments & feed',
+      'Messages',
+      'Notifications',
+      'Calendar',
+      'Daily rituals',
+      'Profile & standing',
+      'Wallet',
+      'Mail',
+      'Boards',
+    ]) {
+      expect(find.widgetWithText(SwitchListTile, label), findsNothing);
+    }
 
     final web = find.widgetWithText(SwitchListTile, 'Web search');
     await tester.ensureVisible(web);
@@ -137,83 +138,9 @@ void main() {
 
     // Only what is switched on is ever offered to the model: fetch has its own
     // switch and stays on when search is withdrawn.
-    expect(offered(), ['web_fetch', loadSkillToolName]);
+    expect(offered(), ['web_fetch']);
     expect(preferences.getBool(const WebSearchPlugin().storeKey), isFalse);
     expect(preferences.getBool(const WebFetchPlugin().storeKey), isNull);
-  });
-
-  testWidgets('every Solar set has its own switch, and granting one wires it', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    final preferences = await SharedPreferences.getInstance();
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
-        child: localizedApp(
-          (context) => MaterialApp(
-            theme: buildPersynthTheme(Brightness.light),
-            locale: context.locale,
-            supportedLocales: context.supportedLocales,
-            localizationsDelegates: context.localizationDelegates,
-            home: const SettingsPage(),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    // Each set the registry declares is a row the user can actually reach,
-    // rather than something only the code knows about.
-    for (final label in [
-      'Moments & feed',
-      'Messages',
-      'Notifications',
-      'Calendar',
-      'Daily rituals',
-      'Profile & standing',
-      'Wallet',
-    ]) {
-      final row = find.widgetWithText(SwitchListTile, label);
-      await tester.ensureVisible(row);
-      await tester.pumpAndSettle();
-      expect(tester.widget<SwitchListTile>(row).value, isFalse, reason: label);
-    }
-
-    // A set that takes over a server tool says which one, so the switch is a
-    // decision about where the call comes from rather than only what it does.
-    expect(
-      find.textContaining(
-        "Replaces the server's get_unread_notification_count, "
-        'list_notifications, mark_all_notifications_read.',
-      ),
-      findsOneWidget,
-    );
-
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(SettingsPage)),
-    );
-    List<String> offered() =>
-        container.read(pluginToolsProvider).map((tool) => tool.name).toList();
-    expect(offered(), ['web_search', 'web_fetch']);
-
-    final notifications = find.widgetWithText(SwitchListTile, 'Notifications');
-    await tester.ensureVisible(notifications);
-    await tester.pumpAndSettle();
-    await tester.tap(notifications);
-    await tester.pumpAndSettle();
-
-    // Granting it is the whole of the wiring: the definitions are on the next
-    // run, and the choice outlives the app.
-    expect(offered(), [
-      'web_search',
-      'web_fetch',
-      'read_notifications',
-      'unread_notifications',
-      'mark_all_notifications_read',
-    ]);
-    expect(preferences.getBool('persynth_plugin_notifications'), isTrue);
   });
 
   testWidgets('the account picture is drawn from the drive, token and all', (
