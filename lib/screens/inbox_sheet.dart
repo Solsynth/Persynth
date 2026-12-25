@@ -14,6 +14,7 @@ import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/app_sheet.dart';
 import 'package:persynth/widgets/ask_user_form.dart';
+import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 /// The account's attention surface: pending `ask_user` questions, node-tool
 /// approvals, and unread agent notifications, all in one sheet.
@@ -209,32 +210,35 @@ class InboxSheet extends HookConsumerWidget {
               ),
             );
           }
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(
-              SolSpace.page,
-              SolSpace.sm,
-              SolSpace.page,
-              SolSpace.xxl,
+          return ScrollEdgeFade(
+            builder: (context, controller) => ListView.separated(
+              controller: controller,
+              padding: const EdgeInsets.fromLTRB(
+                SolSpace.page,
+                SolSpace.sm,
+                SolSpace.page,
+                SolSpace.xxl,
+              ),
+              itemCount: inbox.items.length,
+              separatorBuilder: (_, _) => const Gap(SolSpace.md),
+              itemBuilder: (context, index) {
+                final item = inbox.items[index];
+                final busy = busyItem.value == item.id;
+                return _InboxItemCard(
+                  item: item,
+                  agentName: agentNames[item.agentId] ?? 'conversation'.tr(),
+                  busy: busy,
+                  onAnswer: () => answerQuestion(item),
+                  onApprove: () => decideApproval(item, true),
+                  onDeny: () => decideApproval(item, false),
+                  onRead: () => markRead(item),
+                  onOpen: _threadIdForItem(item).isEmpty
+                      ? null
+                      : () => markRead(item, open: true),
+                  onAction: (action) => notificationAction(item, action),
+                );
+              },
             ),
-            itemCount: inbox.items.length,
-            separatorBuilder: (_, _) => const Gap(SolSpace.md),
-            itemBuilder: (context, index) {
-              final item = inbox.items[index];
-              final busy = busyItem.value == item.id;
-              return _InboxItemCard(
-                item: item,
-                agentName: agentNames[item.agentId] ?? 'conversation'.tr(),
-                busy: busy,
-                onAnswer: () => answerQuestion(item),
-                onApprove: () => decideApproval(item, true),
-                onDeny: () => decideApproval(item, false),
-                onRead: () => markRead(item),
-                onOpen: _threadIdForItem(item).isEmpty
-                    ? null
-                    : () => markRead(item, open: true),
-                onAction: (action) => notificationAction(item, action),
-              );
-            },
           );
         },
       );

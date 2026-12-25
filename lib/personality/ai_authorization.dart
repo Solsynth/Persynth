@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/shared/overlay.dart';
 import 'package:persynth/theme/app_theme.dart';
+import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 const kPersynthAIAuthorizationPromptDismissedKey =
     'persynth_ai_authorization_prompt_dismissed';
@@ -137,60 +138,68 @@ class _PersynthAIAuthorizationSheetState
       titleText: 'serverTermsTitle'.tr(),
       heightFactor: 0.72,
       onClose: () => widget.onClose(null),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          SolSpace.xl,
-          0,
-          SolSpace.xl,
-          SolSpace.xl,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Symbols.auto_awesome_rounded, size: 48, color: scheme.primary),
-            const Gap(16),
-            Text(
-              'serverTermsDescription'.tr(),
-              style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
-            ),
-            const Gap(12),
-            TextButton.icon(
-              onPressed: () => launchUrl(
-                Uri.parse(termsUrl),
-                mode: LaunchMode.externalApplication,
+      child: ScrollEdgeFade(
+        builder: (context, controller) => SingleChildScrollView(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(
+            SolSpace.xl,
+            0,
+            SolSpace.xl,
+            SolSpace.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Symbols.auto_awesome_rounded,
+                size: 48,
+                color: scheme.primary,
               ),
-              icon: const Icon(Symbols.open_in_new_rounded, size: 18),
-              label: Text('serverTermsOpen'.tr()),
-            ),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              value: _accepted,
-              onChanged: (value) => setState(() => _accepted = value ?? false),
-              title: Text(
-                'serverTermsAgree'.tr(),
-                style: theme.textTheme.bodyMedium,
+              const Gap(16),
+              Text(
+                'serverTermsDescription'.tr(),
+                style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
               ),
-            ),
-            const Gap(SolSpace.lg),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => widget.onClose('dismiss'),
-                  child: Text('serverTermsNotNow'.tr()),
+              const Gap(12),
+              TextButton.icon(
+                onPressed: () => launchUrl(
+                  Uri.parse(termsUrl),
+                  mode: LaunchMode.externalApplication,
                 ),
-                const Gap(SolSpace.sm),
-                FilledButton(
-                  onPressed: _accepted
-                      ? () => widget.onClose('authorize')
-                      : null,
-                  child: Text('serverTermsAuthorize'.tr()),
+                icon: const Icon(Symbols.open_in_new_rounded, size: 18),
+                label: Text('serverTermsOpen'.tr()),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _accepted,
+                onChanged: (value) =>
+                    setState(() => _accepted = value ?? false),
+                title: Text(
+                  'serverTermsAgree'.tr(),
+                  style: theme.textTheme.bodyMedium,
                 ),
-              ],
-            ),
-          ],
+              ),
+              const Gap(SolSpace.lg),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => widget.onClose('dismiss'),
+                    child: Text('serverTermsNotNow'.tr()),
+                  ),
+                  const Gap(SolSpace.sm),
+                  FilledButton(
+                    onPressed: _accepted
+                        ? () => widget.onClose('authorize')
+                        : null,
+                    child: Text('serverTermsAuthorize'.tr()),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

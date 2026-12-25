@@ -11,6 +11,7 @@ import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/screens/ai_console_tabs.dart';
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/app_sheet.dart';
+import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 /// Settings → Providers: bring-your-own-key credentials for the built-in model
 /// providers, and the account's custom OpenAI-compatible providers.
@@ -20,44 +21,47 @@ class AiConsoleProvidersTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(SolSpace.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: SolSpace.xl,
-        children: [
-          const _SectionLabel('byokSection'),
-          const _ByokCard(),
-          Row(
-            children: [
-              const Expanded(child: _SectionLabel('customProviders')),
-              FilledButton.tonalIcon(
-                onPressed: () async {
-                  final saved = await showAppSheet<bool>(
-                    context,
-                    title: 'addProvider'.tr(),
-                    heightFactor: 0.88,
-                    scrollable: false,
-                    builder: (_) => const _ProviderEditorSheet(),
-                  );
-                  if (saved == true) {
-                    ref.invalidate(aiProvidersProvider);
-                    ref.invalidate(personalityModelsProvider);
-                  }
-                },
-                icon: const Icon(Symbols.add_rounded, size: 18),
-                label: Text('addProvider'.tr()),
-              ),
-            ],
-          ),
-          Text(
-            'customProvidersDescription'.tr(),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+    return ScrollEdgeFade(
+      builder: (context, controller) => SingleChildScrollView(
+        controller: controller,
+        padding: const EdgeInsets.all(SolSpace.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: SolSpace.xl,
+          children: [
+            const _SectionLabel('byokSection'),
+            const _ByokCard(),
+            Row(
+              children: [
+                const Expanded(child: _SectionLabel('customProviders')),
+                FilledButton.tonalIcon(
+                  onPressed: () async {
+                    final saved = await showAppSheet<bool>(
+                      context,
+                      title: 'addProvider'.tr(),
+                      heightFactor: 0.88,
+                      scrollable: false,
+                      builder: (_) => const _ProviderEditorSheet(),
+                    );
+                    if (saved == true) {
+                      ref.invalidate(aiProvidersProvider);
+                      ref.invalidate(personalityModelsProvider);
+                    }
+                  },
+                  icon: const Icon(Symbols.add_rounded, size: 18),
+                  label: Text('addProvider'.tr()),
+                ),
+              ],
             ),
-          ),
-          const _ProvidersList(),
-        ],
+            Text(
+              'customProvidersDescription'.tr(),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const _ProvidersList(),
+          ],
+        ),
       ),
     );
   }

@@ -11,6 +11,7 @@ import 'package:persynth/personality/console_providers.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/theme/app_theme.dart';
+import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 /// Starts a scoped Persona API credential and returns ready-to-use config or
 /// provider-plugin files for a local coding agent (`opencode`, `pi`, `omp`,
@@ -178,50 +179,53 @@ class LocalAgentSetupSheet extends HookConsumerWidget {
 
     return SheetScaffold(
       titleText: 'localAgentSetup'.tr(),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(SolSpace.xl),
-        child: result.value != null
-            ? _SetupResultView(
-                result: result.value!,
-                onDone: () => Navigator.of(context).pop(true),
-              )
-            : guide.when(
-                loading: () => const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(SolSpace.xxl),
-                    child: SizedBox.square(
-                      dimension: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                ),
-                error: (e, _) => Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      personalityErrorMessage(e),
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.error,
+      child: ScrollEdgeFade(
+        builder: (context, controller) => SingleChildScrollView(
+          controller: controller,
+          padding: const EdgeInsets.all(SolSpace.xl),
+          child: result.value != null
+              ? _SetupResultView(
+                  result: result.value!,
+                  onDone: () => Navigator.of(context).pop(true),
+                )
+              : guide.when(
+                  loading: () => const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(SolSpace.xxl),
+                      child: SizedBox.square(
+                        dimension: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                     ),
-                    const Gap(SolSpace.sm),
-                    TextButton(
-                      onPressed: () =>
-                          ref.invalidate(localAgentSetupGuideProvider),
-                      child: Text('retry'.tr()),
-                    ),
-                  ],
-                ),
-                data: (value) => value.targets.isEmpty
-                    ? Text(
-                        'nothingHere'.tr(),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                  ),
+                  error: (e, _) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        personalityErrorMessage(e),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.error,
                         ),
-                      )
-                    : form(),
-              ),
+                      ),
+                      const Gap(SolSpace.sm),
+                      TextButton(
+                        onPressed: () =>
+                            ref.invalidate(localAgentSetupGuideProvider),
+                        child: Text('retry'.tr()),
+                      ),
+                    ],
+                  ),
+                  data: (value) => value.targets.isEmpty
+                      ? Text(
+                          'nothingHere'.tr(),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        )
+                      : form(),
+                ),
+        ),
       ),
     );
   }
@@ -391,16 +395,19 @@ class _CopyBlock extends StatelessWidget {
           ),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 160),
-            child: SingleChildScrollView(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SelectableText(
-                  value,
-                  style: monospace
-                      ? theme.textTheme.labelSmall?.copyWith(
-                          fontFamily: PersynthFonts.mono,
-                        )
-                      : theme.textTheme.bodyMedium,
+            child: ScrollEdgeFade(
+              builder: (context, controller) => SingleChildScrollView(
+                controller: controller,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SelectableText(
+                    value,
+                    style: monospace
+                        ? theme.textTheme.labelSmall?.copyWith(
+                            fontFamily: PersynthFonts.mono,
+                          )
+                        : theme.textTheme.bodyMedium,
+                  ),
                 ),
               ),
             ),

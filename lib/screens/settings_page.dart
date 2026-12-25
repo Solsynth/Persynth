@@ -22,6 +22,7 @@ import 'package:persynth/screens/providers_tab.dart';
 import 'package:persynth/screens/server_tools_card.dart';
 import 'package:persynth/shared/app_update.dart';
 import 'package:persynth/theme/app_theme.dart';
+import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 /// The width the settings content is held to, matching the conversation's
 /// reading column so a wide window shows the same measure everywhere.
@@ -46,6 +47,8 @@ class SettingsPage extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tabBarScroll = useMemoized(() => TabBarScrollController());
+    useEffect(() => tabBarScroll.dispose, [tabBarScroll]);
     return DefaultTabController(
       length: 6,
       child: Scaffold(
@@ -79,24 +82,30 @@ class SettingsPage extends HookConsumerWidget {
                     color: Theme.of(context).colorScheme.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(SolRadius.card),
                     clipBehavior: Clip.antiAlias,
-                    child: TabBar(
-                      // Not `fill`: equal-width tabs would either clip a label
-                      // on a phone or hand each of the six a quarter of a
-                      // desktop window. The strip scrolls once labels stop
-                      // fitting.
-                      isScrollable: true,
-                      tabAlignment: TabAlignment.start,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: SolSpace.sm,
+                    child: ScrollEdgeFade(
+                      axis: Axis.horizontal,
+                      controller: tabBarScroll,
+                      extent: SolSpace.lg,
+                      builder: (context, controller) => TabBar(
+                        scrollController: controller as TabBarScrollController,
+                        // Not `fill`: equal-width tabs would either clip a label
+                        // on a phone or hand each of the six a quarter of a
+                        // desktop window. The strip scrolls once labels stop
+                        // fitting.
+                        isScrollable: true,
+                        tabAlignment: TabAlignment.start,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: SolSpace.sm,
+                        ),
+                        tabs: [
+                          _SettingsTab(Symbols.tune_rounded, 'general'.tr()),
+                          _SettingsTab(Symbols.extension, 'catalog'.tr()),
+                          _SettingsTab(Symbols.receipt_long, 'billing'.tr()),
+                          _SettingsTab(Symbols.query_stats, 'usage'.tr()),
+                          _SettingsTab(Symbols.key, 'credentials'.tr()),
+                          _SettingsTab(Symbols.hub_rounded, 'providers'.tr()),
+                        ],
                       ),
-                      tabs: [
-                        _SettingsTab(Symbols.tune_rounded, 'general'.tr()),
-                        _SettingsTab(Symbols.extension, 'catalog'.tr()),
-                        _SettingsTab(Symbols.receipt_long, 'billing'.tr()),
-                        _SettingsTab(Symbols.query_stats, 'usage'.tr()),
-                        _SettingsTab(Symbols.key, 'credentials'.tr()),
-                        _SettingsTab(Symbols.hub_rounded, 'providers'.tr()),
-                      ],
                     ),
                   ),
                 ),
@@ -187,137 +196,143 @@ class _GeneralSettingsTab extends HookConsumerWidget {
       }
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        SolSpace.page,
-        SolSpace.lg,
-        SolSpace.page,
-        SolSpace.xxxl,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SectionHeader('account'.tr()),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                SolSpace.xl,
-                SolSpace.lg,
-                SolSpace.md,
-                SolSpace.lg,
-              ),
-              child: Row(
-                children: [
-                  _AccountAvatar(user: authState.user),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: authState.user == null
-                        ? Text(
-                            'notSignedIn'.tr(),
-                            style: theme.textTheme.bodyMedium,
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                authState.user!.name,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              if (authState.user!.handle.isNotEmpty)
+    return ScrollEdgeFade(
+      builder: (context, controller) => SingleChildScrollView(
+        controller: controller,
+        padding: const EdgeInsets.fromLTRB(
+          SolSpace.page,
+          SolSpace.lg,
+          SolSpace.page,
+          SolSpace.xxxl,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SectionHeader('account'.tr()),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  SolSpace.xl,
+                  SolSpace.lg,
+                  SolSpace.md,
+                  SolSpace.lg,
+                ),
+                child: Row(
+                  children: [
+                    _AccountAvatar(user: authState.user),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: authState.user == null
+                          ? Text(
+                              'notSignedIn'.tr(),
+                              style: theme.textTheme.bodyMedium,
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 Text(
-                                  '@${authState.user!.handle}',
-                                  style: theme.textTheme.bodySmall,
+                                  authState.user!.name,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                            ],
-                          ),
-                  ),
-                  if (authState.status == SolarAuthStatus.checking ||
-                      authState.status == SolarAuthStatus.signingIn)
-                    const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  else if (authState.user != null)
-                    TextButton(onPressed: signOut, child: Text('signOut'.tr())),
-                ],
+                                if (authState.user!.handle.isNotEmpty)
+                                  Text(
+                                    '@${authState.user!.handle}',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                              ],
+                            ),
+                    ),
+                    if (authState.status == SolarAuthStatus.checking ||
+                        authState.status == SolarAuthStatus.signingIn)
+                      const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    else if (authState.user != null)
+                      TextButton(
+                        onPressed: signOut,
+                        child: Text('signOut'.tr()),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
-          if (authState.user == null) ...[
-            const SizedBox(height: 12),
-            const SolarSignInPanel(),
-          ],
-          const SizedBox(height: SolSpace.section),
-          _SectionHeader('server'.tr()),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(SolSpace.card),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'personalityServerUrl'.tr(),
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'personalityServerDescription'.tr(),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: urlController,
-                          decoration: const InputDecoration(
-                            hintText: 'https://api.solian.app',
+            if (authState.user == null) ...[
+              const SizedBox(height: 12),
+              const SolarSignInPanel(),
+            ],
+            const SizedBox(height: SolSpace.section),
+            _SectionHeader('server'.tr()),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(SolSpace.card),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'personalityServerUrl'.tr(),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'personalityServerDescription'.tr(),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: urlController,
+                            decoration: const InputDecoration(
+                              hintText: 'https://api.solian.app',
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        onPressed: savingUrl.value ? null : saveServerUrl,
-                        child: Text('save'.tr()),
-                      ),
-                    ],
-                  ),
-                ],
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: savingUrl.value ? null : saveServerUrl,
+                          child: Text('save'.tr()),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: SolSpace.section),
-          _SectionHeader('notifications'.tr()),
-          const NotificationPreferencesCard(),
-          if (authState.user != null) ...[
             const SizedBox(height: SolSpace.section),
-            _SectionHeader('personalization'.tr()),
-            const PersonalizationCard(),
+            _SectionHeader('notifications'.tr()),
+            const NotificationPreferencesCard(),
+            if (authState.user != null) ...[
+              const SizedBox(height: SolSpace.section),
+              _SectionHeader('personalization'.tr()),
+              const PersonalizationCard(),
+            ],
+            const SizedBox(height: SolSpace.section),
+            _SectionHeader('serverTools'.tr()),
+            const ServerToolsCard(),
+            const SizedBox(height: SolSpace.section),
+            _SectionHeader('language'.tr()),
+            const _LanguageSection(),
+            const SizedBox(height: SolSpace.section),
+            _SectionHeader('plugins'.tr()),
+            const _PluginsSection(),
+            const SizedBox(height: SolSpace.section),
+            _SectionHeader('updates'.tr()),
+            const _UpdatesSection(),
+            const SizedBox(height: SolSpace.section),
+            // The servers the companions' server-backed plugins point at sit below
+            // the switches rather than above them: the switches are what the user
+            // works with daily, and a list that only grows when a server is
+            // connected must not push them down the page.
+            _SectionHeader('connections'.tr()),
+            const McpServersSection(),
           ],
-          const SizedBox(height: SolSpace.section),
-          _SectionHeader('serverTools'.tr()),
-          const ServerToolsCard(),
-          const SizedBox(height: SolSpace.section),
-          _SectionHeader('language'.tr()),
-          const _LanguageSection(),
-          const SizedBox(height: SolSpace.section),
-          _SectionHeader('plugins'.tr()),
-          const _PluginsSection(),
-          const SizedBox(height: SolSpace.section),
-          _SectionHeader('updates'.tr()),
-          const _UpdatesSection(),
-          const SizedBox(height: SolSpace.section),
-          // The servers the companions' server-backed plugins point at sit below
-          // the switches rather than above them: the switches are what the user
-          // works with daily, and a list that only grows when a server is
-          // connected must not push them down the page.
-          _SectionHeader('connections'.tr()),
-          const McpServersSection(),
-        ],
+        ),
       ),
     );
   }

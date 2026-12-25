@@ -31,6 +31,7 @@ import 'package:persynth/screens/inbox_sheet.dart';
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/app_sheet.dart';
 import 'package:persynth/widgets/ask_user_form.dart';
+import 'package:persynth/widgets/scroll_edge_fade.dart';
 import 'package:persynth/widgets/drive_image.dart';
 import 'package:persynth/widgets/media_lightbox.dart';
 import 'package:persynth/widgets/message_markdown.dart';
@@ -203,53 +204,57 @@ class ConversationPage extends HookConsumerWidget {
           return SheetScaffold(
             titleText: 'agents'.tr(),
             onClose: () => Navigator.of(sheetContext).pop(),
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(
-                SolSpace.sm,
-                0,
-                SolSpace.sm,
-                SolSpace.sm,
+            child: ScrollEdgeFade(
+              builder: (context, scrollController) => ListView(
+                controller: scrollController,
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(
+                  SolSpace.sm,
+                  0,
+                  SolSpace.sm,
+                  SolSpace.sm,
+                ),
+                children: [
+                  for (final agent in agents)
+                    ListTile(
+                      enabled: !chat.busy,
+                      selected: agent.id == agentId,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: SolSpace.md,
+                        vertical: SolSpace.xs,
+                      ),
+                      leading: _BotAvatar(
+                        size: 36,
+                        busy: chat.busy && agent.id == agentId,
+                        ringColor: sheetScheme.surfaceContainerLow,
+                      ),
+                      title: Text(
+                        agent.name.trim().isEmpty
+                            ? 'unnamedAgent'.tr()
+                            : agent.name.trim(),
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      subtitle: (agent.description?.trim() ?? '').isEmpty
+                          ? null
+                          : Text(
+                              agent.description!.trim(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                      trailing: agent.id == agentId
+                          ? Icon(
+                              Symbols.check_circle_rounded,
+                              color: sheetScheme.primary,
+                            )
+                          : null,
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        if (agent.id != agentId)
+                          controller.selectAgent(agent.id);
+                      },
+                    ),
+                ],
               ),
-              children: [
-                for (final agent in agents)
-                  ListTile(
-                    enabled: !chat.busy,
-                    selected: agent.id == agentId,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: SolSpace.md,
-                      vertical: SolSpace.xs,
-                    ),
-                    leading: _BotAvatar(
-                      size: 36,
-                      busy: chat.busy && agent.id == agentId,
-                      ringColor: sheetScheme.surfaceContainerLow,
-                    ),
-                    title: Text(
-                      agent.name.trim().isEmpty
-                          ? 'unnamedAgent'.tr()
-                          : agent.name.trim(),
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    subtitle: (agent.description?.trim() ?? '').isEmpty
-                        ? null
-                        : Text(
-                            agent.description!.trim(),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                    trailing: agent.id == agentId
-                        ? Icon(
-                            Symbols.check_circle_rounded,
-                            color: sheetScheme.primary,
-                          )
-                        : null,
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      if (agent.id != agentId) controller.selectAgent(agent.id);
-                    },
-                  ),
-              ],
             ),
           );
         },
@@ -563,11 +568,15 @@ class _RunInputPrompt extends StatelessWidget {
                         const Gap(10),
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxHeight: 280),
-                          child: SingleChildScrollView(
-                            child: AskUserForm(
-                              questions: pendingQuestion.questions,
-                              onSubmit: onAnswer,
-                            ),
+                          child: ScrollEdgeFade(
+                            builder: (context, scrollController) =>
+                                SingleChildScrollView(
+                                  controller: scrollController,
+                                  child: AskUserForm(
+                                    questions: pendingQuestion.questions,
+                                    onSubmit: onAnswer,
+                                  ),
+                                ),
                           ),
                         ),
                       ],
@@ -641,11 +650,14 @@ class _ApprovalCard extends StatelessWidget {
           const Gap(6),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 120),
-            child: SingleChildScrollView(
-              child: Text(
-                args,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontFamily: PersynthFonts.mono,
+            child: ScrollEdgeFade(
+              builder: (context, scrollController) => SingleChildScrollView(
+                controller: scrollController,
+                child: Text(
+                  args,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontFamily: PersynthFonts.mono,
+                  ),
                 ),
               ),
             ),
@@ -965,45 +977,48 @@ class _UnauthorizedState extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Icon(
-                Symbols.lock_rounded,
-                size: 44,
-                color: scheme.onSurfaceVariant,
-              ),
-              const Gap(12),
-              Text(
-                'unauthorized'.tr(),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium,
-              ),
-              const Gap(6),
-              Text(
-                signedOut
-                    ? 'sessionEndedSignInToTalk'.tr(
-                        namedArgs: {'name': agentName},
-                      )
-                    : 'solarNetworkRefusedSignInAgain'.tr(
-                        namedArgs: {'name': agentName},
-                      ),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
+      child: ScrollEdgeFade(
+        builder: (context, scrollController) => SingleChildScrollView(
+          controller: scrollController,
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Icon(
+                  Symbols.lock_rounded,
+                  size: 44,
                   color: scheme.onSurfaceVariant,
                 ),
-              ),
-              const SolarSignInPanel(),
-              if (onRetry != null) ...[
-                const Gap(8),
-                TextButton(onPressed: onRetry, child: Text('tryAgain'.tr())),
+                const Gap(12),
+                Text(
+                  'unauthorized'.tr(),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium,
+                ),
+                const Gap(6),
+                Text(
+                  signedOut
+                      ? 'sessionEndedSignInToTalk'.tr(
+                          namedArgs: {'name': agentName},
+                        )
+                      : 'solarNetworkRefusedSignInAgain'.tr(
+                          namedArgs: {'name': agentName},
+                        ),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SolarSignInPanel(),
+                if (onRetry != null) ...[
+                  const Gap(8),
+                  TextButton(onPressed: onRetry, child: Text('tryAgain'.tr())),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -1088,53 +1103,56 @@ class _InsightThread extends StatelessWidget {
     // reply stays in view without fighting the reader's scroll position. The
     // turn indicator is that newest row while a turn runs — one for the whole
     // turn, not one trailing each message.
-    return ListView.builder(
-      reverse: true,
-      padding: const EdgeInsets.fromLTRB(
-        SolSpace.lg,
-        SolSpace.lg,
-        SolSpace.lg,
-        SolSpace.sm,
-      ),
-      itemCount: entries.length + (busy ? 1 : 0),
-      itemBuilder: (context, index) {
-        final Widget row;
-        if (busy && index == 0) {
-          row = Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _BotAvatar(
-                size: _kBotAvatarSize,
-                busy: true,
-                ringColor: scheme.surface,
-              ),
-              const Gap(_kBotAvatarGap),
-              const Flexible(child: _TurnIndicator()),
-            ],
-          );
-        } else {
-          final entry =
-              entries[entries.length - 1 - (busy ? index - 1 : index)];
-          if (entry.index < 0) {
-            row = _TimeDivider(time: entry.time!);
-          } else {
-            final bubbleIndex = entry.index;
-            row = _BubbleRow(
-              bubble: bubbles[bubbleIndex],
-              startsGroup: startsGroup[bubbleIndex],
-              endsGroup: endsGroup[bubbleIndex],
-              onToggleTrace: () => onToggleTrace(bubbleIndex),
+    return ScrollEdgeFade(
+      builder: (context, scrollController) => ListView.builder(
+        controller: scrollController,
+        reverse: true,
+        padding: const EdgeInsets.fromLTRB(
+          SolSpace.lg,
+          SolSpace.lg,
+          SolSpace.lg,
+          SolSpace.sm,
+        ),
+        itemCount: entries.length + (busy ? 1 : 0),
+        itemBuilder: (context, index) {
+          final Widget row;
+          if (busy && index == 0) {
+            row = Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _BotAvatar(
+                  size: _kBotAvatarSize,
+                  busy: true,
+                  ringColor: scheme.surface,
+                ),
+                const Gap(_kBotAvatarGap),
+                const Flexible(child: _TurnIndicator()),
+              ],
             );
+          } else {
+            final entry =
+                entries[entries.length - 1 - (busy ? index - 1 : index)];
+            if (entry.index < 0) {
+              row = _TimeDivider(time: entry.time!);
+            } else {
+              final bubbleIndex = entry.index;
+              row = _BubbleRow(
+                bubble: bubbles[bubbleIndex],
+                startsGroup: startsGroup[bubbleIndex],
+                endsGroup: endsGroup[bubbleIndex],
+                onToggleTrace: () => onToggleTrace(bubbleIndex),
+              );
+            }
           }
-        }
-        return Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: row,
-          ),
-        );
-      },
+          return Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: row,
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -1243,36 +1261,39 @@ class _WelcomeState extends StatelessWidget {
     final scheme = theme.colorScheme;
     final description = agentDescription?.trim();
     return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(SolSpace.xxxl),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _BotAvatar(
-                size: 76,
-                busy: false,
-                ringColor: scheme.surface,
-                showPresence: false,
-              ),
-              const Gap(SolSpace.lg),
-              Text(
-                agentName,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineSmall,
-              ),
-              const Gap(SolSpace.sm),
-              Text(
-                description != null && description.isNotEmpty
-                    ? description
-                    : 'sendMessageToStart'.tr(namedArgs: {'name': agentName}),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
+      child: ScrollEdgeFade(
+        builder: (context, scrollController) => SingleChildScrollView(
+          controller: scrollController,
+          padding: const EdgeInsets.all(SolSpace.xxxl),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _BotAvatar(
+                  size: 76,
+                  busy: false,
+                  ringColor: scheme.surface,
+                  showPresence: false,
                 ),
-              ),
-            ],
+                const Gap(SolSpace.lg),
+                Text(
+                  agentName,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall,
+                ),
+                const Gap(SolSpace.sm),
+                Text(
+                  description != null && description.isNotEmpty
+                      ? description
+                      : 'sendMessageToStart'.tr(namedArgs: {'name': agentName}),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2128,29 +2149,35 @@ class _Composer extends ConsumerWidget {
                     const Gap(4),
                     SizedBox(
                       height: 64,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: attachments.length,
-                        separatorBuilder: (_, _) => const Gap(8),
-                        itemBuilder: (context, index) => _PendingAttachment(
-                          attachment: attachments[index],
-                          onOpen: () => _openAttachmentLightbox(
-                            context,
-                            ref,
-                            attachments: attachments,
-                            surface: _kStripSurface,
-                            attachmentId: attachments[index].id,
-                          ),
-                          onRemove: onRemoveAttachment == null
-                              ? null
-                              : () => onRemoveAttachment!(index),
-                          onEdit: onEditAttachment == null
-                              ? null
-                              : () => onEditAttachment!(index),
-                          onRetry: onRetryAttachment == null
-                              ? null
-                              : () => onRetryAttachment!(index),
-                        ),
+                      child: ScrollEdgeFade(
+                        axis: Axis.horizontal,
+                        builder: (context, scrollController) =>
+                            ListView.separated(
+                              controller: scrollController,
+                              scrollDirection: Axis.horizontal,
+                              itemCount: attachments.length,
+                              separatorBuilder: (_, _) => const Gap(8),
+                              itemBuilder: (context, index) =>
+                                  _PendingAttachment(
+                                    attachment: attachments[index],
+                                    onOpen: () => _openAttachmentLightbox(
+                                      context,
+                                      ref,
+                                      attachments: attachments,
+                                      surface: _kStripSurface,
+                                      attachmentId: attachments[index].id,
+                                    ),
+                                    onRemove: onRemoveAttachment == null
+                                        ? null
+                                        : () => onRemoveAttachment!(index),
+                                    onEdit: onEditAttachment == null
+                                        ? null
+                                        : () => onEditAttachment!(index),
+                                    onRetry: onRetryAttachment == null
+                                        ? null
+                                        : () => onRetryAttachment!(index),
+                                  ),
+                            ),
                       ),
                     ),
                   ],
@@ -2409,65 +2436,68 @@ class _ModelPickerSheet extends ConsumerWidget {
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                SolSpace.sm,
-                SolSpace.xs,
-                SolSpace.sm,
-                SolSpace.xxl,
-              ),
-              children: [
-                ListTile(
-                  selected: selected.isEmpty,
-                  leading: Icon(
-                    selected.isEmpty
-                        ? Symbols.radio_button_checked_rounded
-                        : Symbols.radio_button_unchecked_rounded,
-                    color: selected.isEmpty
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
-                  title: Text('agentDefaultModel'.tr()),
-                  subtitle: Text('agentDefaultModelDescription'.tr()),
-                  onTap: () => choose(''),
+            child: ScrollEdgeFade(
+              builder: (context, scrollController) => ListView(
+                controller: scrollController,
+                padding: const EdgeInsets.fromLTRB(
+                  SolSpace.sm,
+                  SolSpace.xs,
+                  SolSpace.sm,
+                  SolSpace.xxl,
                 ),
-                if (modelsAsync.isLoading && models.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                if (modelsAsync.hasError && models.isEmpty)
+                children: [
                   ListTile(
+                    selected: selected.isEmpty,
                     leading: Icon(
-                      Symbols.error_rounded,
-                      color: theme.colorScheme.error,
-                    ),
-                    title: Text(
-                      personalityErrorMessage(modelsAsync.error!),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    trailing: TextButton(
-                      onPressed: () =>
-                          ref.invalidate(personalityModelsProvider),
-                      child: Text('retry'.tr()),
-                    ),
-                  ),
-                for (final model in models)
-                  ListTile(
-                    selected: selected == model.id,
-                    leading: Icon(
-                      selected == model.id
+                      selected.isEmpty
                           ? Symbols.radio_button_checked_rounded
                           : Symbols.radio_button_unchecked_rounded,
-                      color: selected == model.id
+                      color: selected.isEmpty
                           ? theme.colorScheme.primary
                           : theme.colorScheme.onSurfaceVariant,
                     ),
-                    title: Text(model.name),
-                    subtitle: Text('${model.provider} · ${model.id}'),
-                    onTap: () => choose(model.id),
+                    title: Text('agentDefaultModel'.tr()),
+                    subtitle: Text('agentDefaultModelDescription'.tr()),
+                    onTap: () => choose(''),
                   ),
-              ],
+                  if (modelsAsync.isLoading && models.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                  if (modelsAsync.hasError && models.isEmpty)
+                    ListTile(
+                      leading: Icon(
+                        Symbols.error_rounded,
+                        color: theme.colorScheme.error,
+                      ),
+                      title: Text(
+                        personalityErrorMessage(modelsAsync.error!),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      trailing: TextButton(
+                        onPressed: () =>
+                            ref.invalidate(personalityModelsProvider),
+                        child: Text('retry'.tr()),
+                      ),
+                    ),
+                  for (final model in models)
+                    ListTile(
+                      selected: selected == model.id,
+                      leading: Icon(
+                        selected == model.id
+                            ? Symbols.radio_button_checked_rounded
+                            : Symbols.radio_button_unchecked_rounded,
+                        color: selected == model.id
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
+                      ),
+                      title: Text(model.name),
+                      subtitle: Text('${model.provider} · ${model.id}'),
+                      onTap: () => choose(model.id),
+                    ),
+                ],
+              ),
             ),
           ),
         ],
@@ -2616,8 +2646,15 @@ class _ContextDiagnosticsSheet extends HookConsumerWidget {
                     color: scheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(SolRadius.md),
                   ),
-                  child: SingleChildScrollView(
-                    child: Text(view.summary, style: theme.textTheme.bodySmall),
+                  child: ScrollEdgeFade(
+                    builder: (context, scrollController) =>
+                        SingleChildScrollView(
+                          controller: scrollController,
+                          child: Text(
+                            view.summary,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
                   ),
                 ),
               ],
@@ -3411,30 +3448,33 @@ class _AttachmentSheet extends HookConsumerWidget {
                           ),
                     description: 'messageCanCarryImage'.tr(),
                   )
-                : GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(
-                      SolSpace.page,
-                      0,
-                      SolSpace.page,
-                      SolSpace.xxl,
+                : ScrollEdgeFade(
+                    builder: (context, scrollController) => GridView.builder(
+                      controller: scrollController,
+                      padding: const EdgeInsets.fromLTRB(
+                        SolSpace.page,
+                        0,
+                        SolSpace.page,
+                        SolSpace.xxl,
+                      ),
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 160,
+                            mainAxisSpacing: SolSpace.md,
+                            crossAxisSpacing: SolSpace.md,
+                            childAspectRatio: 0.88,
+                          ),
+                      itemCount: images.length,
+                      itemBuilder: (context, index) {
+                        final file = images[index];
+                        return _CloudFileTile(
+                          file: file,
+                          onTap: () => Navigator.of(
+                            context,
+                          ).pop(_AttachSelection.cloud(file)),
+                        );
+                      },
                     ),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 160,
-                          mainAxisSpacing: SolSpace.md,
-                          crossAxisSpacing: SolSpace.md,
-                          childAspectRatio: 0.88,
-                        ),
-                    itemCount: images.length,
-                    itemBuilder: (context, index) {
-                      final file = images[index];
-                      return _CloudFileTile(
-                        file: file,
-                        onTap: () => Navigator.of(
-                          context,
-                        ).pop(_AttachSelection.cloud(file)),
-                      );
-                    },
                   ),
           ),
           Padding(
@@ -4141,84 +4181,87 @@ class _ConversationList extends HookConsumerWidget {
       List<SnPersonalityConversation> inGroup(String id) =>
           grouped[id] ?? const <SnPersonalityConversation>[];
 
-      body = ListView(
-        padding: const EdgeInsets.fromLTRB(
-          SolSpace.md,
-          SolSpace.sm,
-          SolSpace.md,
-          SolSpace.lg,
+      body = ScrollEdgeFade(
+        builder: (context, scrollController) => ListView(
+          controller: scrollController,
+          padding: const EdgeInsets.fromLTRB(
+            SolSpace.md,
+            SolSpace.sm,
+            SolSpace.md,
+            SolSpace.lg,
+          ),
+          children: [
+            if (activeAgentId != null && onOpenMain != null)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                visualDensity: VisualDensity.compact,
+                leading: Icon(
+                  Icons.home_rounded,
+                  color: scheme.primary,
+                  size: 20,
+                ),
+                title: Text(
+                  'mainConversation'.tr(),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  'mainConversationHint'.tr(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                onTap: onOpenMain,
+              ),
+            if (!selecting) newGroupTile(),
+            if (conversations.isEmpty && groups.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'noConversationsYet'.tr(),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            for (final group in activeGroups) ...[
+              groupTile(group),
+              if (expanded.value.contains(group.id))
+                for (final conversation in inGroup(group.id))
+                  row(conversation, indent: 16),
+            ],
+            if (activeGroups.isEmpty)
+              for (final conversation in ungrouped) row(conversation)
+            else ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                child: Text(
+                  'ungrouped'.tr(),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.9),
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+              for (final conversation in ungrouped) row(conversation),
+            ],
+            if (archivedGroups.isNotEmpty) ...[
+              archivedTile(),
+              if (expanded.value.contains(_archivedSectionKey))
+                for (final group in archivedGroups) ...[
+                  groupTile(group, indent: 16),
+                  if (expanded.value.contains(group.id))
+                    for (final conversation in inGroup(group.id))
+                      row(conversation, indent: 32),
+                ],
+            ],
+          ],
         ),
-        children: [
-          if (activeAgentId != null && onOpenMain != null)
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-              visualDensity: VisualDensity.compact,
-              leading: Icon(
-                Icons.home_rounded,
-                color: scheme.primary,
-                size: 20,
-              ),
-              title: Text(
-                'mainConversation'.tr(),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: Text(
-                'mainConversationHint'.tr(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              onTap: onOpenMain,
-            ),
-          if (!selecting) newGroupTile(),
-          if (conversations.isEmpty && groups.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'noConversationsYet'.tr(),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          for (final group in activeGroups) ...[
-            groupTile(group),
-            if (expanded.value.contains(group.id))
-              for (final conversation in inGroup(group.id))
-                row(conversation, indent: 16),
-          ],
-          if (activeGroups.isEmpty)
-            for (final conversation in ungrouped) row(conversation)
-          else ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-              child: Text(
-                'ungrouped'.tr(),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.9),
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.4,
-                ),
-              ),
-            ),
-            for (final conversation in ungrouped) row(conversation),
-          ],
-          if (archivedGroups.isNotEmpty) ...[
-            archivedTile(),
-            if (expanded.value.contains(_archivedSectionKey))
-              for (final group in archivedGroups) ...[
-                groupTile(group, indent: 16),
-                if (expanded.value.contains(group.id))
-                  for (final conversation in inGroup(group.id))
-                    row(conversation, indent: 32),
-              ],
-          ],
-        ],
       );
     }
 

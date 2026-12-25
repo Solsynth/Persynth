@@ -13,6 +13,7 @@ import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/app_sheet.dart';
+import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 /// One agent's durable user memories. The server injects them into later runs,
 /// so the sheet lets the reader search, add, forget a single fact, or reset
@@ -216,22 +217,25 @@ class AgentMemoriesSheet extends HookConsumerWidget {
                       ),
                     );
                   }
-                  return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(
-                      SolSpace.page,
-                      SolSpace.xs,
-                      SolSpace.page,
-                      SolSpace.xxl,
+                  return ScrollEdgeFade(
+                    builder: (context, controller) => ListView.separated(
+                      controller: controller,
+                      padding: const EdgeInsets.fromLTRB(
+                        SolSpace.page,
+                        SolSpace.xs,
+                        SolSpace.page,
+                        SolSpace.xxl,
+                      ),
+                      itemCount: list.length,
+                      separatorBuilder: (_, _) => const Gap(SolSpace.sm),
+                      itemBuilder: (context, index) {
+                        final memory = list[index];
+                        return _MemoryCard(
+                          memory: memory,
+                          onDelete: () => forget(memory),
+                        );
+                      },
                     ),
-                    itemCount: list.length,
-                    separatorBuilder: (_, _) => const Gap(SolSpace.sm),
-                    itemBuilder: (context, index) {
-                      final memory = list[index];
-                      return _MemoryCard(
-                        memory: memory,
-                        onDelete: () => forget(memory),
-                      );
-                    },
                   );
                 },
               ),

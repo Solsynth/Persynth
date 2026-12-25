@@ -3,6 +3,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/code_highlighter.dart';
+import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 /// A fenced code block: the pane a reply's code is read in.
 ///
@@ -87,32 +88,37 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
   Widget _pane(TextStyle codeStyle, ColorScheme scheme) {
     return Scrollbar(
       controller: _scroll,
-      child: SingleChildScrollView(
+      child: ScrollEdgeFade(
+        axis: Axis.horizontal,
         controller: _scroll,
-        scrollDirection: Axis.horizontal,
-        child: SelectableText.rich(
-          TextSpan(
+        extent: SolSpace.lg,
+        builder: (context, controller) => SingleChildScrollView(
+          controller: controller,
+          scrollDirection: Axis.horizontal,
+          child: SelectableText.rich(
+            TextSpan(
+              style: codeStyle,
+              children: [
+                for (final token in tokenizeCode(widget.code, widget.language))
+                  switch (token.kind) {
+                    // The code's own tone, and the one the highlighter leaves
+                    // words it did not claim in.
+                    CodeTokenKind.text => TextSpan(text: token.text),
+                    CodeTokenKind.keyword => TextSpan(
+                      text: token.text,
+                      style: TextStyle(color: scheme.onPrimaryContainer),
+                    ),
+                    // Comments recede: they are the one part of a block a reader
+                    // is meant to be able to skip.
+                    CodeTokenKind.comment => TextSpan(
+                      text: token.text,
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                  },
+              ],
+            ),
             style: codeStyle,
-            children: [
-              for (final token in tokenizeCode(widget.code, widget.language))
-                switch (token.kind) {
-                  // The code's own tone, and the one the highlighter leaves
-                  // words it did not claim in.
-                  CodeTokenKind.text => TextSpan(text: token.text),
-                  CodeTokenKind.keyword => TextSpan(
-                    text: token.text,
-                    style: TextStyle(color: scheme.onPrimaryContainer),
-                  ),
-                  // Comments recede: they are the one part of a block a reader
-                  // is meant to be able to skip.
-                  CodeTokenKind.comment => TextSpan(
-                    text: token.text,
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                  ),
-                },
-            ],
           ),
-          style: codeStyle,
         ),
       ),
     );

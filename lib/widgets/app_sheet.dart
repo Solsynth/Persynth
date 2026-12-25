@@ -4,6 +4,7 @@ import 'package:gap/gap.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
 
 import 'package:persynth/theme/app_theme.dart';
+import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 /// Shows a modal bottom sheet built with [SheetScaffold], the app's one modal
 /// surface: a titled header with a close control, a scrollable body, and no
@@ -35,7 +36,13 @@ Future<T?> showAppSheet<T>(
         height: height,
         onClose: () => Navigator.of(sheetContext).maybePop(),
         child: scrollable
-            ? SingleChildScrollView(padding: padding, child: body)
+            ? ScrollEdgeFade(
+                builder: (context, controller) => SingleChildScrollView(
+                  controller: controller,
+                  padding: padding,
+                  child: body,
+                ),
+              )
             : body,
       );
     },
@@ -61,14 +68,17 @@ class SheetFormBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              SolSpace.xl,
-              0,
-              SolSpace.xl,
-              SolSpace.xl,
+          child: ScrollEdgeFade(
+            builder: (context, controller) => SingleChildScrollView(
+              controller: controller,
+              padding: const EdgeInsets.fromLTRB(
+                SolSpace.xl,
+                0,
+                SolSpace.xl,
+                SolSpace.xl,
+              ),
+              child: child,
             ),
-            child: child,
           ),
         ),
         if (actions.isNotEmpty)
@@ -123,12 +133,15 @@ Future<bool> showConfirmSheet(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: SingleChildScrollView(
-                  child: Text(
-                    message,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      height: 1.45,
+                child: ScrollEdgeFade(
+                  builder: (context, controller) => SingleChildScrollView(
+                    controller: controller,
+                    child: Text(
+                      message,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        height: 1.45,
+                      ),
                     ),
                   ),
                 ),

@@ -15,6 +15,7 @@ import 'package:persynth/screens/local_agent_setup_sheet.dart';
 import 'package:persynth/plugins/web_tools_plugin.dart';
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/app_sheet.dart';
+import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -723,62 +724,65 @@ class AiConsoleCatalogTab extends ConsumerWidget {
         model.id,
     ];
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(SolSpace.xl),
-      child: Column(
-        spacing: SolSpace.xl,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: _SectionTitle('agents'.tr())),
-              TextButton.icon(
-                onPressed: () async {
-                  final saved = await showAgentEditorSheet(
-                    context,
-                    modelIds: modelIds,
-                  );
-                  if (saved) {
-                    ref.invalidate(personalityAgentsProvider);
-                  }
-                },
-                icon: const Icon(Symbols.add_rounded, size: 18),
-                label: Text('newAgent'.tr()),
-              ),
-            ],
-          ),
-          agents.when(
-            data: (list) {
-              return Column(
-                spacing: SolSpace.md,
-                children: [
-                  for (final a in list) _AgentCard(agent: a),
-                  if (list.isEmpty) _EmptyNote(),
-                ],
-              );
-            },
-            error: (e, _) => _ResponseError(
-              error: e,
-              onRetry: () => ref.invalidate(personalityAgentsProvider),
-            ),
-            loading: () => const _ResponseLoading(),
-          ),
-          _SectionTitle('models'.tr()),
-          models.when(
-            data: (list) => Column(
-              spacing: SolSpace.md,
+    return ScrollEdgeFade(
+      builder: (context, controller) => SingleChildScrollView(
+        controller: controller,
+        padding: const EdgeInsets.all(SolSpace.xl),
+        child: Column(
+          spacing: SolSpace.xl,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                for (final m in list) _ModelCard(model: m),
-                if (list.isEmpty) _EmptyNote(),
+                Expanded(child: _SectionTitle('agents'.tr())),
+                TextButton.icon(
+                  onPressed: () async {
+                    final saved = await showAgentEditorSheet(
+                      context,
+                      modelIds: modelIds,
+                    );
+                    if (saved) {
+                      ref.invalidate(personalityAgentsProvider);
+                    }
+                  },
+                  icon: const Icon(Symbols.add_rounded, size: 18),
+                  label: Text('newAgent'.tr()),
+                ),
               ],
             ),
-            error: (e, _) => _ResponseError(
-              error: e,
-              onRetry: () => ref.invalidate(personalityModelsProvider),
+            agents.when(
+              data: (list) {
+                return Column(
+                  spacing: SolSpace.md,
+                  children: [
+                    for (final a in list) _AgentCard(agent: a),
+                    if (list.isEmpty) _EmptyNote(),
+                  ],
+                );
+              },
+              error: (e, _) => _ResponseError(
+                error: e,
+                onRetry: () => ref.invalidate(personalityAgentsProvider),
+              ),
+              loading: () => const _ResponseLoading(),
             ),
-            loading: () => const _ResponseLoading(),
-          ),
-        ],
+            _SectionTitle('models'.tr()),
+            models.when(
+              data: (list) => Column(
+                spacing: SolSpace.md,
+                children: [
+                  for (final m in list) _ModelCard(model: m),
+                  if (list.isEmpty) _EmptyNote(),
+                ],
+              ),
+              error: (e, _) => _ResponseError(
+                error: e,
+                onRetry: () => ref.invalidate(personalityModelsProvider),
+              ),
+              loading: () => const _ResponseLoading(),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -992,23 +996,26 @@ class AiConsoleBillingTab extends HookConsumerWidget {
           quotaInitialized.value = true;
         }
         final savedQuota = (b.spendingQuota ?? '0').trim();
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(SolSpace.xl),
-          child: Column(
-            spacing: SolSpace.xl,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _BillingStandingCard(
-                blacklisted: b.blacklisted,
-                onSettle: () => _settle(context, ref),
-              ),
-              _SpendingQuotaCard(
-                controller: quotaController,
-                canSave: quotaText.isNotEmpty && quotaText != savedQuota,
-                onSave: () => _saveQuota(context, ref, quotaText),
-              ),
-              _MeteredUsageCard(usage: b.usage),
-            ],
+        return ScrollEdgeFade(
+          builder: (context, controller) => SingleChildScrollView(
+            controller: controller,
+            padding: const EdgeInsets.all(SolSpace.xl),
+            child: Column(
+              spacing: SolSpace.xl,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _BillingStandingCard(
+                  blacklisted: b.blacklisted,
+                  onSettle: () => _settle(context, ref),
+                ),
+                _SpendingQuotaCard(
+                  controller: quotaController,
+                  canSave: quotaText.isNotEmpty && quotaText != savedQuota,
+                  onSave: () => _saveQuota(context, ref, quotaText),
+                ),
+                _MeteredUsageCard(usage: b.usage),
+              ],
+            ),
           ),
         );
       },
@@ -1328,63 +1335,67 @@ class AiConsoleUsageTab extends HookConsumerWidget {
     final timeseries = ref.watch(billingTimeseriesProvider(timeseriesQuery));
     final ledger = ref.watch(personalityBillingLedgerProvider(listQuery));
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(SolSpace.xl),
-      child: Column(
-        spacing: SolSpace.xl,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _SectionTitle('searchProvider'.tr()),
-          const _SearchProviderCard(),
-          _SectionTitle('spend'.tr()),
-          _SpendControls(
-            query: listQuery,
-            onWindow: (value) => days.value = value,
-            onClear: () {
-              filterKey.value = null;
-              filterValue.value = null;
-            },
-          ),
-          summary.when(
-            data: (value) => _SpendBreakdown(
-              summary: value,
-              onFilter: (key, value) {
-                filterKey.value = key;
-                filterValue.value = value;
+    return ScrollEdgeFade(
+      builder: (context, controller) => SingleChildScrollView(
+        controller: controller,
+        padding: const EdgeInsets.all(SolSpace.xl),
+        child: Column(
+          spacing: SolSpace.xl,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SectionTitle('searchProvider'.tr()),
+            const _SearchProviderCard(),
+            _SectionTitle('spend'.tr()),
+            _SpendControls(
+              query: listQuery,
+              onWindow: (value) => days.value = value,
+              onClear: () {
+                filterKey.value = null;
+                filterValue.value = null;
               },
             ),
-            error: (e, _) => _ResponseError(
-              error: e,
-              onRetry: () =>
-                  ref.invalidate(personalityLedgerSummaryProvider(windowQuery)),
+            summary.when(
+              data: (value) => _SpendBreakdown(
+                summary: value,
+                onFilter: (key, value) {
+                  filterKey.value = key;
+                  filterValue.value = value;
+                },
+              ),
+              error: (e, _) => _ResponseError(
+                error: e,
+                onRetry: () => ref.invalidate(
+                  personalityLedgerSummaryProvider(windowQuery),
+                ),
+              ),
+              loading: () => const _ResponseLoading(),
             ),
-            loading: () => const _ResponseLoading(),
-          ),
-          _SectionTitle('spendTrend'.tr()),
-          timeseries.when(
-            data: (series) => _SpendTrendCard(
-              series: series,
-              granularity: granularity.value,
-              onGranularity: (value) => granularity.value = value,
+            _SectionTitle('spendTrend'.tr()),
+            timeseries.when(
+              data: (series) => _SpendTrendCard(
+                series: series,
+                granularity: granularity.value,
+                onGranularity: (value) => granularity.value = value,
+              ),
+              error: (e, _) => _ResponseError(
+                error: e,
+                onRetry: () =>
+                    ref.invalidate(billingTimeseriesProvider(timeseriesQuery)),
+              ),
+              loading: () => const _ResponseLoading(),
             ),
-            error: (e, _) => _ResponseError(
-              error: e,
-              onRetry: () =>
-                  ref.invalidate(billingTimeseriesProvider(timeseriesQuery)),
+            _SectionTitle('recentCharges'.tr()),
+            ledger.when(
+              data: (entries) => _LedgerCard(entries: entries),
+              error: (e, _) => _ResponseError(
+                error: e,
+                onRetry: () =>
+                    ref.invalidate(personalityBillingLedgerProvider(listQuery)),
+              ),
+              loading: () => const _ResponseLoading(),
             ),
-            loading: () => const _ResponseLoading(),
-          ),
-          _SectionTitle('recentCharges'.tr()),
-          ledger.when(
-            data: (entries) => _LedgerCard(entries: entries),
-            error: (e, _) => _ResponseError(
-              error: e,
-              onRetry: () =>
-                  ref.invalidate(personalityBillingLedgerProvider(listQuery)),
-            ),
-            loading: () => const _ResponseLoading(),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1659,20 +1670,25 @@ class _SpendTrendCard extends StatelessWidget {
             else
               SizedBox(
                 height: 140,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    spacing: SolSpace.sm,
-                    children: [
-                      for (final bucket in buckets)
-                        _TrendBar(
-                          bucket: bucket,
-                          granularity: series.granularity,
-                          maxValue: maxValue,
-                          color: barColor(bucket.currency),
-                        ),
-                    ],
+                child: ScrollEdgeFade(
+                  axis: Axis.horizontal,
+                  extent: SolSpace.lg,
+                  builder: (context, controller) => SingleChildScrollView(
+                    controller: controller,
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      spacing: SolSpace.sm,
+                      children: [
+                        for (final bucket in buckets)
+                          _TrendBar(
+                            bucket: bucket,
+                            granularity: series.granularity,
+                            maxValue: maxValue,
+                            color: barColor(bucket.currency),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -2135,17 +2151,20 @@ class AiConsoleCredentialsTab extends ConsumerWidget {
           child: creds.when(
             data: (list) => list.isEmpty
                 ? Center(child: _EmptyNote())
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(
-                      SolSpace.page,
-                      SolSpace.sm,
-                      SolSpace.page,
-                      SolSpace.xxl,
-                    ),
-                    itemCount: list.length,
-                    itemBuilder: (context, i) => Padding(
-                      padding: const EdgeInsets.only(bottom: SolSpace.md),
-                      child: _CredentialCard(credential: list[i]),
+                : ScrollEdgeFade(
+                    builder: (context, controller) => ListView.builder(
+                      controller: controller,
+                      padding: const EdgeInsets.fromLTRB(
+                        SolSpace.page,
+                        SolSpace.sm,
+                        SolSpace.page,
+                        SolSpace.xxl,
+                      ),
+                      itemCount: list.length,
+                      itemBuilder: (context, i) => Padding(
+                        padding: const EdgeInsets.only(bottom: SolSpace.md),
+                        child: _CredentialCard(credential: list[i]),
+                      ),
                     ),
                   ),
             error: (e, _) => _ResponseError(
@@ -2426,32 +2445,35 @@ class _ResponseError extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     // A long server message must scroll rather than overflow the column.
-    return SingleChildScrollView(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Symbols.error_outline,
-                size: 44,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const Gap(8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 320),
-                child: Text(
-                  personalityErrorMessage(error),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
+    return ScrollEdgeFade(
+      builder: (context, controller) => SingleChildScrollView(
+        controller: controller,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Symbols.error_outline,
+                  size: 44,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const Gap(8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: Text(
+                    personalityErrorMessage(error),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
                   ),
                 ),
-              ),
-              const Gap(8),
-              TextButton(onPressed: onRetry, child: Text('retry'.tr())),
-            ],
+                const Gap(8),
+                TextButton(onPressed: onRetry, child: Text('retry'.tr())),
+              ],
+            ),
           ),
         ),
       ),

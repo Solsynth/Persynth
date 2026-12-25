@@ -8,6 +8,7 @@ import 'package:persynth/auth/solar_auth_controller.dart';
 import 'package:persynth/auth/solar_sign_in_panel.dart';
 import 'package:persynth/router.dart';
 import 'package:persynth/theme/app_theme.dart';
+import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 /// The app's front door: nothing of the app's own is drawn until an account is
 /// signed in, and the conversation is only reachable from here.
@@ -134,21 +135,24 @@ class _GateFrame extends StatelessWidget {
       backgroundColor: scheme.surface,
       body: SafeArea(
         child: Center(
-          child: SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: SolSpace.page,
-                  vertical: SolSpace.xxl,
-                ),
-                child: Material(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(SolRadius.dialog),
-                  clipBehavior: Clip.antiAlias,
-                  child: Padding(
-                    padding: const EdgeInsets.all(SolSpace.xxxl),
-                    child: child,
+          child: ScrollEdgeFade(
+            builder: (context, controller) => SingleChildScrollView(
+              controller: controller,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SolSpace.page,
+                    vertical: SolSpace.xxl,
+                  ),
+                  child: Material(
+                    color: scheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(SolRadius.dialog),
+                    clipBehavior: Clip.antiAlias,
+                    child: Padding(
+                      padding: const EdgeInsets.all(SolSpace.xxxl),
+                      child: child,
+                    ),
                   ),
                 ),
               ),
