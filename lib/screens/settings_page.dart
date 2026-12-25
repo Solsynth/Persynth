@@ -16,8 +16,9 @@ import 'package:persynth/plugins/mcp_servers_section.dart';
 import 'package:persynth/plugins/plugin.dart';
 import 'package:persynth/plugins/plugin_registry.dart';
 import 'package:persynth/screens/ai_console_tabs.dart';
-import 'package:persynth/screens/compute_nodes_tab.dart';
 import 'package:persynth/screens/notification_preferences_card.dart';
+import 'package:persynth/screens/personalization_card.dart';
+import 'package:persynth/screens/providers_tab.dart';
 import 'package:persynth/screens/server_tools_card.dart';
 import 'package:persynth/shared/app_update.dart';
 import 'package:persynth/theme/app_theme.dart';
@@ -94,7 +95,7 @@ class SettingsPage extends HookConsumerWidget {
                         _SettingsTab(Symbols.receipt_long, 'billing'.tr()),
                         _SettingsTab(Symbols.query_stats, 'usage'.tr()),
                         _SettingsTab(Symbols.key, 'credentials'.tr()),
-                        _SettingsTab(Symbols.dns_rounded, 'devices'.tr()),
+                        _SettingsTab(Symbols.hub_rounded, 'providers'.tr()),
                       ],
                     ),
                   ),
@@ -113,7 +114,7 @@ class SettingsPage extends HookConsumerWidget {
                 AiConsoleBillingTab(),
                 AiConsoleUsageTab(),
                 AiConsoleCredentialsTab(),
-                ComputeNodesTab(),
+                AiConsoleProvidersTab(),
               ],
             ),
           ),
@@ -292,6 +293,11 @@ class _GeneralSettingsTab extends HookConsumerWidget {
           const SizedBox(height: SolSpace.section),
           _SectionHeader('notifications'.tr()),
           const NotificationPreferencesCard(),
+          if (authState.user != null) ...[
+            const SizedBox(height: SolSpace.section),
+            _SectionHeader('personalization'.tr()),
+            const PersonalizationCard(),
+          ],
           const SizedBox(height: SolSpace.section),
           _SectionHeader('serverTools'.tr()),
           const ServerToolsCard(),

@@ -277,6 +277,30 @@ class InsightPendingApproval {
   final String reason;
 }
 
+/// A cloud run paused on its turn or wall-clock limit. The server parks it in
+/// `awaiting_input` with `kind: continue_required` and waits for a manual
+/// continuation before granting a fresh budget window.
+@immutable
+class InsightPendingContinue {
+  const InsightPendingContinue({
+    required this.runId,
+    this.reason = '',
+    this.message = '',
+    this.turnsUsed = 0,
+    this.maxTurns = 0,
+    this.elapsedSeconds = 0,
+    this.maxDurationSeconds = 0,
+  });
+
+  final String runId;
+  final String reason;
+  final String message;
+  final int turnsUsed;
+  final int maxTurns;
+  final int elapsedSeconds;
+  final int maxDurationSeconds;
+}
+
 @immutable
 class InsightChatState {
   final List<InsightBubble> bubbles;
@@ -312,6 +336,9 @@ class InsightChatState {
   /// The open run's pending node-tool approval, when one is waiting on screen.
   final InsightPendingApproval? pendingApproval;
 
+  /// The open run's pending cloud loop-limit continuation, when paused.
+  final InsightPendingContinue? pendingContinue;
+
   const InsightChatState({
     this.bubbles = const [],
     this.pendingAttachments = const [],
@@ -324,6 +351,7 @@ class InsightChatState {
     this.conversationUsage,
     this.pendingQuestion,
     this.pendingApproval,
+    this.pendingContinue,
   });
 
   InsightChatState copyWith({
@@ -343,6 +371,8 @@ class InsightChatState {
     bool clearPendingQuestion = false,
     InsightPendingApproval? pendingApproval,
     bool clearPendingApproval = false,
+    InsightPendingContinue? pendingContinue,
+    bool clearPendingContinue = false,
   }) => InsightChatState(
     bubbles: bubbles ?? this.bubbles,
     pendingAttachments: pendingAttachments ?? this.pendingAttachments,
@@ -363,6 +393,9 @@ class InsightChatState {
     pendingApproval: clearPendingApproval
         ? null
         : pendingApproval ?? this.pendingApproval,
+    pendingContinue: clearPendingContinue
+        ? null
+        : pendingContinue ?? this.pendingContinue,
   );
 
   /// Whether any queued file is still on its way to the drive. The next turn
@@ -437,6 +470,7 @@ class InsightChatController extends _$InsightChatController {
         clearConversationUsage: true,
         clearPendingQuestion: true,
         clearPendingApproval: true,
+        clearPendingContinue: true,
       ),
     );
   }
@@ -467,6 +501,7 @@ class InsightChatController extends _$InsightChatController {
         clearConversationUsage: true,
         clearPendingQuestion: true,
         clearPendingApproval: true,
+        clearPendingContinue: true,
       ),
     );
   }
@@ -534,6 +569,7 @@ class InsightChatController extends _$InsightChatController {
           unauthorized: false,
           clearPendingQuestion: true,
           clearPendingApproval: true,
+          clearPendingContinue: true,
         ),
       );
       unawaited(_refreshUsage());
@@ -961,6 +997,7 @@ class InsightChatController extends _$InsightChatController {
             busy: false,
             clearPendingQuestion: true,
             clearPendingApproval: true,
+            clearPendingContinue: true,
           ),
         );
         ref.invalidate(personalityConversationsProvider);
@@ -1006,6 +1043,23 @@ class InsightChatController extends _$InsightChatController {
       if (_disposed) return;
       if (state.pendingApproval?.jobId == pending.jobId) {
         _set(state.copyWith(clearPendingApproval: true));
+      }
+    } catch (error) {
+      _fail(error);
+    }
+  }
+
+  /// Resumes the open run after a cloud loop-limit pause. The active event
+  /// stream stays open, so the next events arrive on the same turn.
+  Future<void> continuePendingRun() async {
+    final pending = state.pendingContinue;
+    final conversationId = state.conversationId;
+    if (pending == null || conversationId == null) return;
+    try {
+      await _api.continueRun(conversationId, pending.runId);
+      if (_disposed) return;
+      if (state.pendingContinue?.runId == pending.runId) {
+        _set(state.copyWith(clearPendingContinue: true));
       }
     } catch (error) {
       _fail(error);
@@ -1206,6 +1260,11 @@ class InsightChatController extends _$InsightChatController {
         :final request,
       ):
         _handleAwaitingInput(runId, jobId, kind, request);
+      case PersonalityRunContinued(:final runId):
+        if (state.pendingContinue == null ||
+            state.pendingContinue!.runId == runId) {
+          _set(state.copyWith(clearPendingContinue: true));
+        }
       case PersonalityRunCompleted(:final content):
         _completeTurn(content, turnId);
       case PersonalityUsageReported(:final usage):
@@ -1217,6 +1276,7 @@ class InsightChatController extends _$InsightChatController {
             error: error,
             clearPendingQuestion: true,
             clearPendingApproval: true,
+            clearPendingContinue: true,
           ),
         );
       case PersonalityRunCanceled():
@@ -1224,6 +1284,7 @@ class InsightChatController extends _$InsightChatController {
           state.copyWith(
             clearPendingQuestion: true,
             clearPendingApproval: true,
+            clearPendingContinue: true,
           ),
         );
     }
@@ -1237,6 +1298,27 @@ class InsightChatController extends _$InsightChatController {
   ) {
     final runId = eventRunId.isNotEmpty ? eventRunId : (_currentRunId ?? '');
     final normalizedKind = kind.trim().toLowerCase();
+    if (normalizedKind == 'continue_required') {
+      final payload = request ?? const <String, dynamic>{};
+      int intField(String key) =>
+          int.tryParse(payload[key]?.toString() ?? '') ?? 0;
+      _set(
+        state.copyWith(
+          pendingContinue: InsightPendingContinue(
+            runId: runId,
+            reason: payload['reason']?.toString() ?? '',
+            message: payload['message']?.toString() ?? '',
+            turnsUsed: intField('turns_used'),
+            maxTurns: intField('max_turns'),
+            elapsedSeconds: intField('elapsed_seconds'),
+            maxDurationSeconds: intField('max_duration_seconds'),
+          ),
+          clearPendingQuestion: true,
+          clearPendingApproval: true,
+        ),
+      );
+      return;
+    }
     if (normalizedKind == 'question') {
       final questions = parseSnAskUserQuestions(request);
       if (questions.isEmpty) return;
@@ -1248,6 +1330,7 @@ class InsightChatController extends _$InsightChatController {
             questions: questions,
           ),
           clearPendingApproval: true,
+          clearPendingContinue: true,
         ),
       );
       return;
@@ -1259,6 +1342,7 @@ class InsightChatController extends _$InsightChatController {
           state.copyWith(
             pendingApproval: InsightPendingApproval(runId: runId, jobId: jobId),
             clearPendingQuestion: true,
+            clearPendingContinue: true,
           ),
         );
       }

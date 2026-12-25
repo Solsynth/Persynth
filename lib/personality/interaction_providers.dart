@@ -15,19 +15,6 @@ final notificationPreferenceProvider =
       return ref.watch(personalityApiProvider).notificationPreference();
     });
 
-/// The account's paired user compute nodes.
-final computeNodesProvider = FutureProvider.autoDispose<List<SnComputeNode>>((
-  ref,
-) {
-  return ref.watch(personalityApiProvider).listComputeNodes();
-});
-
-/// The account's preferred compute node, when one is pinned.
-final computePreferenceProvider =
-    FutureProvider.autoDispose<SnComputePreference>((ref) {
-      return ref.watch(personalityApiProvider).computePreference();
-    });
-
 /// Context diagnostics for one conversation, read on demand from the composer
 /// context readout.
 final conversationContextProvider = FutureProvider.autoDispose
@@ -38,10 +25,11 @@ final conversationContextProvider = FutureProvider.autoDispose
     });
 
 /// Connection status of the account's server-side Solar Network OAuth token.
-final solarOAuthStatusProvider =
-    FutureProvider.autoDispose<SnSolarOAuthStatus>((ref) {
-      return ref.watch(personalityApiProvider).solarOAuthStatus();
-    });
+final solarOAuthStatusProvider = FutureProvider.autoDispose<SnSolarOAuthStatus>(
+  (ref) {
+    return ref.watch(personalityApiProvider).solarOAuthStatus();
+  },
+);
 
 /// Account-level write-tool approval policy (`always_ask`, `auto_review`,
 /// `always_allow`) and per-skill overrides.

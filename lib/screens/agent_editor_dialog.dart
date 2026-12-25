@@ -18,7 +18,12 @@ const _userAbilities = <String>[
   'web_search',
   'tasks',
   'compute',
+  'notify',
 ];
+
+/// Abilities only admins may set; a user save leaves these out rather than
+/// sending a rejected value back to the server.
+const _adminManagedAbilities = <String>{'chat', 'solar_network'};
 
 /// Creates or edits a user agent. The dialog saves through the public agent
 /// endpoints and returns `true` when the server accepted the change.
@@ -64,7 +69,12 @@ class AgentEditorDialog extends HookConsumerWidget {
       saving.value = true;
       error.value = null;
       final api = ref.read(personalityApiProvider);
+      final existingAbilities = existing?.abilities ?? const <String>[];
       final orderedAbilities = [
+        for (final ability in existingAbilities)
+          if (!_userAbilities.contains(ability) &&
+              !_adminManagedAbilities.contains(ability))
+            ability,
         for (final ability in _userAbilities)
           if (abilities.value.contains(ability)) ability,
       ];

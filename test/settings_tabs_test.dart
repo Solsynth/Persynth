@@ -68,7 +68,7 @@ void main() {
       'Billing',
       'Usage',
       'Credentials',
-      'Devices',
+      'Providers',
     ]) {
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
@@ -351,9 +351,9 @@ void main() {
     expect(find.text('Display language'), findsOneWidget);
     expect(preferences.getString('persynth_language'), isNull);
     expect(
-      tester.widget<DropdownButton<String?>>(
-        find.byType(DropdownButton<String?>),
-      ).value,
+      tester
+          .widget<DropdownButton<String?>>(find.byType(DropdownButton<String?>))
+          .value,
       isNull,
     );
   });

@@ -326,12 +326,16 @@ class ConversationPage extends HookConsumerWidget {
                 ),
         ),
         if (!unauthorized &&
-            (chat.pendingQuestion != null || chat.pendingApproval != null))
+            (chat.pendingQuestion != null ||
+                chat.pendingApproval != null ||
+                chat.pendingContinue != null))
           _RunInputPrompt(
             question: chat.pendingQuestion,
             approval: chat.pendingApproval,
+            pendingContinue: chat.pendingContinue,
             onAnswer: controller.answerPendingQuestion,
             onDecision: controller.decidePendingApproval,
+            onContinue: controller.continuePendingRun,
           ),
         if (!unauthorized)
           _Composer(
@@ -497,14 +501,18 @@ class _RunInputPrompt extends StatelessWidget {
   const _RunInputPrompt({
     required this.question,
     required this.approval,
+    required this.pendingContinue,
     required this.onAnswer,
     required this.onDecision,
+    required this.onContinue,
   });
 
   final InsightPendingQuestion? question;
   final InsightPendingApproval? approval;
+  final InsightPendingContinue? pendingContinue;
   final Future<void> Function(List<SnAskUserAnswer> answers) onAnswer;
   final Future<void> Function(bool approved) onDecision;
+  final Future<void> Function() onContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -512,6 +520,7 @@ class _RunInputPrompt extends StatelessWidget {
     final scheme = theme.colorScheme;
     final pendingQuestion = question;
     final pendingApproval = approval;
+    final pausedRun = pendingContinue;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         SolSpace.lg,
@@ -565,6 +574,8 @@ class _RunInputPrompt extends StatelessWidget {
                       approval: pendingApproval,
                       onDecision: onDecision,
                     )
+                  : pausedRun != null
+                  ? _ContinueRunCard(pending: pausedRun, onContinue: onContinue)
                   : const SizedBox.shrink(),
             ),
           ),
@@ -651,6 +662,66 @@ class _ApprovalCard extends StatelessWidget {
               child: Text('approve'.tr()),
             ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ContinueRunCard extends StatefulWidget {
+  const _ContinueRunCard({required this.pending, required this.onContinue});
+
+  final InsightPendingContinue pending;
+  final Future<void> Function() onContinue;
+
+  @override
+  State<_ContinueRunCard> createState() => _ContinueRunCardState();
+}
+
+class _ContinueRunCardState extends State<_ContinueRunCard> {
+  bool _submitting = false;
+
+  Future<void> _continue() async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    try {
+      await widget.onContinue();
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final message = widget.pending.message.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Icon(Symbols.stop_circle_rounded, size: 18, color: scheme.primary),
+            const Gap(8),
+            Expanded(
+              child: Text('runPaused'.tr(), style: theme.textTheme.titleSmall),
+            ),
+          ],
+        ),
+        const Gap(6),
+        Text(
+          message.isNotEmpty ? message : 'runPausedDescription'.tr(),
+          style: theme.textTheme.bodySmall,
+        ),
+        const Gap(10),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.icon(
+            onPressed: _submitting ? null : _continue,
+            icon: const Icon(Symbols.play_arrow_rounded, size: 18),
+            label: Text('continueRun'.tr()),
+          ),
         ),
       ],
     );

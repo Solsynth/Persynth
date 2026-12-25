@@ -5,10 +5,13 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:persynth/personality/console_providers.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/plugins/plugin_registry.dart';
 import 'package:persynth/screens/agent_editor_dialog.dart';
+import 'package:persynth/screens/agent_memories_sheet.dart';
+import 'package:persynth/screens/local_agent_setup_sheet.dart';
 import 'package:persynth/plugins/web_tools_plugin.dart';
 import 'package:persynth/theme/app_theme.dart';
 
@@ -802,6 +805,16 @@ class _AgentCard extends ConsumerWidget {
       if (saved == true) ref.invalidate(personalityAgentsProvider);
     }
 
+    Future<void> openMemories() async {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) =>
+            AgentMemoriesSheet(agentId: agent.id, agentName: agent.name),
+      );
+    }
+
     Future<void> remove() async {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -904,6 +917,15 @@ class _AgentCard extends ConsumerWidget {
                     ),
                 ],
               ),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: openMemories,
+                  icon: const Icon(Symbols.psychology_rounded, size: 18),
+                  label: Text('memories'.tr()),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -1297,6 +1319,7 @@ class AiConsoleUsageTab extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final days = useState<int>(7);
+    final granularity = useState<String>('day');
     final filterKey = useState<String?>(null);
     final filterValue = useState<String?>(null);
     final windowQuery = SnLedgerQuery(days: days.value);
@@ -1305,7 +1328,14 @@ class AiConsoleUsageTab extends HookConsumerWidget {
       key: filterKey.value,
       value: filterValue.value,
     );
+    final timeseriesQuery = SnBillingTimeseriesQuery(
+      days: days.value,
+      granularity: granularity.value,
+      key: filterKey.value,
+      value: filterValue.value,
+    );
     final summary = ref.watch(personalityLedgerSummaryProvider(windowQuery));
+    final timeseries = ref.watch(billingTimeseriesProvider(timeseriesQuery));
     final ledger = ref.watch(personalityBillingLedgerProvider(listQuery));
 
     return SingleChildScrollView(
@@ -1337,6 +1367,20 @@ class AiConsoleUsageTab extends HookConsumerWidget {
               error: e,
               onRetry: () =>
                   ref.invalidate(personalityLedgerSummaryProvider(windowQuery)),
+            ),
+            loading: () => const _ResponseLoading(),
+          ),
+          _SectionTitle('spendTrend'.tr()),
+          timeseries.when(
+            data: (series) => _SpendTrendCard(
+              series: series,
+              granularity: granularity.value,
+              onGranularity: (value) => granularity.value = value,
+            ),
+            error: (e, _) => _ResponseError(
+              error: e,
+              onRetry: () =>
+                  ref.invalidate(billingTimeseriesProvider(timeseriesQuery)),
             ),
             loading: () => const _ResponseLoading(),
           ),
@@ -1515,6 +1559,200 @@ class _EngineRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Cost over time for the selected window and filters, as bars over the
+/// server's chronological buckets. The granularity chips pick the bucket width
+/// the server aggregates by.
+class _SpendTrendCard extends StatelessWidget {
+  const _SpendTrendCard({
+    required this.series,
+    required this.granularity,
+    required this.onGranularity,
+  });
+
+  final SnBillingTimeseries series;
+  final String granularity;
+  final ValueChanged<String> onGranularity;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final buckets = series.buckets;
+    final maxValue = buckets.fold<double>(0, (maxSoFar, bucket) {
+      final value = double.tryParse(bucket.amount) ?? 0;
+      return value > maxSoFar ? value : maxSoFar;
+    });
+    final currencies = <String>[];
+    for (final total in series.totals) {
+      if (total.currency.isNotEmpty && !currencies.contains(total.currency)) {
+        currencies.add(total.currency);
+      }
+    }
+    for (final bucket in buckets) {
+      if (bucket.currency.isNotEmpty && !currencies.contains(bucket.currency)) {
+        currencies.add(bucket.currency);
+      }
+    }
+    Color barColor(String currency) {
+      final index = currencies.indexOf(currency);
+      if (index <= 0) return scheme.primary;
+      if (index == 1) return scheme.secondary;
+      return scheme.tertiary;
+    }
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(SolSpace.card),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: SolSpace.sm,
+          children: [
+            Wrap(
+              spacing: SolSpace.sm,
+              runSpacing: SolSpace.sm,
+              children: [
+                _Pill(
+                  label: 'granularityHour'.tr(),
+                  selected: granularity == 'hour',
+                  onTap: () => onGranularity('hour'),
+                ),
+                _Pill(
+                  label: 'granularityDay'.tr(),
+                  selected: granularity == 'day',
+                  onTap: () => onGranularity('day'),
+                ),
+                _Pill(
+                  label: 'granularityMonth'.tr(),
+                  selected: granularity == 'month',
+                  onTap: () => onGranularity('month'),
+                ),
+              ],
+            ),
+            if (series.totals.isNotEmpty)
+              Wrap(
+                spacing: SolSpace.sm,
+                runSpacing: SolSpace.xs,
+                children: [
+                  for (final total in series.totals)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: SolSpace.md,
+                        vertical: SolSpace.xs + 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(SolRadius.sm),
+                      ),
+                      child: Text(
+                        '${'totalSpend'.tr()}: ${_formatAmount(total.amount)} ${_localizeCurrency(total.currency)}',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            if (buckets.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: SolSpace.lg),
+                child: Text(
+                  'noSpendInWindow'.tr(),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                height: 140,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    spacing: SolSpace.sm,
+                    children: [
+                      for (final bucket in buckets)
+                        _TrendBar(
+                          bucket: bucket,
+                          granularity: series.granularity,
+                          maxValue: maxValue,
+                          color: barColor(bucket.currency),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TrendBar extends StatelessWidget {
+  const _TrendBar({
+    required this.bucket,
+    required this.granularity,
+    required this.maxValue,
+    required this.color,
+  });
+
+  final SnBillingTimeseriesBucket bucket;
+  final String granularity;
+  final double maxValue;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final value = double.tryParse(bucket.amount) ?? 0;
+    final barHeight = maxValue <= 0
+        ? 4.0
+        : ((value / maxValue) * 96).clamp(4.0, 96.0);
+    final label = _shortBucketLabel(bucket.key, granularity);
+    final amount =
+        '${_formatAmount(bucket.amount)} ${_localizeCurrency(bucket.currency)}';
+    return Tooltip(
+      message: '${bucket.key.isEmpty ? label : bucket.key}\n$amount',
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Text(
+            _formatAmount(bucket.amount),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const Gap(4),
+          Container(
+            width: 18,
+            height: barHeight,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(SolRadius.xs),
+            ),
+          ),
+          const Gap(4),
+          Text(label, style: theme.textTheme.labelSmall),
+        ],
+      ),
+    );
+  }
+}
+
+String _shortBucketLabel(String key, String granularity) {
+  if (granularity == 'month') return key;
+  final parsed = DateTime.tryParse(key)?.toLocal();
+  if (parsed == null) return key;
+  String two(int value) => value.toString().padLeft(2, '0');
+  if (granularity == 'hour') {
+    return '${two(parsed.month)}-${two(parsed.day)} ${two(parsed.hour)}:00';
+  }
+  return '${two(parsed.month)}-${two(parsed.day)}';
 }
 
 /// The window and the active narrowing, as the chips above the spend card.
@@ -1886,10 +2124,21 @@ class AiConsoleCredentialsTab extends ConsumerWidget {
             SolSpace.page,
             SolSpace.sm,
           ),
-          child: FilledButton.icon(
-            onPressed: () => _showCreateSheet(context, ref),
-            icon: const Icon(Symbols.add),
-            label: Text('createCredential'.tr()),
+          child: Wrap(
+            spacing: SolSpace.sm,
+            runSpacing: SolSpace.sm,
+            children: [
+              FilledButton.icon(
+                onPressed: () => _showCreateSheet(context, ref),
+                icon: const Icon(Symbols.add),
+                label: Text('createCredential'.tr()),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _showLocalAgentSetup(context, ref),
+                icon: const Icon(Symbols.computer_rounded),
+                label: Text('localAgentSetup'.tr()),
+              ),
+            ],
           ),
         ),
         Expanded(
@@ -1926,6 +2175,17 @@ class AiConsoleCredentialsTab extends ConsumerWidget {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (context) => const _CreateCredentialSheet(),
+    );
+  }
+
+  void _showLocalAgentSetup(BuildContext context, WidgetRef ref) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => LocalAgentSetupSheet(
+        onCreated: () => ref.invalidate(personalityCredentialsProvider),
+      ),
     );
   }
 }

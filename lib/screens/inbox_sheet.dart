@@ -124,6 +124,24 @@ class InboxSheet extends HookConsumerWidget {
       });
     }
 
+    Future<void> continueRunItem(SnInboxItem item) async {
+      if (item.threadId.isEmpty || item.runId.isEmpty) return;
+      await runAction(item.id, () async {
+        await ref
+            .read(personalityApiProvider)
+            .continueRun(item.threadId, item.runId);
+        if (item.isNotification) {
+          try {
+            await ref
+                .read(personalityApiProvider)
+                .markNotificationRead(item.id);
+          } catch (_) {
+            // The run continues even if the notification stayed unread.
+          }
+        }
+      });
+    }
+
     Future<void> markRead(SnInboxItem item, {bool open = false}) async {
       if (item.isNotification) {
         await runAction(item.id, () async {
@@ -152,6 +170,8 @@ class InboxSheet extends HookConsumerWidget {
           await decideApproval(item, true);
         case 'deny_job':
           await decideApproval(item, false);
+        case 'continue_run':
+          await continueRunItem(item);
         case 'open_thread':
         case 'answer_job':
           await markRead(item, open: true);

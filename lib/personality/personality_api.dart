@@ -4,11 +4,13 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:persynth/personality/agent_extensions.dart';
+import 'package:persynth/personality/console_models.dart';
 import 'package:persynth/personality/local_tool.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 export 'package:persynth/personality/agent_extensions.dart';
+export 'package:persynth/personality/console_models.dart';
 
 part 'personality_api.g.dart';
 
@@ -617,7 +619,8 @@ class PersonalityToolApprovalRequired extends PersonalityRunEvent {
 }
 
 /// A durable job paused for human input. For `kind == question`, [request]
-/// carries the normalized `ask_user` questions.
+/// carries the normalized `ask_user` questions. A cloud loop-limit pause
+/// carries `kind == continue_required` and no `jobId`.
 class PersonalityRunAwaitingInput extends PersonalityRunEvent {
   const PersonalityRunAwaitingInput({
     required this.runId,
@@ -630,6 +633,14 @@ class PersonalityRunAwaitingInput extends PersonalityRunEvent {
   final String jobId;
   final String kind;
   final Map<String, dynamic>? request;
+}
+
+/// A manually continued run was accepted and resumed with a fresh budget.
+class PersonalityRunContinued extends PersonalityRunEvent {
+  const PersonalityRunContinued({required this.runId, this.turnBaseline = 0});
+
+  final String runId;
+  final int turnBaseline;
 }
 
 /// The persisted assistant text; the authoritative version of the deltas.
@@ -841,7 +852,8 @@ PersonalityRunEvent? _eventFromRecord(
     case 'run.awaiting_input':
       final kind = json['kind']?.toString() ?? '';
       final jobId = json['job_id']?.toString() ?? '';
-      if (kind.isEmpty || jobId.isEmpty) return null;
+      final continueRequired = kind == 'continue_required';
+      if (kind.isEmpty || (!continueRequired && jobId.isEmpty)) return null;
       final rawRequest = json['request'];
       final request = rawRequest is Map
           ? Map<String, dynamic>.from(rawRequest)
@@ -851,6 +863,12 @@ PersonalityRunEvent? _eventFromRecord(
         jobId: jobId,
         kind: kind,
         request: request,
+      );
+    case 'run.continued':
+      return PersonalityRunContinued(
+        runId: json['run_id']?.toString() ?? '',
+        turnBaseline:
+            int.tryParse(json['turn_baseline']?.toString() ?? '') ?? 0,
       );
     case 'message.completed':
       final content = json['content'];
@@ -1103,9 +1121,7 @@ class PersonalityApi {
   /// learned from it stays in the memory store — removing memories is its own
   /// explicit action.
   Future<void> deleteConversation(String id) async {
-    await _client.delete(
-      '/persona/conversations/${Uri.encodeComponent(id)}',
-    );
+    await _client.delete('/persona/conversations/${Uri.encodeComponent(id)}');
   }
 
   /// Deletes many threads in one call, returning how many were removed.
@@ -1465,6 +1481,16 @@ class PersonalityApi {
     );
   }
 
+  /// Resumes a run parked in `awaiting_input` by the cloud event-loop limit,
+  /// granting a fresh turn and duration window. The active event stream
+  /// continues to deliver the resumed run's events.
+  Future<void> continueRun(String conversationId, String runId) async {
+    await _client.post(
+      '/persona/conversations/${Uri.encodeComponent(conversationId)}/runs/'
+      '${Uri.encodeComponent(runId)}/continue',
+    );
+  }
+
   /// Answers a durable `ask_user` job. Replaying the same answers is
   /// idempotent; a conflicting replay surfaces the server error.
   Future<void> answerRunJob({
@@ -1652,43 +1678,36 @@ class PersonalityApi {
     await _client.delete('/persona/agents/${Uri.encodeComponent(id)}');
   }
 
-  Future<List<SnComputeNode>> listComputeNodes() async {
-    final resp = await _client.get('/persona/agent-nodes');
-    final data = resp.data;
-    if (data is! List) return const [];
-    return [
-      for (final entry in data.whereType<Map>())
-        SnComputeNode.fromJson(Map<String, dynamic>.from(entry)),
-    ];
-  }
-
-  Future<void> revokeComputeNode(String id) async {
-    await _client.delete('/persona/agent-nodes/${Uri.encodeComponent(id)}');
-  }
-
-  Future<SnComputePreference> computePreference() async {
-    final resp = await _client.get('/persona/compute/preference');
-    final data = resp.data;
-    if (data is! Map) return const SnComputePreference();
-    return SnComputePreference.fromJson(Map<String, dynamic>.from(data));
-  }
-
-  Future<SnComputePreference> setComputePreference(String? nodeId) async {
-    final resp = await _client.put(
-      '/persona/compute/preference',
-      data: {'preferred_node_id': nodeId},
+  /// Triggers an autonomous run for an agent configured with the autonomous
+  /// ability. [threadId], [roomId], or [targetAccountId] selects the thread the
+  /// run lands in.
+  Future<SnSubmittedRun> triggerAutonomousRun(
+    String agentId, {
+    String threadId = '',
+    String roomId = '',
+    String targetAccountName = '',
+    String targetAccountId = '',
+    String prompt = '',
+    String trigger = 'manual',
+  }) async {
+    final resp = await _client.post(
+      '/persona/agents/${Uri.encodeComponent(agentId)}/autonomous-runs',
+      data: {
+        if (threadId.trim().isNotEmpty) 'thread_id': threadId.trim(),
+        if (roomId.trim().isNotEmpty) 'room_id': roomId.trim(),
+        if (targetAccountName.trim().isNotEmpty)
+          'target_account_name': targetAccountName.trim(),
+        if (targetAccountId.trim().isNotEmpty)
+          'target_account_id': targetAccountId.trim(),
+        if (prompt.trim().isNotEmpty) 'prompt': prompt.trim(),
+        if (trigger.trim().isNotEmpty) 'trigger': trigger.trim(),
+      },
     );
     final data = resp.data;
-    if (data is! Map) return SnComputePreference(preferredNodeId: nodeId);
-    return SnComputePreference.fromJson(Map<String, dynamic>.from(data));
-  }
-
-  /// Approves a pending `agentd login` pairing code for the signed-in account.
-  Future<void> approveComputePairing(String userCode) async {
-    await _client.post(
-      '/persona/agent-nodes/pairing/approve',
-      data: {'user_code': userCode.trim().toUpperCase()},
-    );
+    if (data is! Map) {
+      throw const PersonalityException('Invalid autonomous run response.');
+    }
+    return SnSubmittedRun.fromJson(Map<String, dynamic>.from(data));
   }
 
   /// Reports whether the server holds an active Solar Network OAuth token for
@@ -1772,10 +1791,7 @@ class PersonalityApi {
   }) async {
     final resp = await _client.put(
       '/persona/tools/approval-preference',
-      data: {
-        'mode': mode,
-        'skill_modes': ?skillModes,
-      },
+      data: {'mode': mode, 'skill_modes': ?skillModes},
     );
     final data = resp.data;
     if (data is! Map) {
@@ -1785,5 +1801,267 @@ class PersonalityApi {
       );
     }
     return SnToolApprovalPreference.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Reads the account's personalization consent flags.
+  Future<SnPersonalizationPreference> personalizationPreference() async {
+    final resp = await _client.get('/persona/profiles/personalization');
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Invalid personalization response.');
+    }
+    return SnPersonalizationPreference.fromJson(
+      Map<String, dynamic>.from(data),
+    );
+  }
+
+  /// Updates the account's personalization consent. Omitted flags keep their
+  /// stored value; disabling personalization also clears the deeper consents.
+  Future<SnPersonalizationPreference> setPersonalizationPreference({
+    bool? personalizationEnabled,
+    bool? allowPosts,
+    bool? allowChats,
+    bool? allowEmail,
+  }) async {
+    final resp = await _client.put(
+      '/persona/profiles/personalization',
+      data: {
+        'personalization_enabled': ?personalizationEnabled,
+        'allow_posts': ?allowPosts,
+        'allow_chats': ?allowChats,
+        'allow_email': ?allowEmail,
+      },
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Invalid personalization response.');
+    }
+    return SnPersonalizationPreference.fromJson(
+      Map<String, dynamic>.from(data),
+    );
+  }
+
+  /// Lists the providers visible to the account, system and user-owned alike.
+  Future<List<SnAiProvider>> listAiProviders() async {
+    final resp = await _client.get('/persona/providers');
+    final data = resp.data;
+    if (data is! List) return const [];
+    return [
+      for (final entry in data.whereType<Map>())
+        SnAiProvider.fromJson(Map<String, dynamic>.from(entry)),
+    ];
+  }
+
+  /// Creates a user-owned custom provider. Requires `persona.providers.create`.
+  Future<SnAiProvider> createAiProvider(Map<String, dynamic> input) async {
+    final resp = await _client.post('/persona/providers', data: input);
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException(
+        'Provider creation returned no provider.',
+      );
+    }
+    return SnAiProvider.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// PATCHes one user-owned custom provider.
+  Future<SnAiProvider> updateAiProvider(
+    String id,
+    Map<String, dynamic> patch,
+  ) async {
+    final resp = await _client.patch(
+      '/persona/providers/${Uri.encodeComponent(id)}',
+      data: patch,
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Provider update returned no provider.');
+    }
+    return SnAiProvider.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Deletes a user-owned custom provider.
+  Future<void> deleteAiProvider(String id) async {
+    await _client.delete('/persona/providers/${Uri.encodeComponent(id)}');
+  }
+
+  /// The fixed-endpoint providers that accept bring-your-own-key keys.
+  Future<List<SnByokPreset>> byokPresets() async {
+    final resp = await _client.get('/persona/byok/presets');
+    final data = resp.data;
+    if (data is! List) return const [];
+    return [
+      for (final entry in data.whereType<Map>())
+        SnByokPreset.fromJson(Map<String, dynamic>.from(entry)),
+    ];
+  }
+
+  /// The account's stored BYOK credentials, without secrets.
+  Future<List<SnByokCredential>> byokCredentials() async {
+    final resp = await _client.get('/persona/byok');
+    final data = resp.data;
+    if (data is! List) return const [];
+    return [
+      for (final entry in data.whereType<Map>())
+        SnByokCredential.fromJson(Map<String, dynamic>.from(entry)),
+    ];
+  }
+
+  /// Creates or replaces the account's BYOK key for one built-in provider.
+  Future<SnByokCredential> setByokCredential(
+    String provider, {
+    required String name,
+    required String apiKey,
+  }) async {
+    final resp = await _client.put(
+      '/persona/byok/${Uri.encodeComponent(provider)}',
+      data: {'name': name.trim(), 'api_key': apiKey.trim()},
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('BYOK key save returned no credential.');
+    }
+    return SnByokCredential.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Removes the account's BYOK key for one built-in provider.
+  Future<void> deleteByokCredential(String provider) async {
+    await _client.delete('/persona/byok/${Uri.encodeComponent(provider)}');
+  }
+
+  /// Preview templates and available models for connecting a local coding
+  /// agent to Persona's OpenAI-compatible endpoint.
+  Future<SnLocalAgentSetupGuide> localAgentSetupGuide({String? baseUrl}) async {
+    final resp = await _client.get(
+      '/persona/local-agents/setup',
+      queryParameters: {
+        if (baseUrl != null && baseUrl.trim().isNotEmpty)
+          'base_url': baseUrl.trim(),
+      },
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Invalid local agent setup guide.');
+    }
+    return SnLocalAgentSetupGuide.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Mints a scoped API credential and generates configuration and/or a
+  /// provider plugin for one local coding agent.
+  Future<SnLocalAgentSetupResult> setupLocalAgent({
+    required String target,
+    String mode = 'config',
+    String name = '',
+    List<String> agentIds = const [],
+    List<String> providers = const [],
+    List<String> models = const [],
+    String usageLimit = '',
+    String usageCurrency = '',
+    String baseUrl = '',
+  }) async {
+    final resp = await _client.post(
+      '/persona/local-agents/setup',
+      data: {
+        'target': target.trim(),
+        if (mode.trim().isNotEmpty) 'mode': mode.trim(),
+        if (name.trim().isNotEmpty) 'name': name.trim(),
+        if (agentIds.isNotEmpty) 'agent_ids': agentIds,
+        if (providers.isNotEmpty) 'providers': providers,
+        if (models.isNotEmpty) 'models': models,
+        if (usageLimit.trim().isNotEmpty) 'usage_limit': usageLimit.trim(),
+        if (usageCurrency.trim().isNotEmpty)
+          'usage_currency': usageCurrency.trim().toUpperCase(),
+        if (baseUrl.trim().isNotEmpty) 'base_url': baseUrl.trim(),
+      },
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Invalid local agent setup response.');
+    }
+    return SnLocalAgentSetupResult.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// The account's billing ledger cost time series for one window and filter.
+  Future<SnBillingTimeseries> billingLedgerTimeseries(
+    SnBillingTimeseriesQuery query,
+  ) async {
+    final resp = await _client.get(
+      '/persona/billing/me/ledger/timeseries',
+      queryParameters: query.toQueryParameters(),
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Invalid ledger timeseries response.');
+    }
+    return SnBillingTimeseries.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// The account's durable memories for one agent, narrowed by [query].
+  Future<List<SnAgentMemory>> listAgentMemories(
+    String agentId, {
+    String query = '',
+    int limit = 50,
+  }) async {
+    final resp = await _client.get(
+      '/persona/memories',
+      queryParameters: {
+        'agent_id': agentId,
+        'limit': '$limit',
+        if (query.trim().isNotEmpty) 'q': query.trim(),
+      },
+    );
+    final data = resp.data;
+    if (data is! List) return const [];
+    return [
+      for (final entry in data.whereType<Map>())
+        SnAgentMemory.fromJson(Map<String, dynamic>.from(entry)),
+    ];
+  }
+
+  /// Adds or supersedes one manual memory for an agent.
+  Future<SnAgentMemory> saveAgentMemory({
+    required String agentId,
+    required String category,
+    required String key,
+    required String content,
+    String scope = 'user',
+    double confidence = 1,
+    bool confirmed = true,
+  }) async {
+    final resp = await _client.post(
+      '/persona/memories',
+      data: {
+        'agent_id': agentId,
+        'scope': scope,
+        'category': category,
+        'key': key,
+        'content': content,
+        'confidence': confidence,
+        'confirmed': confirmed,
+      },
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Memory save returned no memory.');
+    }
+    return SnAgentMemory.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Forgets one memory. The memory id is paired with its agent on the query.
+  Future<void> deleteAgentMemory({
+    required String agentId,
+    required String memoryId,
+  }) async {
+    await _client.delete(
+      '/persona/memories/${Uri.encodeComponent(memoryId)}',
+      queryParameters: {'agent_id': agentId},
+    );
+  }
+
+  /// Purges every memory the agent holds for this account.
+  Future<void> resetAgentMemories(String agentId) async {
+    await _client.delete(
+      '/persona/agents/${Uri.encodeComponent(agentId)}/memories',
+    );
   }
 }

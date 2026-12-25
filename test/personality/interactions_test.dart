@@ -362,7 +362,7 @@ void main() {
   });
 
   test(
-    'durable action, inbox, notification, agent, and node API methods',
+    'durable action, inbox, notification, and agent API methods',
     () async {
       final adapter = _RecordingAdapter((options) {
         final path = options.path;
@@ -405,23 +405,6 @@ void main() {
         }
         if (path == '/persona/notifications/preference') {
           return {'enabled': false, 'min_priority': 'urgent'};
-        }
-        if (path == '/persona/agent-nodes') {
-          return [
-            {
-              'id': 'nd_1',
-              'account_id': 'acct',
-              'name': 'build-box',
-              'platform': {'os': 'linux', 'arch': 'amd64'},
-              'capabilities': ['shell', 'fs'],
-              'max_concurrency': 2,
-              'runtime': 'host',
-              'connected': true,
-            },
-          ];
-        }
-        if (path == '/persona/compute/preference') {
-          return {'preferred_node_id': 'nd_1'};
         }
         if (path == '/persona/agents') {
           return {
@@ -592,26 +575,6 @@ void main() {
       await api.deleteAgent('usr_1');
       expect(adapter.requests.last.method, 'DELETE');
       expect(adapter.requests.last.path, '/persona/agents/usr_1');
-
-      final nodes = await api.listComputeNodes();
-      expect(nodes.single.name, 'build-box');
-      expect(nodes.single.os, 'linux');
-      expect(nodes.single.capabilities, ['shell', 'fs']);
-      expect(nodes.single.connected, isTrue);
-
-      await api.approveComputePairing('abcd1234');
-      expect(
-        adapter.requests.last.path,
-        '/persona/agent-nodes/pairing/approve',
-      );
-      expect(adapter.requests.last.data, {'user_code': 'ABCD1234'});
-
-      final computePreference = await api.computePreference();
-      expect(computePreference.preferredNodeId, 'nd_1');
-      await api.setComputePreference(null);
-      expect(adapter.requests.last.method, 'PUT');
-      expect(adapter.requests.last.path, '/persona/compute/preference');
-      expect(adapter.requests.last.data, {'preferred_node_id': null});
 
       final context = await api.conversationContext('c1');
       expect(context.model, 'p/m');

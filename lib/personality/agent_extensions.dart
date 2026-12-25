@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-/// Client-side mirrors of the durable interaction, inbox, notification and
-/// compute-node surfaces exposed by Personality Core. Kept dependency-free so
-/// tests and widgets can parse JSON without a typed SDK.
+/// Client-side mirrors of the durable interaction, inbox, and notification
+/// surfaces exposed by Personality Core. Kept dependency-free so tests and
+/// widgets can parse JSON without a typed SDK.
 
 String _extString(dynamic value, [String fallback = '']) {
   if (value == null) return fallback;
@@ -373,83 +373,6 @@ class SnNotificationPreference {
         enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
         minPriority: _extString(json['min_priority'], 'info'),
       );
-}
-
-/// One user-owned compute daemon (`agentd`) connected to the account.
-@immutable
-class SnComputeNode {
-  const SnComputeNode({
-    required this.id,
-    required this.accountId,
-    required this.name,
-    this.os = '',
-    this.arch = '',
-    this.capabilities = const [],
-    this.maxConcurrency = 1,
-    this.runtime = '',
-    this.connected = false,
-    this.lastHeartbeatAt,
-    this.createdAt,
-  });
-
-  final String id;
-  final String accountId;
-  final String name;
-  final String os;
-  final String arch;
-  final List<String> capabilities;
-  final int maxConcurrency;
-  final String runtime;
-  final bool connected;
-  final DateTime? lastHeartbeatAt;
-  final DateTime? createdAt;
-
-  factory SnComputeNode.fromJson(Map<String, dynamic> json) {
-    final platform = _extMap(json['platform']) ?? const <String, dynamic>{};
-    final rawCapabilities = json['capabilities'];
-    final capabilities = <String>[];
-    if (rawCapabilities is List) {
-      for (final item in rawCapabilities) {
-        final text = _extString(item);
-        if (text.isNotEmpty) capabilities.add(text);
-      }
-    } else if (rawCapabilities is String && rawCapabilities.trim().isNotEmpty) {
-      // Some proxies serialize a JSON column as a string.
-      final decoded = rawCapabilities.trim();
-      if (decoded.startsWith('[') && decoded.endsWith(']')) {
-        final inner = decoded.substring(1, decoded.length - 1);
-        for (final part in inner.split(',')) {
-          final text = part.trim().replaceAll('"', '');
-          if (text.isNotEmpty) capabilities.add(text);
-        }
-      }
-    }
-    return SnComputeNode(
-      id: _extString(json['id']),
-      accountId: _extString(json['account_id']),
-      name: _extString(json['name'], 'Unnamed node'),
-      os: _extString(platform['os']),
-      arch: _extString(platform['arch']),
-      capabilities: capabilities,
-      maxConcurrency: _extInt(json['max_concurrency']),
-      runtime: _extString(json['runtime']),
-      connected: json['connected'] == true,
-      lastHeartbeatAt: _extDate(json['last_heartbeat_at']),
-      createdAt: _extDate(json['created_at']),
-    );
-  }
-}
-
-@immutable
-class SnComputePreference {
-  const SnComputePreference({this.preferredNodeId});
-
-  final String? preferredNodeId;
-
-  factory SnComputePreference.fromJson(Map<String, dynamic> json) {
-    final id = _extString(json['preferred_node_id']);
-    return SnComputePreference(preferredNodeId: id.isEmpty ? null : id);
-  }
 }
 
 @immutable

@@ -85,12 +85,7 @@ class _LedgerAdapter implements HttpClientAdapter {
         },
       ],
       'by_credential': [
-        {
-          'key': '',
-          'currency': 'golds',
-          'entries': 2,
-          'amount': '12.50000000',
-        },
+        {'key': '', 'currency': 'golds', 'entries': 2, 'amount': '12.50000000'},
       ],
     },
     'GET /persona/billing/me/ledger': [
@@ -121,6 +116,28 @@ class _LedgerAdapter implements HttpClientAdapter {
         'created_at': '2026-03-01T10:05:00Z',
       },
     ],
+    'GET /persona/billing/me/ledger/timeseries': {
+      'granularity': 'day',
+      'buckets': [
+        {
+          'key': '2026-03-01',
+          'currency': 'golds',
+          'entries': 2,
+          'input_tokens': 1200,
+          'output_tokens': 300,
+          'amount': '12.50000000',
+        },
+      ],
+      'totals': [
+        {
+          'currency': 'golds',
+          'entries': 2,
+          'input_tokens': 1200,
+          'output_tokens': 300,
+          'amount': '12.50000000',
+        },
+      ],
+    },
   };
 
   Iterable<RequestOptions> requestsTo(String path) =>
@@ -204,6 +221,21 @@ void main() {
     expect(find.text('Reply'), findsWidgets);
     expect(find.text('Search · tavily'), findsWidgets);
 
+    // The cost trend: chronological buckets over the same window, with the
+    // granularity chips asking the server for a wider or narrower bucket.
+    expect(find.textContaining('Total: 12.50'), findsOneWidget);
+    expect(find.text('03-01'), findsOneWidget);
+    await tester.ensureVisible(find.text('Hourly'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hourly'));
+    await tester.pumpAndSettle();
+    final series = adapter
+        .requestsTo('/persona/billing/me/ledger/timeseries')
+        .toList();
+    expect(series.last.queryParameters['granularity'], 'hour');
+    expect(series.last.queryParameters.containsKey('from'), isTrue);
+    expect(series.last.queryParameters.containsKey('to'), isTrue);
+
     // A breakdown row is the way into the charges behind it.
     await tester.ensureVisible(find.text('web-1'));
     await tester.pumpAndSettle();
@@ -211,9 +243,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Device: web-1'), findsOneWidget);
 
-    final ledger = adapter.requestsTo(
-      '/persona/billing/me/ledger',
-    ).toList();
+    final ledger = adapter.requestsTo('/persona/billing/me/ledger').toList();
     expect(ledger.last.queryParameters['device_id'], 'web-1');
     expect(
       ledger.last.queryParameters['from'],
@@ -222,9 +252,9 @@ void main() {
 
     // The breakdown is the overview the filter is chosen from, so narrowing the
     // list must not narrow it: only the list is asked for the device.
-    final summary = adapter.requestsTo(
-      '/persona/billing/me/ledger/summary',
-    ).toList();
+    final summary = adapter
+        .requestsTo('/persona/billing/me/ledger/summary')
+        .toList();
     expect(summary.last.queryParameters.containsKey('device_id'), isFalse);
 
     // The charges themselves: what was priced, and where the call came from.
@@ -270,7 +300,8 @@ void main() {
     await tester.tap(find.text('duckduckgo'));
     await tester.pumpAndSettle();
 
-    final put = adapter.requestsTo('/persona/web/search/preference')
+    final put = adapter
+        .requestsTo('/persona/web/search/preference')
         .where((options) => options.method == 'PUT')
         .toList();
     expect(put, hasLength(1));
