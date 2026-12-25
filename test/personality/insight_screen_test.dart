@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:persynth/auth/solar_auth_controller.dart';
 import 'package:persynth/auth/solar_auth_service.dart';
+import 'package:persynth/personality/advanced_settings.dart';
 import 'package:persynth/personality/insight_chat_controller.dart';
 import 'package:persynth/personality/local_tool.dart';
 import 'package:persynth/personality/personality_api.dart';
@@ -582,6 +583,27 @@ void main() {
     expect(find.text('Weekly roadmap'), findsOneWidget);
   });
 
+  testWidgets('collapses the desktop sidebar to a compact rail and expands back', (
+    tester,
+  ) async {
+    await _pumpConversationPage(tester, _FakePersonalityApi());
+
+    expect(find.text('Conversations'), findsOneWidget);
+    expect(find.byIcon(Symbols.left_panel_close_rounded), findsOneWidget);
+
+    await tester.tap(find.byIcon(Symbols.left_panel_close_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Conversations'), findsNothing);
+    expect(find.byIcon(Symbols.left_panel_open_rounded), findsOneWidget);
+
+    await tester.tap(find.byIcon(Symbols.left_panel_open_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Conversations'), findsOneWidget);
+    expect(find.byIcon(Symbols.left_panel_close_rounded), findsOneWidget);
+  });
+
   testWidgets('streams a turn into the thread log', (tester) async {
     final api = _FakePersonalityApi(
       reply: const [
@@ -643,7 +665,7 @@ void main() {
     // what was written before the tool call is still on screen when the turn
     // settles.
     expect(find.text('After the tool.', findRichText: true), findsOneWidget);
-    expect(find.text('search'), findsOneWidget);
+    expect(find.text('Used 1 tool'), findsOneWidget);
   });
 
   testWidgets('folds finished tool calls into one expandable row', (
@@ -672,22 +694,16 @@ void main() {
     await tester.tap(find.byIcon(Symbols.send_rounded));
     await tester.pumpAndSettle();
 
-    expect(find.text('search'), findsOneWidget);
-    // Settled machinery shows a one-line summary, not the full trace.
-    expect(_plainText('ok'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is SelectableText && (widget.data?.contains('"q"') ?? false),
-      ),
-      findsOneWidget,
-    );
+    // Collapsed tool call shows a localized human summary rather than raw
+    // tool names or response payloads.
+    expect(find.text('Used 1 tool'), findsOneWidget);
+    expect(find.text('search'), findsNothing);
+    expect(_plainText('ok'), findsNothing);
 
-    await tester.tap(find.text('search'));
+    await tester.tap(find.text('Used 1 tool'));
     await tester.pumpAndSettle();
 
-    // Opening the row swaps the summary for the arguments/result detail.
-    expect(_plainText('ok'), findsNothing);
+    // Opening the row reveals the arguments/result detail.
     expect(find.text('arguments'), findsOneWidget);
     expect(find.text('result'), findsOneWidget);
   });
@@ -717,7 +733,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byIcon(Symbols.send_rounded));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('search'));
+    await tester.tap(find.text('Used 1 tool'));
     await tester.pumpAndSettle();
 
     // The row is drawn straight on the page canvas, and its labels are quiet —
@@ -865,16 +881,78 @@ void main() {
     // model's own paragraphing, not a boundary between bubbles.
     expect(find.text('All good.', findRichText: true), findsOneWidget);
     expect(find.text('Second paragraph.', findRichText: true), findsOneWidget);
-    // Reasoning and tool calls survive the round trip as folded traces.
+    // Reasoning and tool calls fold together into one MaidKit-style collapsed
+    // activity group until tapped open.
+    final activityGroup = find.text('Used 1 tool · thought');
+    expect(activityGroup, findsOneWidget);
+    expect(find.text('weather'), findsNothing);
+
+    await tester.tap(activityGroup);
+    await tester.pumpAndSettle();
+
     expect(find.text('thought'), findsOneWidget);
-    expect(find.text('weather'), findsOneWidget);
-    expect(_plainText('earlier turn'), findsOneWidget);
+    expect(find.text('Tool'), findsOneWidget);
+    expect(find.text('Completed'), findsOneWidget);
   });
 
-  testWidgets('shows the conversation context and tokens in the composer', (
+  testWidgets('collapses consecutive tool calls into one activity group', (
     tester,
   ) async {
     final api = _FakePersonalityApi(
+      reply: const [
+        PersonalityToolCallStarted(
+          id: 'c1',
+          name: 'web_search',
+          arguments: {'q': 'flutter'},
+        ),
+        PersonalityToolCallCompleted(
+          id: 'c1',
+          name: 'web_search',
+          arguments: {'q': 'flutter'},
+          result: 'found 3 results',
+        ),
+        PersonalityToolCallStarted(
+          id: 'c2',
+          name: 'read_file',
+          arguments: {'path': 'README.md'},
+        ),
+        PersonalityToolCallCompleted(
+          id: 'c2',
+          name: 'read_file',
+          arguments: {'path': 'README.md'},
+          result: 'readme body',
+        ),
+        PersonalityMessageDelta('All done.'),
+        PersonalityRunCompleted('All done.'),
+      ],
+    );
+    await _pumpConversationPage(tester, api);
+
+    await tester.enterText(_composerField(), 'check docs');
+    await tester.pump();
+    await tester.tap(find.byIcon(Symbols.send_rounded));
+    await tester.pumpAndSettle();
+
+    final summary = find.text('Used 2 tools');
+    expect(summary, findsOneWidget);
+    expect(find.text('web_search'), findsNothing);
+    expect(find.text('found 3 results'), findsNothing);
+
+    await tester.tap(summary);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Search'), findsNWidgets(2)); // sidebar hint + tool row
+    expect(find.text('Read'), findsOneWidget);
+    expect(find.text('Completed'), findsNWidgets(2));
+  });
+
+  testWidgets('hides context and token diagnostics by default', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final api = _FakePersonalityApi(
+      history: const [
+        SnPersonalityMessage(role: 'user', content: 'hi'),
+        SnPersonalityMessage(role: 'assistant', content: 'hello'),
+      ],
       usageTotal: const SnConversationUsage(
         runs: 12,
         inputTokens: 48210,
@@ -886,30 +964,16 @@ void main() {
     );
     await _pumpConversationPage(tester, api);
 
-    // The main thread is open on launch, so its totals arrive with it.
-    expect(find.text('7.2k / 128k · 57.5k tok · 12 runs'), findsOneWidget);
-    // The title is the companion's name, not a ledger.
-    expect(find.textContaining('tokens ·'), findsNothing);
-
-    // A fresh draft carries no thread yet, so the composer goes bare; selecting
-    // the agent in the sidebar reopens its main conversation with totals.
-    await tester.tap(find.byIcon(Symbols.edit_square_rounded).first);
-    await tester.pumpAndSettle();
     expect(find.textContaining('/ 128k'), findsNothing);
-
-    await tester.tap(
-      find.descendant(
-        of: find.byType(ConversationSidebar),
-        matching: find.text('Michan'),
-      ).first,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('7.2k / 128k · 57.5k tok · 12 runs'), findsOneWidget);
+    expect(find.textContaining('tok'), findsNothing);
   });
 
-  testWidgets('moves a finished turn\'s spend into the composer readout', (
+  testWidgets('shows per-turn usage below assistant bubbles when advanced setting is on', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({
+      kShowAdvancedDiagnosticsStoreKey: true,
+    });
     const runUsage = SnRunUsage(
       inputTokens: 1005,
       outputTokens: 507,
@@ -941,19 +1005,23 @@ void main() {
     await tester.tap(find.byIcon(Symbols.send_rounded));
     await tester.pumpAndSettle();
 
-    // The reply no longer carries its own footer; the composer does.
-    expect(find.textContaining('tokens ·'), findsNothing);
-    expect(find.text('1k / 128k · 1.5k tok · 1 run'), findsOneWidget);
+    expect(find.text('1k / 128k · 1.5k tok'), findsOneWidget);
   });
 
-  testWidgets('sets the reasoning effort from the composer and remembers it', (
+  testWidgets('sets the reasoning effort from the header sheet and remembers it', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
     final api = _FakePersonalityApi();
     await _pumpConversationPage(tester, api);
 
-    // The pill is the three levels, and nothing is lit on the model default.
+    // No "Online" status noise is shown in the header.
+    expect(find.text('Online'), findsNothing);
+
+    await tester.tap(find.byTooltip('Model & reasoning'));
+    await tester.pumpAndSettle();
+
+    // The sheet offers the three reasoning levels.
     expect(find.text('Low'), findsOneWidget);
     expect(find.text('Medium'), findsOneWidget);
     expect(find.text('High'), findsOneWidget);
@@ -969,10 +1037,12 @@ void main() {
       findsOneWidget,
     );
 
-    // The level rides the run as an effort, and as an explicit "do reason":
-    // without the switch an agent that ships with thinking disabled would
-    // drop the request and the pill would read as a control that does
-    // nothing.
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    // The overridden effort appears cleanly in the header subtitle.
+    expect(find.text('High effort'), findsOneWidget);
+
     await tester.enterText(_composerField(), 'think hard');
     await tester.pump();
     await tester.tap(find.byIcon(Symbols.send_rounded));
@@ -980,14 +1050,16 @@ void main() {
     expect(api.sentReasoningEfforts, ['high']);
     expect(api.sentDisableReasoning, [false]);
 
-    // Tapping the lit level again gives the turn back to the model's default,
-    // so the untouched state is reachable from the pill alone.
+    // Tapping the lit level again gives the turn back to the model's default.
+    await tester.tap(find.byTooltip('Model & reasoning'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('High'));
     await tester.pumpAndSettle();
     expect(preferences.getString(kReasoningSettingStoreKey), 'default');
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('High effort'), findsNothing);
 
-    // The untouched state states neither control, leaving the agent's own
-    // setting in charge of how the companion thinks.
     await tester.enterText(_composerField(), 'just answer');
     await tester.pump();
     await tester.tap(find.byIcon(Symbols.send_rounded));

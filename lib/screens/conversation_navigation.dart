@@ -68,9 +68,12 @@ class ConversationSidebar extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final collapsed = useState(false);
     final sidebarWidth = useState(292.0);
+    const compactWidth = 68.0;
     const minWidth = 240.0;
     const maxWidth = 440.0;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final searchController = useTextEditingController();
     final searchQuery = useState('');
@@ -78,115 +81,262 @@ class ConversationSidebar extends HookConsumerWidget {
     final inbox = ref.watch(agentInboxProvider).value;
     final inboxCount = inbox?.counts.total ?? 0;
 
-    return SizedBox(
-      width: sidebarWidth.value,
-      child: Stack(
+    final attentionAgentIds = <String>{
+      if (inbox != null)
+        for (final item in inbox.items)
+          if (item.agentId.isNotEmpty) item.agentId,
+    };
+
+    Widget buildCompactRail() {
+      return Column(
+        key: const ValueKey('sidebar-compact'),
         children: [
-          Column(
-            children: [
-              // Top search bar + compose button.
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  SolSpace.md,
-                  SolSpace.md,
-                  SolSpace.sm,
-                  SolSpace.sm,
+          Padding(
+            padding: const EdgeInsets.only(top: SolSpace.md, bottom: SolSpace.xs),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'expandSidebar'.tr(),
+                  onPressed: () => collapsed.value = false,
+                  icon: const Icon(Symbols.left_panel_open_rounded, size: 20),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _SidebarSearchField(
-                        controller: searchController,
-                        query: searchQuery.value,
-                        onChanged: (value) => searchQuery.value = value,
-                        onClear: () {
-                          searchController.clear();
-                          searchQuery.value = '';
-                        },
-                      ),
-                    ),
-                    const Gap(SolSpace.xs),
-                    IconButton(
-                      tooltip: 'newChat'.tr(),
-                      onPressed: busy ? null : onNewConversation,
-                      icon: const Icon(Symbols.edit_square_rounded, size: 20),
-                    ),
-                  ],
+                const Gap(SolSpace.xs),
+                IconButton(
+                  tooltip: 'newChat'.tr(),
+                  onPressed: busy ? null : onNewConversation,
+                  icon: const Icon(Symbols.edit_square_rounded, size: 20),
                 ),
-              ),
-              Expanded(
-                child: _DirectoryScrollBody(
-                  compact: true,
-                  agents: agents,
-                  activeAgentId: activeAgentId,
-                  activeConversationId: activeConversationId,
-                  busy: busy,
-                  searchQuery: searchQuery.value,
-                  inbox: inbox,
-                  onSelectAgent: onSelectAgent,
-                  onSelectConversation: onSelectConversation,
+              ],
+            ),
+          ),
+          Expanded(
+            child: ScrollEdgeFade(
+              builder: (context, controller) => ListView.separated(
+                controller: controller,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SolSpace.sm,
+                  vertical: SolSpace.sm,
                 ),
-              ),
-              // Bottom footer: Inbox + Account/Settings (Grok Bot style).
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  SolSpace.sm,
-                  SolSpace.xs,
-                  SolSpace.sm,
-                  SolSpace.md,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _SidebarFooterItem(
-                      leading: Badge.count(
-                        count: inboxCount,
-                        isLabelVisible: inboxCount > 0,
-                        child: Icon(
-                          Symbols.inbox_rounded,
-                          size: 20,
-                          color: scheme.onSurfaceVariant,
+                itemCount: agents.length,
+                separatorBuilder: (_, _) => const Gap(SolSpace.sm),
+                itemBuilder: (context, index) {
+                  final agent = agents[index];
+                  final name = agent.name.trim().isEmpty
+                      ? 'unnamedAgent'.tr()
+                      : agent.name.trim();
+                  final isSelected = agent.id == activeAgentId;
+                  return Tooltip(
+                    message: name,
+                    child: Center(
+                      child: Material(
+                        color: isSelected
+                            ? scheme.secondaryContainer.withValues(alpha: 0.7)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(SolRadius.md),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: busy ? null : () => onSelectAgent(agent.id),
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: AgentAvatar(
+                              size: 36,
+                              agentId: agent.id,
+                              busy: busy && isSelected,
+                              showPresence: isSelected,
+                              hasAttention: attentionAgentIds.contains(agent.id),
+                              ringColor: scheme.surface,
+                            ),
+                          ),
                         ),
                       ),
-                      label: 'inbox'.tr(),
-                      onTap: onOpenInbox,
                     ),
-                    const Gap(SolSpace.xxs),
-                    _SidebarFooterItem(
-                      leading: AccountAvatar(user: user, size: 26),
-                      label: (user?.name.trim().isNotEmpty ?? false)
-                          ? user!.name.trim()
-                          : 'settings'.tr(),
-                      trailing: Icon(
-                        Symbols.tune_rounded,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      tooltip: 'settings'.tr(),
-                      onTap: onOpenSettings,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          // Resizable right-edge drag handle (matching Solian's ChatListWidget).
-          Positioned(
-            top: 0,
-            bottom: 0,
-            right: 0,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.resizeColumn,
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onHorizontalDragUpdate: (details) {
-                  sidebarWidth.value = (sidebarWidth.value + details.delta.dx)
-                      .clamp(minWidth, maxWidth);
+                  );
                 },
-                child: const SizedBox(width: 8),
               ),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.xs,
+              SolSpace.xs,
+              SolSpace.xs,
+              SolSpace.md,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'inbox'.tr(),
+                  onPressed: onOpenInbox,
+                  icon: Badge.count(
+                    count: inboxCount,
+                    isLabelVisible: inboxCount > 0,
+                    child: const Icon(Symbols.inbox_rounded, size: 20),
+                  ),
+                ),
+                const Gap(SolSpace.xs),
+                Tooltip(
+                  message: (user?.name.trim().isNotEmpty ?? false)
+                      ? '${user!.name.trim()} · ${'settings'.tr()}'
+                      : 'settings'.tr(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onOpenSettings,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: AccountAvatar(user: user, size: 28),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    Widget buildExpandedSidebar() {
+      return Column(
+        key: const ValueKey('sidebar-expanded'),
+        children: [
+          // Top search bar + compose + collapse buttons.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.md,
+              SolSpace.md,
+              SolSpace.xs,
+              SolSpace.sm,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _SidebarSearchField(
+                    controller: searchController,
+                    query: searchQuery.value,
+                    onChanged: (value) => searchQuery.value = value,
+                    onClear: () {
+                      searchController.clear();
+                      searchQuery.value = '';
+                    },
+                  ),
+                ),
+                const Gap(SolSpace.xxs),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'newChat'.tr(),
+                  onPressed: busy ? null : onNewConversation,
+                  icon: const Icon(Symbols.edit_square_rounded, size: 20),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'collapseSidebar'.tr(),
+                  onPressed: () => collapsed.value = true,
+                  icon: const Icon(Symbols.left_panel_close_rounded, size: 20),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _DirectoryScrollBody(
+              compact: true,
+              agents: agents,
+              activeAgentId: activeAgentId,
+              activeConversationId: activeConversationId,
+              busy: busy,
+              searchQuery: searchQuery.value,
+              inbox: inbox,
+              onSelectAgent: onSelectAgent,
+              onSelectConversation: onSelectConversation,
+            ),
+          ),
+          // Bottom footer: Inbox + Account/Settings (Grok Bot style).
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.sm,
+              SolSpace.xs,
+              SolSpace.sm,
+              SolSpace.md,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _SidebarFooterItem(
+                  leading: Badge.count(
+                    count: inboxCount,
+                    isLabelVisible: inboxCount > 0,
+                    child: Icon(
+                      Symbols.inbox_rounded,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  label: 'inbox'.tr(),
+                  onTap: onOpenInbox,
+                ),
+                const Gap(SolSpace.xxs),
+                _SidebarFooterItem(
+                  leading: AccountAvatar(user: user, size: 26),
+                  label: (user?.name.trim().isNotEmpty ?? false)
+                      ? user!.name.trim()
+                      : 'settings'.tr(),
+                  trailing: Icon(
+                    Symbols.tune_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  tooltip: 'settings'.tr(),
+                  onTap: onOpenSettings,
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return AnimatedContainer(
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      width: collapsed.value ? compactWidth : sidebarWidth.value,
+      child: Stack(
+        children: [
+          AnimatedSwitcher(
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 160),
+            child: collapsed.value
+                ? buildCompactRail()
+                : ClipRect(
+                    key: const ValueKey('sidebar-expanded-clip'),
+                    child: OverflowBox(
+                      alignment: Alignment.topLeft,
+                      minWidth: sidebarWidth.value,
+                      maxWidth: sidebarWidth.value,
+                      child: buildExpandedSidebar(),
+                    ),
+                  ),
+          ),
+          // Resizable right-edge drag handle when expanded.
+          if (!collapsed.value)
+            Positioned(
+              top: 0,
+              bottom: 0,
+              right: 0,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.resizeColumn,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragUpdate: (details) {
+                    sidebarWidth.value = (sidebarWidth.value + details.delta.dx)
+                        .clamp(minWidth, maxWidth);
+                  },
+                  child: const SizedBox(width: 8),
+                ),
+              ),
+            ),
         ],
       ),
     );

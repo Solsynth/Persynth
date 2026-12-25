@@ -69,13 +69,17 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
         children: [
           Expanded(child: _pane(codeStyle, scheme)),
           if (language != null)
-            Padding(
-              // Nudged down onto the first line's cap, which sits inside a
-              // taller line box than the label's own.
-              padding: const EdgeInsets.only(left: SolSpace.md, top: 3),
-              child: Text(
-                language,
-                style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 0.6),
+            SelectionContainer.disabled(
+              child: Padding(
+                // Nudged down onto the first line's cap, which sits inside a
+                // taller line box than the label's own.
+                padding: const EdgeInsets.only(left: SolSpace.md, top: 3),
+                child: Text(
+                  language,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    letterSpacing: 0.6,
+                  ),
+                ),
               ),
             ),
         ],
@@ -95,7 +99,7 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
         builder: (context, controller) => SingleChildScrollView(
           controller: controller,
           scrollDirection: Axis.horizontal,
-          child: SelectableText.rich(
+          child: Text.rich(
             TextSpan(
               style: codeStyle,
               children: [

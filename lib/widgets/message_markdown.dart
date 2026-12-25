@@ -83,11 +83,13 @@ class MessageMarkdown extends StatelessWidget {
       );
     }
     if (children.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      spacing: _kParagraphSpacing,
-      children: children,
+    return mui.SelectionArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        spacing: _kParagraphSpacing,
+        children: children,
+      ),
     );
   }
 
@@ -99,7 +101,9 @@ class MessageMarkdown extends StatelessWidget {
     final scheme = mui.Theme.of(context).colorScheme;
     return MarkdownBody(
       data: content,
-      selectable: true,
+      // Selection is owned by the enclosing [SelectionArea] so the reader can
+      // drag-select seamlessly across paragraphs, lists, headings and code.
+      selectable: false,
       styleSheet: styleSheet,
       // A fenced block is drawn by the app, not by the library's `pre`; see
       // [MarkdownCodeBlock].

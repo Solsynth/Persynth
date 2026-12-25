@@ -9,6 +9,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:persynth/auth/solar_auth_controller.dart';
 import 'package:persynth/auth/solar_auth_service.dart';
 import 'package:persynth/auth/solar_sign_in_panel.dart';
+import 'package:persynth/personality/advanced_settings.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/personality/personality_service.dart';
 import 'package:persynth/personality/personality_session.dart';
@@ -331,8 +332,34 @@ class _GeneralSettingsTab extends HookConsumerWidget {
             // connected must not push them down the page.
             _SectionHeader('connections'.tr()),
             const McpServersSection(),
+            const SizedBox(height: SolSpace.section),
+            _SectionHeader('advanced'.tr()),
+            const _AdvancedSettingsCard(),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _AdvancedSettingsCard extends ConsumerWidget {
+  const _AdvancedSettingsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(showAdvancedDiagnosticsProvider);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: SwitchListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: SolSpace.xl,
+          vertical: SolSpace.xs,
+        ),
+        value: enabled,
+        onChanged: (value) =>
+            ref.read(showAdvancedDiagnosticsProvider.notifier).set(value),
+        title: Text('showAdvancedDiagnostics'.tr()),
+        subtitle: Text('showAdvancedDiagnosticsDescription'.tr()),
       ),
     );
   }

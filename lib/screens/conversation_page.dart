@@ -16,6 +16,7 @@ import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:persynth/auth/solar_auth_controller.dart';
 import 'package:persynth/auth/solar_sign_in_panel.dart';
+import 'package:persynth/personality/advanced_settings.dart';
 import 'package:persynth/personality/insight_chat_controller.dart';
 import 'package:persynth/personality/interaction_providers.dart';
 import 'package:persynth/personality/model_settings.dart';
@@ -83,6 +84,36 @@ class ConversationPage extends HookConsumerWidget {
     final agentName = _agentLabel(agents, agentId);
     final agentDescription = _agentDescription(agents, agentId);
     final conversationUsage = chat.conversationUsage;
+    final showAdvancedDiagnostics = ref.watch(showAdvancedDiagnosticsProvider);
+    final selectedModel = ref.watch(modelSettingProvider).trim();
+    final selectedReasoning = ref.watch(reasoningSettingProvider);
+    final activeReasoning = _ReasoningControl.levels.contains(selectedReasoning)
+        ? selectedReasoning
+        : null;
+
+    void openRunSettingsSheet() {
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => const _RunSettingsSheet(),
+      );
+    }
+
+    String? headerSubtitle() {
+      if (chat.busy) return 'thinkingStatus'.tr();
+      final hasModel = selectedModel.isNotEmpty;
+      if (activeReasoning != null && hasModel) {
+        return '${activeReasoning.label} · $selectedModel';
+      }
+      if (activeReasoning != null) {
+        return 'reasoningEffortShort'.tr(
+          namedArgs: {'level': activeReasoning.label},
+        );
+      }
+      if (hasModel) return selectedModel;
+      return agentDescription;
+    }
 
     // On wide layouts the chat pane sits beside the sidebar from the first
     // frame, so open the active agent's persistent main conversation right
@@ -331,6 +362,71 @@ class ConversationPage extends HookConsumerWidget {
         ? scheme.surfaceContainerLowest
         : scheme.surface;
 
+    final subtitle = headerSubtitle();
+    final hasRunOverride = activeReasoning != null || selectedModel.isNotEmpty;
+
+    final agentIdentity = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AgentAvatar(
+            size: 34,
+            agentId: agentId,
+            busy: chat.busy,
+            ringColor: chatSurfaceColor,
+          ),
+          const Gap(10),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        agentName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (!isWide && agents.length > 1) ...[
+                      const Gap(2),
+                      Icon(
+                        Symbols.expand_more_rounded,
+                        size: 16,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ],
+                ),
+                if (subtitle != null && subtitle.isNotEmpty)
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: chat.busy
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant.withValues(
+                              alpha: hasRunOverride ? 0.9 : 0.75,
+                            ),
+                      letterSpacing: 0.15,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
     final chatPane = Scaffold(
       backgroundColor: chatSurfaceColor,
       appBar: AppBar(
@@ -343,69 +439,31 @@ class ConversationPage extends HookConsumerWidget {
                 icon: const Icon(Symbols.arrow_back_rounded),
               ),
         titleSpacing: isWide ? SolSpace.lg : SolSpace.xs,
-        title: InkWell(
-          borderRadius: BorderRadius.circular(SolRadius.md),
-          onTap: agents.isEmpty ? null : openAgentSheet,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AgentAvatar(
-                  size: 34,
-                  agentId: agentId,
-                  busy: chat.busy,
-                  ringColor: chatSurfaceColor,
-                ),
-                const Gap(10),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              agentName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          if (agents.length > 1) ...[
-                            const Gap(2),
-                            Icon(
-                              Symbols.expand_more_rounded,
-                              size: 16,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ],
-                        ],
-                      ),
-                      Text(
-                        chat.busy ? 'thinkingStatus'.tr() : 'onlineStatus'.tr(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: chat.busy
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+        title: isWide
+            ? InkWell(
+                borderRadius: BorderRadius.circular(SolRadius.md),
+                onTap: openRunSettingsSheet,
+                child: agentIdentity,
+              )
+            : (agents.isEmpty
+                  ? agentIdentity
+                  : InkWell(
+                      borderRadius: BorderRadius.circular(SolRadius.md),
+                      onTap: openAgentSheet,
+                      child: agentIdentity,
+                    )),
+        actions: [
+          IconButton(
+            tooltip: 'modelAndReasoning'.tr(),
+            onPressed: openRunSettingsSheet,
+            icon: Icon(
+              Symbols.psychology_rounded,
+              size: 20,
+              color: hasRunOverride
+                  ? scheme.onSurface
+                  : scheme.onSurfaceVariant.withValues(alpha: 0.72),
             ),
           ),
-        ),
-        actions: [
           IconButton(
             tooltip: 'newChat'.tr(),
             onPressed: chat.busy ? null : startNewConversation,
@@ -434,7 +492,17 @@ class ConversationPage extends HookConsumerWidget {
               surfaceColor: chatSurfaceColor,
               loading: chat.loadingConversation,
               busy: chat.busy,
+              showUsage: showAdvancedDiagnostics,
+              conversationId: chat.conversationId,
+              conversationUsage: conversationUsage,
               onToggleTrace: controller.toggleTrace,
+              onOpenContext: chat.conversationId == null
+                  ? null
+                  : () => _showContextDialog(
+                      context,
+                      ref,
+                      chat.conversationId!,
+                    ),
             ),
           ),
           _AnimatedSlot(
@@ -462,8 +530,6 @@ class ConversationPage extends HookConsumerWidget {
             attachments: chat.pendingAttachments,
             busy: chat.busy,
             enterToSend: enterToSend,
-            usage: conversationUsage,
-            conversationId: chat.conversationId,
             onSend: handleSend,
             onStop: controller.stop,
             onInputChanged: handleInputChanged,
@@ -980,7 +1046,11 @@ class _InsightThread extends StatelessWidget {
     required this.surfaceColor,
     required this.loading,
     required this.busy,
+    required this.showUsage,
     required this.onToggleTrace,
+    this.conversationId,
+    this.conversationUsage,
+    this.onOpenContext,
   });
 
   final List<InsightBubble> bubbles;
@@ -996,7 +1066,12 @@ class _InsightThread extends StatelessWidget {
   /// indicator below them holds the assistant's slot until the turn ends.
   final bool busy;
 
+  /// Advanced setting: show per-turn token/context diagnostics below bubbles.
+  final bool showUsage;
+  final String? conversationId;
+  final SnConversationUsage? conversationUsage;
   final void Function(int index) onToggleTrace;
+  final VoidCallback? onOpenContext;
 
   static bool _isChatBubble(InsightBubble bubble) =>
       bubble.kind == InsightBubbleKind.user ||
@@ -1024,17 +1099,36 @@ class _InsightThread extends StatelessWidget {
 
     // Consecutive bubbles of one sender connect into a unit, and a quiet clock
     // chip divides runs of conversation separated in time — the geometry
-    // Solian's chat page gives its bubbles.
+    // Solian's chat page gives its bubbles. Consecutive thinking and tool rows
+    // between messages fold into a single MaidKit-style collapsible activity
+    // group when two or more run back-to-back.
     final entries = <_ChatEntry>[];
     final startsGroup = List<bool>.filled(bubbles.length, true);
     final endsGroup = List<bool>.filled(bubbles.length, true);
+    final pendingActivity = <int>[];
     DateTime? lastStamp;
+
+    void flushActivity() {
+      if (pendingActivity.isEmpty) return;
+      if (pendingActivity.length == 1) {
+        entries.add(_ChatEntry.bubble(pendingActivity.single));
+      } else {
+        entries.add(_ChatEntry.activity(List.of(pendingActivity)));
+      }
+      pendingActivity.clear();
+    }
+
     for (var i = 0; i < bubbles.length; i++) {
       final bubble = bubbles[i];
       final chat = _isChatBubble(bubble);
+      if (!chat) {
+        pendingActivity.add(i);
+        continue;
+      }
+      flushActivity();
       var divider = false;
       final stamp = bubble.time;
-      if (chat && stamp != null) {
+      if (stamp != null) {
         final previous = lastStamp;
         if (previous == null || _needsDivider(previous, stamp)) {
           entries.add(_ChatEntry.time(stamp));
@@ -1043,16 +1137,34 @@ class _InsightThread extends StatelessWidget {
         lastStamp = stamp;
       }
       final sameAsAbove =
-          chat && !divider && i > 0 && bubbles[i - 1].kind == bubble.kind;
+          !divider && i > 0 && bubbles[i - 1].kind == bubble.kind;
       startsGroup[i] = !sameAsAbove;
       if (sameAsAbove) endsGroup[i - 1] = false;
       entries.add(_ChatEntry.bubble(i));
     }
+    flushActivity();
+
+    var lastAssistantIndex = -1;
+    for (var i = bubbles.length - 1; i >= 0; i--) {
+      if (bubbles[i].kind == InsightBubbleKind.assistant) {
+        lastAssistantIndex = i;
+        break;
+      }
+    }
+
+    // Only show the standalone waiting bubble when we are busy and not already
+    // streaming text into the latest assistant bubble — otherwise the user sees
+    // duplicate waiting indicators at the same time.
+    final lastIsStreamingAssistant =
+        busy &&
+        bubbles.isNotEmpty &&
+        bubbles.last.kind == InsightBubbleKind.assistant &&
+        bubbles.last.streaming;
+    final showTurnIndicator = busy && !lastIsStreamingAssistant;
 
     // Reversed: the newest row sits at the bottom edge, so a growing streamed
     // reply stays in view without fighting the reader's scroll position. The
-    // turn indicator is that newest row while a turn runs — one for the whole
-    // turn, not one trailing each message.
+    // turn indicator is that newest row while a turn waits for the next reply.
     return ScrollEdgeFade(
       builder: (context, scrollController) => ListView.builder(
         controller: scrollController,
@@ -1063,10 +1175,10 @@ class _InsightThread extends StatelessWidget {
           SolSpace.lg,
           SolSpace.sm,
         ),
-        itemCount: entries.length + (busy ? 1 : 0),
+        itemCount: entries.length + (showTurnIndicator ? 1 : 0),
         itemBuilder: (context, index) {
           final Widget row;
-          if (busy && index == 0) {
+          if (showTurnIndicator && index == 0) {
             row = _BubbleReveal(
               key: const ValueKey('turn-indicator'),
               child: Row(
@@ -1085,18 +1197,48 @@ class _InsightThread extends StatelessWidget {
             );
           } else {
             final entry =
-                entries[entries.length - 1 - (busy ? index - 1 : index)];
-            if (entry.index < 0) {
+                entries[entries.length -
+                    1 -
+                    (showTurnIndicator ? index - 1 : index)];
+            if (entry.time != null) {
               row = _TimeDivider(time: entry.time!);
+            } else if (entry.activityIndices != null) {
+              final indices = entry.activityIndices!;
+              row = _BubbleReveal(
+                key: ValueKey('activity-${indices.first}'),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(
+                      left: _kBotAvatarSize + _kBotAvatarGap,
+                      top: SolSpace.xs,
+                      bottom: SolSpace.xs,
+                    ),
+                    child: _ActivityGroup(
+                      indices: indices,
+                      bubbles: bubbles,
+                      onToggleTrace: onToggleTrace,
+                    ),
+                  ),
+                ),
+              );
             } else {
               final bubbleIndex = entry.index;
               final bubble = bubbles[bubbleIndex];
+              final isStreamingActive =
+                  busy && bubbleIndex == bubbles.length - 1 && bubble.streaming;
               row = _BubbleReveal(
                 key: ValueKey('bubble-$bubbleIndex-${bubble.kind.name}'),
                 child: _BubbleRow(
                   bubble: bubble,
                   agentId: agentId,
                   surfaceColor: surfaceColor,
+                  isStreamingActive: isStreamingActive,
+                  showUsage: showUsage,
+                  conversationUsage: bubbleIndex == lastAssistantIndex
+                      ? conversationUsage
+                      : null,
+                  onOpenContext: onOpenContext,
                   startsGroup: startsGroup[bubbleIndex],
                   endsGroup: endsGroup[bubbleIndex],
                   onToggleTrace: () => onToggleTrace(bubbleIndex),
@@ -1118,11 +1260,13 @@ class _InsightThread extends StatelessWidget {
 }
 
 class _ChatEntry {
-  const _ChatEntry.time(this.time) : index = -1;
-  const _ChatEntry.bubble(this.index) : time = null;
+  const _ChatEntry.time(this.time) : index = -1, activityIndices = null;
+  const _ChatEntry.bubble(this.index) : time = null, activityIndices = null;
+  const _ChatEntry.activity(this.activityIndices) : index = -1, time = null;
 
   final int index;
   final DateTime? time;
+  final List<int>? activityIndices;
 }
 
 class _TimeDivider extends StatelessWidget {
@@ -1274,14 +1418,22 @@ class _BubbleRow extends StatelessWidget {
     required this.bubble,
     required this.agentId,
     required this.surfaceColor,
+    required this.isStreamingActive,
+    required this.showUsage,
     required this.startsGroup,
     required this.endsGroup,
     required this.onToggleTrace,
+    this.conversationUsage,
+    this.onOpenContext,
   });
 
   final InsightBubble bubble;
   final String? agentId;
   final Color surfaceColor;
+  final bool isStreamingActive;
+  final bool showUsage;
+  final SnConversationUsage? conversationUsage;
+  final VoidCallback? onOpenContext;
   final bool startsGroup;
   final bool endsGroup;
   final VoidCallback onToggleTrace;
@@ -1300,6 +1452,10 @@ class _BubbleRow extends StatelessWidget {
           bubble: bubble,
           agentId: agentId,
           surfaceColor: surfaceColor,
+          isStreamingActive: isStreamingActive,
+          showUsage: showUsage,
+          conversationUsage: conversationUsage,
+          onOpenContext: onOpenContext,
           startsGroup: startsGroup,
           endsGroup: endsGroup,
         );
@@ -1511,13 +1667,21 @@ class _AssistantBubble extends StatelessWidget {
     required this.bubble,
     required this.agentId,
     required this.surfaceColor,
+    required this.isStreamingActive,
+    required this.showUsage,
     required this.startsGroup,
     required this.endsGroup,
+    this.conversationUsage,
+    this.onOpenContext,
   });
 
   final InsightBubble bubble;
   final String? agentId;
   final Color surfaceColor;
+  final bool isStreamingActive;
+  final bool showUsage;
+  final SnConversationUsage? conversationUsage;
+  final VoidCallback? onOpenContext;
   final bool startsGroup;
   final bool endsGroup;
 
@@ -1530,6 +1694,16 @@ class _AssistantBubble extends StatelessWidget {
       connectsAbove: !startsGroup,
       connectsBelow: !endsGroup,
     );
+    final runUsage = bubble.usage;
+    final convUsage = conversationUsage;
+    final hasConvUsage =
+        convUsage != null &&
+        (convUsage.totalTokens > 0 ||
+            convUsage.runs > 0 ||
+            convUsage.peakContextUsedTokens != null);
+    final showFooter =
+        showUsage && !isStreamingActive && (runUsage != null || hasConvUsage);
+
     return Padding(
       padding: EdgeInsets.only(
         top: startsGroup ? SolSpace.sm : 2,
@@ -1542,53 +1716,130 @@ class _AssistantBubble extends StatelessWidget {
             AgentAvatar(
               size: _kBotAvatarSize,
               agentId: agentId,
-              busy: bubble.streaming,
+              busy: isStreamingActive,
               ringColor: surfaceColor,
             )
           else
             const SizedBox(width: _kBotAvatarSize),
           const Gap(_kBotAvatarGap),
           Flexible(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: Material(
-                color: scheme.surfaceContainerHigh,
-                shape: RoundedRectangleBorder(borderRadius: shape.borderRadius),
-                clipBehavior: Clip.antiAlias,
-                child: AnimatedSize(
-                  duration: reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 160),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topLeft,
-                  child: Padding(
-                    // A reply is a document: a wider inset than the one a sent
-                    // message gets, so its first and last lines have room off
-                    // the bubble's edge.
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: SolSpace.lg,
-                      vertical: SolSpace.md,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 600),
+                  child: Material(
+                    color: scheme.surfaceContainerHigh,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: shape.borderRadius,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        MessageMarkdown(text: bubble.text),
-                        _AnimatedSlot(
-                          visible: bubble.streaming,
-                          child: const Padding(
-                            padding: EdgeInsets.only(top: SolSpace.sm),
-                            child: _StreamingPulse(),
-                          ),
+                    clipBehavior: Clip.antiAlias,
+                    child: AnimatedSize(
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 160),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topLeft,
+                      child: Padding(
+                        // A reply is a document: a wider inset than the one a
+                        // sent message gets, so its first and last lines have
+                        // room off the bubble's edge.
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: SolSpace.lg,
+                          vertical: SolSpace.md,
                         ),
-                      ],
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            MessageMarkdown(text: bubble.text),
+                            _AnimatedSlot(
+                              visible: isStreamingActive,
+                              child: const Padding(
+                                padding: EdgeInsets.only(top: SolSpace.sm),
+                                child: _StreamingPulse(),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+                if (showFooter)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      left: SolSpace.sm,
+                      top: SolSpace.xs,
+                    ),
+                    child: runUsage != null
+                        ? _TurnUsageFooter(
+                            usage: runUsage,
+                            onTap: onOpenContext,
+                          )
+                        : _ContextStatus(
+                            usage: convUsage!,
+                            onTap: onOpenContext,
+                          ),
+                  ),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Quiet per-turn token and context readout shown beneath an assistant bubble
+/// when the advanced diagnostics setting is enabled.
+class _TurnUsageFooter extends StatelessWidget {
+  const _TurnUsageFooter({required this.usage, this.onTap});
+
+  final SnRunUsage usage;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final parts = <String>[];
+    if (usage.contextUsedTokens != null &&
+        usage.contextWindowTokens != null &&
+        usage.contextWindowTokens! > 0) {
+      parts.add(
+        '${_formatTokens(usage.contextUsedTokens!)} / ${_formatTokens(usage.contextWindowTokens!)}',
+      );
+    } else if (usage.contextUsedTokens != null) {
+      parts.add(
+        'context'.tr(
+          namedArgs: {'count': _formatTokens(usage.contextUsedTokens!)},
+        ),
+      );
+    }
+    if (usage.totalTokens > 0) {
+      parts.add(
+        'totalTokens'.tr(namedArgs: {'count': _formatTokens(usage.totalTokens)}),
+      );
+    }
+    if (parts.isEmpty) return const SizedBox.shrink();
+
+    final label = Text(
+      parts.join(' · '),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        fontSize: 11,
+        color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+      ),
+    );
+    if (onTap == null) return label;
+    return InkWell(
+      borderRadius: BorderRadius.circular(SolRadius.xs),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: label,
       ),
     );
   }
@@ -1961,12 +2212,331 @@ class _TurnIndicatorState extends State<_TurnIndicator>
   }
 }
 
+/// Coarse category for a tool call, mirroring MaidKit's `agent_timeline.dart`
+/// so collapsed activity groups summarize what ran at a glance.
+enum _ToolCategory { read, edit, search, command, tool }
+
+_ToolCategory _toolCategoryForName(String rawName) {
+  final name = rawName.toLowerCase();
+  if (name.contains('search') ||
+      name.contains('grep') ||
+      name.contains('find') ||
+      name.contains('lookup') ||
+      name.contains('web') ||
+      name.contains('fetch')) {
+    return _ToolCategory.search;
+  }
+  if (name.contains('read') ||
+      name.contains('get') ||
+      name.contains('list') ||
+      name.contains('view') ||
+      name.contains('inspect')) {
+    return _ToolCategory.read;
+  }
+  if (name.contains('edit') ||
+      name.contains('write') ||
+      name.contains('update') ||
+      name.contains('create') ||
+      name.contains('delete') ||
+      name.contains('patch')) {
+    return _ToolCategory.edit;
+  }
+  if (name.contains('exec') ||
+      name.contains('shell') ||
+      name.contains('bash') ||
+      name.contains('run') ||
+      name.contains('command') ||
+      name.contains('terminal')) {
+    return _ToolCategory.command;
+  }
+  return _ToolCategory.tool;
+}
+
+IconData _toolCategoryIcon(_ToolCategory category) => switch (category) {
+  _ToolCategory.read => Symbols.description_rounded,
+  _ToolCategory.edit => Symbols.edit_rounded,
+  _ToolCategory.search => Symbols.search_rounded,
+  _ToolCategory.command => Symbols.terminal_rounded,
+  _ToolCategory.tool => Symbols.build_rounded,
+};
+
+String _toolCategoryLabel(_ToolCategory category) => switch (category) {
+  _ToolCategory.read => 'activityCategoryRead'.tr(),
+  _ToolCategory.edit => 'activityCategoryEdit'.tr(),
+  _ToolCategory.search => 'activityCategorySearch'.tr(),
+  _ToolCategory.command => 'activityCategoryCommand'.tr(),
+  _ToolCategory.tool => 'activityCategoryTool'.tr(),
+};
+
+/// One folded run of consecutive thinking & tool calls between messages,
+/// modeled on MaidKit's `agent_timeline.dart` `_ActivityGroup`.
+///
+/// Starts collapsed into a single quiet summary bar showing a live spinner or
+/// status icon, categorized counts, and a preview of the latest step. Tapping
+/// expands smoothly to reveal every step inside.
+class _ActivityGroup extends StatefulWidget {
+  const _ActivityGroup({
+    required this.indices,
+    required this.bubbles,
+    required this.onToggleTrace,
+  });
+
+  final List<int> indices;
+  final List<InsightBubble> bubbles;
+  final void Function(int index) onToggleTrace;
+
+  @override
+  State<_ActivityGroup> createState() => _ActivityGroupState();
+}
+
+class _ActivityGroupState extends State<_ActivityGroup> {
+  var _expanded = false;
+
+  List<InsightBubble> get _rows => [
+    for (final i in widget.indices)
+      if (i >= 0 && i < widget.bubbles.length) widget.bubbles[i],
+  ];
+
+  bool get _running => _rows.any(
+    (b) =>
+        (b.kind == InsightBubbleKind.tool && b.toolRunning) ||
+        (b.kind == InsightBubbleKind.thinking && b.streaming),
+  );
+
+  bool get _failed => _rows.any(
+    (b) =>
+        b.kind == InsightBubbleKind.tool &&
+        b.toolResult == kPersonalityToolResultUnknownTool,
+  );
+
+  String _summary() {
+    final rows = _rows;
+    final tools = [
+      for (final b in rows)
+        if (b.kind == InsightBubbleKind.tool) b,
+    ];
+    final hasRunningTool = tools.any((b) => b.toolRunning);
+    final hasThinking = rows.any((b) => b.kind == InsightBubbleKind.thinking);
+    final hasStreamingThinking = rows.any(
+      (b) => b.kind == InsightBubbleKind.thinking && b.streaming,
+    );
+    final parts = <String>[];
+    if (tools.isNotEmpty) {
+      parts.add(
+        hasRunningTool
+            ? 'activityToolsRunning'.plural(tools.length)
+            : 'activityToolsUsed'.plural(tools.length),
+      );
+    }
+    if (hasThinking) {
+      parts.add(hasStreamingThinking ? 'thinking'.tr() : 'thought'.tr());
+    }
+    return parts.join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final summary = _summary();
+    final running = _running;
+    final failed = _failed;
+    final tools = [
+      for (final b in _rows)
+        if (b.kind == InsightBubbleKind.tool) b,
+    ];
+    final idleIcon = tools.length == 1
+        ? _toolCategoryIcon(_toolCategoryForName(tools.first.text))
+        : null;
+    final iconColor = failed
+        ? scheme.error
+        : running
+        ? scheme.primary
+        : scheme.onSurfaceVariant;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 600),
+      child: Container(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHigh.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(SolRadius.md),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              button: true,
+              expanded: _expanded,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(SolRadius.md),
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    SolSpace.md,
+                    SolSpace.sm,
+                    SolSpace.sm + SolSpace.xs,
+                    SolSpace.sm,
+                  ),
+                  child: Row(
+                    children: [
+                      _ActivityStatusMark(
+                        running: running,
+                        failed: failed,
+                        color: iconColor,
+                        idleIcon: idleIcon,
+                      ),
+                      const Gap(SolSpace.sm),
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: reduceMotion
+                              ? Duration.zero
+                              : const Duration(milliseconds: 180),
+                          layoutBuilder: (currentChild, previousChildren) =>
+                              Stack(
+                                alignment: Alignment.centerLeft,
+                                children: [...previousChildren, ?currentChild],
+                              ),
+                          child: Text(
+                            summary,
+                            key: ValueKey(summary),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const Gap(SolSpace.xs),
+                      _TraceChevron(collapsed: !_expanded),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            AnimatedSize(
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: _expanded
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        SolSpace.xs,
+                        0,
+                        SolSpace.xs,
+                        SolSpace.xs,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            height: 1,
+                            margin: const EdgeInsets.symmetric(
+                              horizontal: SolSpace.sm,
+                            ),
+                            color: scheme.outlineVariant.withValues(
+                              alpha: 0.35,
+                            ),
+                          ),
+                          const Gap(SolSpace.xs),
+                          for (final index in widget.indices)
+                            if (index >= 0 && index < widget.bubbles.length)
+                              widget.bubbles[index].kind ==
+                                      InsightBubbleKind.thinking
+                                  ? _TraceRow(
+                                      bubble: widget.bubbles[index],
+                                      nested: true,
+                                      onToggle: () =>
+                                          widget.onToggleTrace(index),
+                                    )
+                                  : _ToolTraceRow(
+                                      bubble: widget.bubbles[index],
+                                      nested: true,
+                                      onToggle: () =>
+                                          widget.onToggleTrace(index),
+                                    ),
+                        ],
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity, height: 0),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActivityStatusMark extends StatelessWidget {
+  const _ActivityStatusMark({
+    required this.running,
+    required this.failed,
+    required this.color,
+    this.idleIcon,
+  });
+
+  final bool running;
+  final bool failed;
+  final Color color;
+  final IconData? idleIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return SizedBox(
+      width: 18,
+      height: 18,
+      child: AnimatedSwitcher(
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        transitionBuilder: (child, animation) =>
+            ScaleTransition(scale: animation, child: child),
+        child: running
+            ? SizedBox(
+                key: const ValueKey('activity-running'),
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 1.9,
+                  color: color,
+                ),
+              )
+            : Icon(
+                failed
+                    ? Symbols.error_rounded
+                    : (idleIcon ?? Symbols.check_circle_rounded),
+                key: ValueKey(
+                  failed
+                      ? 'activity-failed'
+                      : idleIcon != null
+                      ? 'activity-idle'
+                      : 'activity-done',
+                ),
+                size: 16,
+                color: failed ? scheme.error : color,
+              ),
+      ),
+    );
+  }
+}
+
 /// Assistant reasoning, folded into one log line until opened.
 class _TraceRow extends StatelessWidget {
-  const _TraceRow({required this.bubble, required this.onToggle});
+  const _TraceRow({
+    required this.bubble,
+    required this.onToggle,
+    this.nested = false,
+  });
 
   final InsightBubble bubble;
   final VoidCallback onToggle;
+  final bool nested;
 
   @override
   Widget build(BuildContext context) {
@@ -1980,12 +2550,20 @@ class _TraceRow extends StatelessWidget {
     final snippet = bubble.text.trim().split('\n').first;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: SolSpace.xs),
+      padding: EdgeInsets.symmetric(vertical: nested ? 1 : SolSpace.xs),
       child: Material(
-        color: Colors.transparent,
+        color: nested
+            ? Colors.transparent
+            : scheme.surfaceContainerHigh.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(
+          nested ? SolRadius.sm : SolRadius.md,
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onToggle,
-          borderRadius: BorderRadius.circular(SolRadius.sm),
+          borderRadius: BorderRadius.circular(
+            nested ? SolRadius.sm : SolRadius.md,
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: SolSpace.sm + SolSpace.xxs,
@@ -2038,10 +2616,15 @@ class _TraceRow extends StatelessWidget {
 }
 
 class _ToolTraceRow extends StatelessWidget {
-  const _ToolTraceRow({required this.bubble, required this.onToggle});
+  const _ToolTraceRow({
+    required this.bubble,
+    required this.onToggle,
+    this.nested = false,
+  });
 
   final InsightBubble bubble;
   final VoidCallback onToggle;
+  final bool nested;
 
   @override
   Widget build(BuildContext context) {
@@ -2063,14 +2646,33 @@ class _ToolTraceRow extends StatelessWidget {
     final result = bubble.toolResult;
     final failed = result == kPersonalityToolResultUnknownTool;
     final resultLabel = result == null ? '' : _toolResultLabel(result);
+    final category = _toolCategoryForName(bubble.text);
+    final title = nested
+        ? _toolCategoryLabel(category)
+        : (bubble.toolRunning
+              ? 'activityToolsRunning'.plural(1)
+              : 'activityToolsUsed'.plural(1));
+    final statusText = bubble.toolRunning
+        ? 'activityToolRunning'.tr()
+        : failed
+        ? 'activityToolFailed'.tr()
+        : (nested ? 'activityToolDone'.tr() : '');
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: SolSpace.xs),
+      padding: EdgeInsets.symmetric(vertical: nested ? 1 : SolSpace.xs),
       child: Material(
-        color: Colors.transparent,
+        color: nested
+            ? Colors.transparent
+            : scheme.surfaceContainerHigh.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(
+          nested ? SolRadius.sm : SolRadius.md,
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onToggle,
-          borderRadius: BorderRadius.circular(SolRadius.sm),
+          borderRadius: BorderRadius.circular(
+            nested ? SolRadius.sm : SolRadius.md,
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: SolSpace.sm + SolSpace.xxs,
@@ -2092,25 +2694,30 @@ class _ToolTraceRow extends StatelessWidget {
                       Icon(Symbols.error_rounded, size: 14, color: scheme.error)
                     else
                       Icon(
-                        Symbols.build_rounded,
+                        _toolCategoryIcon(category),
                         size: 14,
                         color: scheme.onSurfaceVariant,
                       ),
                     const Gap(6),
-                    Text(
-                      bubble.text,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurface,
+                        ),
                       ),
                     ),
-                    if (bubble.collapsed && resultLabel.isNotEmpty) ...[
+                    if (statusText.isNotEmpty) ...[
                       const Gap(6),
-                      Expanded(
-                        child: Text(
-                          resultLabel.replaceAll(RegExp(r'\s+'), ' ').trim(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: detailStyle,
+                      Text(
+                        statusText,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: failed
+                              ? scheme.error
+                              : scheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -2210,12 +2817,9 @@ String _formatToolArgs(Map<String, dynamic> args) {
   }
 }
 
-/// The composer, wearing the chat room's rounded elevated surface.
-///
-/// Under the input sits the instrument strip — the reasoning-effort pill on the
-/// left and the conversation's context ring on the right. They are the two
-/// dials for how the companion is about to think, set where the message is
-/// written rather than buried in settings.
+/// The composer: a clean floating pill holding the attachment strip, input
+/// field, and send/stop button. Model override and reasoning effort live in
+/// the chat header so the bottom stays uncluttered.
 class _Composer extends ConsumerWidget {
   const _Composer({
     required this.controller,
@@ -2223,8 +2827,6 @@ class _Composer extends ConsumerWidget {
     required this.attachments,
     required this.busy,
     required this.enterToSend,
-    required this.usage,
-    required this.conversationId,
     required this.onSend,
     required this.onStop,
     required this.onInputChanged,
@@ -2239,12 +2841,6 @@ class _Composer extends ConsumerWidget {
   final List<InsightAttachment> attachments;
   final bool busy;
   final bool enterToSend;
-
-  /// The conversation's running tokens and context, or null before one exists.
-  final SnConversationUsage? usage;
-
-  /// Open thread, when one exists, for the context diagnostics dialog.
-  final String? conversationId;
 
   final VoidCallback onSend;
   final VoidCallback onStop;
@@ -2438,8 +3034,6 @@ class _Composer extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const Gap(SolSpace.xs),
-                _ComposerFooter(usage: usage, conversationId: conversationId),
               ],
             ),
           ),
@@ -2449,140 +3043,14 @@ class _Composer extends ConsumerWidget {
   }
 }
 
-/// The strip under the input: how hard the companion thinks, and how full its
-/// context is. The reasoning pill is the one thing here that is a control; the
-/// context readout is a report.
-class _ComposerFooter extends ConsumerWidget {
-  const _ComposerFooter({required this.usage, this.conversationId});
-
-  final SnConversationUsage? usage;
-  final String? conversationId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final usage = this.usage;
-    // A total the server reported but never filled is not a status worth
-    // showing, so an empty reading leaves the right side blank.
-    final hasUsage =
-        usage != null &&
-        (usage.totalTokens > 0 ||
-            usage.runs > 0 ||
-            usage.peakContextUsedTokens != null);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        SolSpace.sm,
-        0,
-        SolSpace.sm,
-        SolSpace.xs,
-      ),
-      child: Row(
-        children: [
-          const Flexible(child: _ModelControl()),
-          const SizedBox(width: 6),
-          const _ReasoningControl(),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: AnimatedSwitcher(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
-                transitionBuilder: (child, animation) =>
-                    FadeTransition(opacity: animation, child: child),
-                child: hasUsage
-                    ? _ContextStatus(
-                        key: ValueKey(_contextSummary(usage)),
-                        usage: usage,
-                        onTap: conversationId == null
-                            ? null
-                            : () => _showContextDialog(
-                                context,
-                                ref,
-                                conversationId!,
-                              ),
-                      )
-                    : const SizedBox.shrink(key: ValueKey('no-usage')),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The model override pill: empty means the agent/deployment default. Picking
-/// a model persists locally and is sent with each run, where the server also
-/// stores it on the thread.
-class _ModelControl extends ConsumerWidget {
-  const _ModelControl();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
-    final selected = ref.watch(modelSettingProvider);
-    final label = selected.trim().isEmpty
-        ? 'agentDefaultModel'.tr()
-        : selected.trim();
-    return Tooltip(
-      message: 'modelLabel'.tr(),
-      child: InkWell(
-        borderRadius: SolRadius.pillRadius,
-        onTap: () => showModalBottomSheet<void>(
-          context: context,
-          useSafeArea: true,
-          builder: (_) => const _ModelPickerSheet(),
-        ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: scheme.surface,
-            borderRadius: SolRadius.pillRadius,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: SolSpace.sm + SolSpace.xxs,
-              vertical: SolSpace.xs + 2,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.memory_rounded,
-                  size: 14,
-                  color: scheme.onSurfaceVariant,
-                ),
-                const Gap(5),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: selected.isEmpty
-                          ? scheme.onSurfaceVariant
-                          : scheme.onSurface,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ModelPickerSheet extends ConsumerWidget {
-  const _ModelPickerSheet();
+/// Unified sheet for overriding the conversation's reasoning effort and model.
+class _RunSettingsSheet extends ConsumerWidget {
+  const _RunSettingsSheet();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final modelsAsync = ref.watch(personalityModelsProvider);
     final selected = ref.watch(modelSettingProvider);
     final models = modelsAsync.value ?? const <SnPersonalityModel>[];
@@ -2593,8 +3061,9 @@ class _ModelPickerSheet extends ConsumerWidget {
     }
 
     return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.55,
+      height: MediaQuery.sizeOf(context).height * 0.62,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -2607,7 +3076,7 @@ class _ModelPickerSheet extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'chooseModel'.tr(),
+                    'modelAndReasoning'.tr(),
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
@@ -2617,6 +3086,43 @@ class _ModelPickerSheet extends ConsumerWidget {
                   icon: const Icon(Symbols.close_rounded),
                 ),
               ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.xl,
+              SolSpace.xs,
+              SolSpace.xl,
+              SolSpace.md,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'reasoningLevel'.tr(),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const _ReasoningControl(),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.xl,
+              SolSpace.xs,
+              SolSpace.xl,
+              SolSpace.xs,
+            ),
+            child: Text(
+              'modelLabel'.tr(),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           Expanded(
@@ -2862,8 +3368,8 @@ class _ContextDiagnosticsSheet extends HookConsumerWidget {
 class _ReasoningControl extends ConsumerWidget {
   const _ReasoningControl();
 
-  /// The levels the pill offers, in the order it shows them.
-  static const _levels = [
+  /// The levels the dial offers, in the order it shows them.
+  static const levels = [
     ReasoningSetting.low,
     ReasoningSetting.medium,
     ReasoningSetting.high,
@@ -2871,12 +3377,8 @@ class _ReasoningControl extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     final setting = ref.watch(reasoningSettingProvider);
-    // A level the pill does not offer — the model's default, or an `off` a
-    // previous build stored — leaves the pill unlit and says so in the tooltip
-    // rather than lighting a level the run would not be sent.
-    final active = _levels.contains(setting) ? setting : null;
+    final active = levels.contains(setting) ? setting : null;
 
     void choose(ReasoningSetting level) => ref
         .read(reasoningSettingProvider.notifier)
@@ -2886,33 +3388,18 @@ class _ReasoningControl extends ConsumerWidget {
       message: active == null
           ? 'reasoningEffort'.tr(namedArgs: {'level': setting.label})
           : 'reasoningEffortTapDefault'.tr(namedArgs: {'level': setting.label}),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: scheme.surface,
-          borderRadius: SolRadius.pillRadius,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(SolSpace.xxs + 1),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 5, right: 4),
-                child: Icon(
-                  Symbols.psychology_rounded,
-                  size: 14,
-                  color: scheme.onSurfaceVariant,
-                ),
+      child: Padding(
+        padding: const EdgeInsets.all(SolSpace.xxs + 1),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final level in levels)
+              _ReasoningSegment(
+                label: level.label,
+                selected: level == active,
+                onTap: () => choose(level),
               ),
-              for (final level in _levels)
-                _ReasoningSegment(
-                  label: level.label,
-                  selected: level == active,
-                  onTap: () => choose(level),
-                ),
-              const SizedBox(width: 4),
-            ],
-          ),
+          ],
         ),
       ),
     );
@@ -2955,7 +3442,9 @@ class _ReasoningSegment extends StatelessWidget {
             vertical: SolSpace.xs + 1,
           ),
           decoration: BoxDecoration(
-            color: selected ? scheme.primaryContainer : Colors.transparent,
+            color: selected
+                ? scheme.surfaceContainerHigh.withValues(alpha: 0.8)
+                : Colors.transparent,
             borderRadius: SolRadius.pillRadius,
           ),
           child: Text(
@@ -2964,8 +3453,8 @@ class _ReasoningSegment extends StatelessWidget {
               fontSize: 11,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               color: selected
-                  ? scheme.onPrimaryContainer
-                  : scheme.onSurfaceVariant,
+                  ? scheme.onSurface
+                  : scheme.onSurfaceVariant.withValues(alpha: 0.68),
             ),
           ),
         ),
@@ -2978,7 +3467,7 @@ class _ReasoningSegment extends StatelessWidget {
 /// has seen, then the numbers behind it. Quiet at rest; the ring warms to the
 /// accent as the window fills, and to the error tone at its end.
 class _ContextStatus extends StatelessWidget {
-  const _ContextStatus({super.key, required this.usage, this.onTap});
+  const _ContextStatus({required this.usage, this.onTap});
 
   final SnConversationUsage usage;
   final VoidCallback? onTap;

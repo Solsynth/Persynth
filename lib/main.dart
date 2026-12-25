@@ -176,24 +176,31 @@ class MyApp extends StatelessWidget {
         // chrome. Everything else gets the quiet desktop frame.
         if (isPetWindow && DesktopWindowFrame.isPlatformDesktop) return content;
 
-        // The launch update check rides with the main window's frame. The pet
-        // window is a second engine of the same app, and one check per launch
-        // is what the preference in settings promises. Both the app and
-        // DesktopWindowFrame share the same `material_ui` theme from
-        // `buildPersynthTheme`, so no wrapper theme is needed here.
+        // DesktopWindowFrame paints its title bar with
+        // `colorScheme.surfaceContainer`. Match it to the page's outer
+        // `surface` so the title bar and window frame read as one seamless
+        // canvas, then restore the full app theme for the content below.
+        final appTheme = Theme.of(context);
         return UpdateCheckOnLaunch(
-          child: DesktopWindowFrame(
-            isDesktopPlatform: DesktopWindowFrame.isPlatformDesktop,
-            title: Text(
-              isPetWindow ? 'appNameMochi'.tr() : 'appNamePersynth'.tr(),
-              style: TextStyle(
-                fontFamily: PersynthFonts.sans,
-                fontSize: 11,
-                letterSpacing: 1.1,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+          child: Theme(
+            data: appTheme.copyWith(
+              colorScheme: appTheme.colorScheme.copyWith(
+                surfaceContainer: appTheme.colorScheme.surface,
               ),
             ),
-            child: content,
+            child: DesktopWindowFrame(
+              isDesktopPlatform: DesktopWindowFrame.isPlatformDesktop,
+              title: Text(
+                isPetWindow ? 'appNameMochi'.tr() : 'appNamePersynth'.tr(),
+                style: TextStyle(
+                  fontFamily: PersynthFonts.sans,
+                  fontSize: 11,
+                  letterSpacing: 1.1,
+                  color: appTheme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              child: Theme(data: appTheme, child: content),
+            ),
           ),
         );
       },
