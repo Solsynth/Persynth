@@ -3,6 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/personality/personality_service.dart';
+import 'package:persynth/theme/app_theme.dart';
 
 /// A drive file's picture, drawn from the id alone, filling the space it is
 /// given.
@@ -71,7 +72,7 @@ class DriveFilePlaceholder extends StatelessWidget {
       builder: (context, constraints) => Container(
         decoration: BoxDecoration(
           color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(SolRadius.md),
         ),
         child: Center(
           child: Icon(

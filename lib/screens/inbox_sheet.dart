@@ -11,6 +11,7 @@ import 'package:persynth/personality/insight_chat_controller.dart';
 import 'package:persynth/personality/interaction_providers.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
+import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/ask_user_form.dart';
 
 /// The account's attention surface: pending `ask_user` questions, node-tool
@@ -200,9 +201,14 @@ class InboxSheet extends HookConsumerWidget {
             );
           }
           return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.page,
+              SolSpace.sm,
+              SolSpace.page,
+              SolSpace.xxl,
+            ),
             itemCount: inbox.items.length,
-            separatorBuilder: (_, _) => const Gap(8),
+            separatorBuilder: (_, _) => const Gap(SolSpace.md),
             itemBuilder: (context, index) {
               final item = inbox.items[index];
               final busy = busyItem.value == item.id;
@@ -233,7 +239,12 @@ class InboxSheet extends HookConsumerWidget {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+              padding: const EdgeInsets.fromLTRB(
+                SolSpace.page,
+                SolSpace.md,
+                SolSpace.md,
+                SolSpace.sm,
+              ),
               child: Row(
                 children: [
                   Icon(Symbols.inbox_rounded, color: scheme.primary),
@@ -271,7 +282,6 @@ class InboxSheet extends HookConsumerWidget {
                 ],
               ),
             ),
-            const Divider(height: 1),
             Expanded(child: body()),
           ],
         ),
@@ -303,10 +313,13 @@ class _CountBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: SolSpace.sm + SolSpace.xxs,
+        vertical: SolSpace.xxs + 1,
+      ),
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: SolRadius.pillRadius,
       ),
       child: Text(
         label,
@@ -506,7 +519,7 @@ class _InboxItemCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(SolSpace.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

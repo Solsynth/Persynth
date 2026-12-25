@@ -109,7 +109,7 @@ class MessageMarkdown extends StatelessWidget {
         final isNetworkImage = uri.scheme == 'https' || uri.scheme == 'http';
         if (!isNetworkImage) return _BrokenImage(alt: alt);
         return ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(SolRadius.sm),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 360),
             child: Image.network(
@@ -197,12 +197,6 @@ MarkdownStyleSheet persynthMarkdownStyleSheet(BuildContext context) {
   final base = MarkdownStyleSheet.fromTheme(theme);
   final soft = scheme.onSurfaceVariant;
 
-  /// A rule one device pixel thick, whatever the screen does with a logical one.
-  final hairline = BorderSide(
-    color: scheme.outlineVariant,
-    width: 1 / MediaQuery.devicePixelRatioOf(context),
-  );
-
   TextStyle sans(
     double size, {
     double? height,
@@ -271,14 +265,13 @@ MarkdownStyleSheet persynthMarkdownStyleSheet(BuildContext context) {
     // flat: a rounded chip inside a line of prose breaks the line it sits in.
     code: mono(13, background: scheme.surface),
 
-    // A quotation is another voice — italic, softer — marked with a bar rather
-    // than a box, so it stays one column of text.
+    // A quotation is another voice — italic, softer — set on its own tonal
+    // block rather than behind a rule.
     blockquote: sans(15, height: 1.6, color: soft, style: FontStyle.italic),
-    blockquotePadding: const EdgeInsets.fromLTRB(14, 2, 6, 2),
+    blockquotePadding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
     blockquoteDecoration: BoxDecoration(
-      border: Border(
-        left: BorderSide(color: soft.withValues(alpha: 0.35), width: 2),
-      ),
+      color: scheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(SolRadius.sm),
     ),
 
     // A bullet is a marker, not prose: it takes the soft tone, and the indent
@@ -289,23 +282,21 @@ MarkdownStyleSheet persynthMarkdownStyleSheet(BuildContext context) {
 
     blockSpacing: _kParagraphSpacing,
 
-    // The code well: the page's own paper inside the bubble, a control hairline
-    // around it, and no padding of its own — [MarkdownCodeBlock] sets its pane
-    // against the well's edge and lets the code scroll under it.
+    // The code well: the page's own paper inside the bubble, tone alone
+    // separating it, and no padding of its own — [MarkdownCodeBlock] sets its
+    // pane against the well's edge and lets the code scroll under it.
     codeblockDecoration: BoxDecoration(
       color: scheme.surface,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: scheme.outlineVariant, width: hairline.width),
+      borderRadius: BorderRadius.circular(SolRadius.md),
     ),
     codeblockPadding: EdgeInsets.zero,
 
-    // A rule is a hairline, not a bar: in a reply it marks a change of subject,
-    // and the air blockSpacing leaves around it is what carries that.
-    horizontalRuleDecoration: BoxDecoration(border: Border(top: hairline)),
+    // The design has no rules: a horizontal rule leaves only the paragraph
+    // spacing around it.
+    horizontalRuleDecoration: const BoxDecoration(),
 
-    // A table carries its own grid, and a grid is rules: one hairline per row
-    // edge, none between columns, and no leading padding on the first cell — so
-    // the first column starts exactly where the prose above it does.
+    // A table has no grid: cells are separated by air and the tonal header
+    // alone, with the first column aligned to the prose above it.
     tableHead: mono(
       11,
       weight: FontWeight.w600,
@@ -314,13 +305,9 @@ MarkdownStyleSheet persynthMarkdownStyleSheet(BuildContext context) {
     ),
     tableHeadAlign: TextAlign.left,
     tableBody: sans(14, height: 1.45),
-    tableCellsPadding: const EdgeInsets.fromLTRB(0, 7, 14, 7),
-    tableHeadCellsPadding: const EdgeInsets.fromLTRB(0, 4, 14, 8),
-    tableBorder: TableBorder(
-      horizontalInside: hairline,
-      top: hairline,
-      bottom: hairline,
-    ),
+    tableCellsPadding: const EdgeInsets.fromLTRB(0, 8, 14, 8),
+    tableHeadCellsPadding: const EdgeInsets.fromLTRB(0, 4, 14, 10),
+    tableBorder: const TableBorder(),
 
     checkbox: TextStyle(color: scheme.primary),
   );
@@ -367,7 +354,7 @@ class _StickerImage extends StatelessWidget {
     return Tooltip(
       message: ':$placeholder:',
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(SolRadius.xs),
         child: Image.network(
           _stickerUrl(placeholder),
           width: dimension,
@@ -378,7 +365,7 @@ class _StickerImage extends StatelessWidget {
             height: dimension,
             decoration: BoxDecoration(
               color: cs.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(SolRadius.xs),
             ),
             child: Icon(
               Icons.emoji_emotions_outlined,

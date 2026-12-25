@@ -8,6 +8,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:persynth/personality/interaction_providers.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
+import 'package:persynth/theme/app_theme.dart';
 
 /// Settings → Devices: approve an `agentd login` code, see the account's
 /// connected compute nodes, prefer one for scheduling and revoke nodes.
@@ -104,18 +105,19 @@ class ComputeNodesTab extends HookConsumerWidget {
     }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(SolSpace.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
+        spacing: SolSpace.xl,
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.only(top: SolSpace.xs),
             child: Text(
               'computeNodes'.tr(),
-              style: theme.textTheme.titleMedium?.copyWith(
+              style: theme.textTheme.titleSmall?.copyWith(
                 color: scheme.primary,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
               ),
             ),
           ),
@@ -128,7 +130,7 @@ class ComputeNodesTab extends HookConsumerWidget {
           Card(
             margin: EdgeInsets.zero,
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(SolSpace.card),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -152,8 +154,11 @@ class ComputeNodesTab extends HookConsumerWidget {
                           textCapitalization: TextCapitalization.characters,
                           decoration: InputDecoration(
                             hintText: 'nodePairingCode'.tr(),
-                            border: const OutlineInputBorder(),
                             isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: SolSpace.lg,
+                              vertical: SolSpace.md,
+                            ),
                           ),
                           onSubmitted: (_) => approve(),
                         ),
@@ -179,7 +184,7 @@ class ComputeNodesTab extends HookConsumerWidget {
             error: (error, _) => Card(
               margin: EdgeInsets.zero,
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(SolSpace.card),
                 child: Column(
                   children: [
                     Text(
@@ -215,7 +220,7 @@ class ComputeNodesTab extends HookConsumerWidget {
                 );
               }
               return Column(
-                spacing: 8,
+                spacing: SolSpace.md,
                 children: [
                   for (final node in nodes)
                     _ComputeNodeCard(
@@ -262,7 +267,7 @@ class _ComputeNodeCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(SolSpace.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

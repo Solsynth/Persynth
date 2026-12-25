@@ -7,6 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:persynth/auth/solar_auth_controller.dart';
 import 'package:persynth/auth/solar_sign_in_panel.dart';
 import 'package:persynth/router.dart';
+import 'package:persynth/theme/app_theme.dart';
 
 /// The app's front door: nothing of the app's own is drawn until an account is
 /// signed in, and the conversation is only reachable from here.
@@ -66,9 +67,7 @@ class _GatePageState extends ConsumerState<GatePage> {
 
   Widget _ready() {
     _enter();
-    return const _GateFrame(
-      child: Center(child: CircularProgressIndicator()),
-    );
+    return const _GateFrame(child: Center(child: CircularProgressIndicator()));
   }
 }
 
@@ -100,13 +99,13 @@ class _SignInPanel extends StatelessWidget {
             ),
           ),
         ),
-        const Gap(20),
+        const Gap(SolSpace.xl),
         Text(
           'appNamePersynth'.tr(),
           textAlign: TextAlign.center,
           style: theme.textTheme.headlineMedium?.copyWith(letterSpacing: -0.5),
         ),
-        const Gap(8),
+        const Gap(SolSpace.sm),
         Text(
           'gateDescription'.tr(),
           textAlign: TextAlign.center,
@@ -114,7 +113,7 @@ class _SignInPanel extends StatelessWidget {
             color: scheme.onSurfaceVariant,
           ),
         ),
-        const Gap(28),
+        const Gap(SolSpace.xxl),
         const SolarSignInPanel(),
       ],
     );
@@ -140,18 +139,15 @@ class _GateFrame extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 520),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 24,
+                  horizontal: SolSpace.page,
+                  vertical: SolSpace.xxl,
                 ),
                 child: Material(
-                  color: scheme.surfaceContainer,
-                  borderRadius: BorderRadius.circular(24),
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(SolRadius.dialog),
                   clipBehavior: Clip.antiAlias,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 28,
-                      vertical: 32,
-                    ),
+                    padding: const EdgeInsets.all(SolSpace.xxxl),
                     child: child,
                   ),
                 ),

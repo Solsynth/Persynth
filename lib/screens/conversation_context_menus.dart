@@ -26,7 +26,6 @@ Menu conversationRowMenu({
           title: 'removeFromGroup'.tr(),
           callback: () => onSelected(ConversationRowAction.removeFromGroup),
         ),
-      MenuSeparator(),
       MenuAction(
         title: 'delete'.tr(),
         attributes: const MenuActionAttributes(destructive: true),
@@ -57,7 +56,6 @@ Menu conversationGroupMenu({
               : ConversationGroupAction.archive,
         ),
       ),
-      MenuSeparator(),
       MenuAction(
         title: 'delete'.tr(),
         attributes: const MenuActionAttributes(destructive: true),

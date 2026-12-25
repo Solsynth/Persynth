@@ -38,6 +38,10 @@ class McpServersSection extends ConsumerWidget {
       return Card(
         margin: EdgeInsets.zero,
         child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: SolSpace.xl,
+            vertical: SolSpace.xs,
+          ),
           leading: const Icon(Symbols.devices_rounded),
           title: Text('mcpServers'.tr()),
           subtitle: Text('mcpServersWebNote'.tr()),
@@ -54,6 +58,10 @@ class McpServersSection extends ConsumerWidget {
         children: [
           if (servers.isEmpty)
             ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: SolSpace.xl,
+                vertical: SolSpace.xs,
+              ),
               leading: const Icon(Symbols.hub_rounded),
               title: Text('noMcpServers'.tr()),
               subtitle: Text(
@@ -63,15 +71,13 @@ class McpServersSection extends ConsumerWidget {
                 ),
               ),
             ),
-          for (final (index, server) in servers.indexed) ...[
-            if (index > 0) const Divider(height: 1),
-            _ServerRow(
-              server: server,
-              state: catalogue[server.id],
-            ),
-          ],
-          const Divider(height: 1),
+          for (final server in servers)
+            _ServerRow(server: server, state: catalogue[server.id]),
           ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: SolSpace.xl,
+              vertical: SolSpace.xs,
+            ),
             leading: const Icon(Symbols.add_rounded),
             title: Text('addServer'.tr()),
             subtitle: Text(
@@ -82,8 +88,11 @@ class McpServersSection extends ConsumerWidget {
             ),
             onTap: () => showMcpServerDialog(context, ref),
           ),
-          const Divider(height: 1),
           ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: SolSpace.xl,
+              vertical: SolSpace.xs,
+            ),
             leading: const Icon(Symbols.content_paste_rounded),
             title: Text('pasteJsonConfig'.tr()),
             subtitle: Text(
@@ -118,14 +127,20 @@ class _ServerRow extends ConsumerWidget {
     final detail = switch (status) {
       null => 'checkingServer'.tr(),
       McpServerState(checked: false) => 'checkingServer'.tr(),
-      McpServerState(error: final error?) =>
-        'notReachable'.tr(namedArgs: {'error': error}),
-      McpServerState(tools: final tools) => tools.length == 1
-          ? 'toolAvailable'.tr(namedArgs: {'count': '${tools.length}'})
-          : 'toolsAvailable'.tr(namedArgs: {'count': '${tools.length}'}),
+      McpServerState(error: final error?) => 'notReachable'.tr(
+        namedArgs: {'error': error},
+      ),
+      McpServerState(tools: final tools) =>
+        tools.length == 1
+            ? 'toolAvailable'.tr(namedArgs: {'count': '${tools.length}'})
+            : 'toolsAvailable'.tr(namedArgs: {'count': '${tools.length}'}),
     };
 
     return ListTile(
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: SolSpace.xl,
+        vertical: SolSpace.xs,
+      ),
       leading: Icon(
         settled
             ? (reachable ? Symbols.dns_rounded : Symbols.link_off_rounded)
@@ -148,15 +163,13 @@ class _ServerRow extends ConsumerWidget {
           IconButton(
             tooltip: 'checkAgain'.tr(),
             icon: const Icon(Symbols.refresh),
-            onPressed: () => ref
-                .read(mcpCatalogueProvider.notifier)
-                .refresh(server.id),
+            onPressed: () =>
+                ref.read(mcpCatalogueProvider.notifier).refresh(server.id),
           ),
           IconButton(
             tooltip: 'edit'.tr(),
             icon: const Icon(Symbols.edit),
-            onPressed: () =>
-                showMcpServerDialog(context, ref, server: server),
+            onPressed: () => showMcpServerDialog(context, ref, server: server),
           ),
           IconButton(
             tooltip: 'remove'.tr(),
@@ -172,7 +185,9 @@ class _ServerRow extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('removeServerConfirmation'.tr(namedArgs: {'name': server.name})),
+        title: Text(
+          'removeServerConfirmation'.tr(namedArgs: {'name': server.name}),
+        ),
         content: Text('removeServerDescription'.tr()),
         actions: [
           TextButton(
@@ -326,9 +341,7 @@ class _ImportOutcome extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          added == 0
-              ? 'noServersAdded'.tr()
-              : 'serversAdded'.plural(added),
+          added == 0 ? 'noServersAdded'.tr() : 'serversAdded'.plural(added),
           style: theme.textTheme.titleSmall,
         ),
         const SizedBox(height: 4),
@@ -435,9 +448,7 @@ class _McpServerDialog extends HookConsumerWidget {
               const SizedBox(height: 12),
               Text(
                 error.value!,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                ),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ],
           ],

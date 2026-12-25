@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 
 import 'package:persynth/personality/personality_api.dart';
+import 'package:persynth/theme/app_theme.dart';
 
 /// Renders an `ask_user` request: structured choices, multi-select options and
 /// optional free text, then hands the normalized answers to [onSubmit].
@@ -129,10 +130,10 @@ class _AskUserFormState extends State<AskUserForm> {
       children: [
         for (final question in widget.questions) ...[
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(SolSpace.lg),
             decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(14),
+              color: scheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(SolRadius.md),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -188,8 +189,9 @@ class _AskUserFormState extends State<AskUserForm> {
                       hintText: question.options.isEmpty
                           ? 'typeAnswer'.tr()
                           : 'additionalComments'.tr(),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: SolSpace.lg,
+                        vertical: SolSpace.md,
                       ),
                       isDense: true,
                     ),
@@ -198,7 +200,7 @@ class _AskUserFormState extends State<AskUserForm> {
               ],
             ),
           ),
-          const Gap(10),
+          const Gap(SolSpace.md),
         ],
         if (_error != null) ...[
           Text(

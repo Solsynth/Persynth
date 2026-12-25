@@ -20,6 +20,7 @@ import 'package:persynth/screens/compute_nodes_tab.dart';
 import 'package:persynth/screens/notification_preferences_card.dart';
 import 'package:persynth/screens/server_tools_card.dart';
 import 'package:persynth/shared/app_update.dart';
+import 'package:persynth/theme/app_theme.dart';
 
 /// The width the settings content is held to, matching the conversation's
 /// reading column so a wide window shows the same measure everywhere.
@@ -57,28 +58,46 @@ class SettingsPage extends HookConsumerWidget {
           // Aligned rather than centered on the vertical axis so the strip
           // sits exactly where a full-width TabBar would, indicator included.
           bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(kTextTabBarHeight),
+            preferredSize: const Size.fromHeight(
+              kTextTabBarHeight + SolSpace.sm,
+            ),
             child: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   maxWidth: _kSettingsContentWidth,
                 ),
-                child: TabBar(
-                  // Not `fill`: equal-width tabs would either clip a label on
-                  // a phone or hand each of the four a quarter of a desktop
-                  // window. The strip scrolls once the labels stop fitting.
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  tabs: [
-                    _SettingsTab(Symbols.tune_rounded, 'general'.tr()),
-                    _SettingsTab(Symbols.extension, 'catalog'.tr()),
-                    _SettingsTab(Symbols.receipt_long, 'billing'.tr()),
-                    _SettingsTab(Symbols.query_stats, 'usage'.tr()),
-                    _SettingsTab(Symbols.key, 'credentials'.tr()),
-                    _SettingsTab(Symbols.dns_rounded, 'devices'.tr()),
-                  ],
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    SolSpace.page,
+                    0,
+                    SolSpace.page,
+                    SolSpace.sm,
+                  ),
+                  child: Material(
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(SolRadius.card),
+                    clipBehavior: Clip.antiAlias,
+                    child: TabBar(
+                      // Not `fill`: equal-width tabs would either clip a label
+                      // on a phone or hand each of the six a quarter of a
+                      // desktop window. The strip scrolls once labels stop
+                      // fitting.
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: SolSpace.sm,
+                      ),
+                      tabs: [
+                        _SettingsTab(Symbols.tune_rounded, 'general'.tr()),
+                        _SettingsTab(Symbols.extension, 'catalog'.tr()),
+                        _SettingsTab(Symbols.receipt_long, 'billing'.tr()),
+                        _SettingsTab(Symbols.query_stats, 'usage'.tr()),
+                        _SettingsTab(Symbols.key, 'credentials'.tr()),
+                        _SettingsTab(Symbols.dns_rounded, 'devices'.tr()),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -167,120 +186,133 @@ class _GeneralSettingsTab extends HookConsumerWidget {
       }
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        _SectionHeader('account'.tr()),
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-            child: Row(
-              children: [
-                _AccountAvatar(user: authState.user),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: authState.user == null
-                      ? Text(
-                          'notSignedIn'.tr(),
-                          style: theme.textTheme.bodyMedium,
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              authState.user!.name,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            if (authState.user!.handle.isNotEmpty)
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        SolSpace.page,
+        SolSpace.lg,
+        SolSpace.page,
+        SolSpace.xxxl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _SectionHeader('account'.tr()),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SolSpace.xl,
+                SolSpace.lg,
+                SolSpace.md,
+                SolSpace.lg,
+              ),
+              child: Row(
+                children: [
+                  _AccountAvatar(user: authState.user),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: authState.user == null
+                        ? Text(
+                            'notSignedIn'.tr(),
+                            style: theme.textTheme.bodyMedium,
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Text(
-                                '@${authState.user!.handle}',
-                                style: theme.textTheme.bodySmall,
+                                authState.user!.name,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                          ],
-                        ),
-                ),
-                if (authState.status == SolarAuthStatus.checking ||
-                    authState.status == SolarAuthStatus.signingIn)
-                  const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else if (authState.user != null)
-                  TextButton(onPressed: signOut, child: Text('signOut'.tr())),
-              ],
+                              if (authState.user!.handle.isNotEmpty)
+                                Text(
+                                  '@${authState.user!.handle}',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                            ],
+                          ),
+                  ),
+                  if (authState.status == SolarAuthStatus.checking ||
+                      authState.status == SolarAuthStatus.signingIn)
+                    const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else if (authState.user != null)
+                    TextButton(onPressed: signOut, child: Text('signOut'.tr())),
+                ],
+              ),
             ),
           ),
-        ),
-        if (authState.user == null) ...[
-          const SizedBox(height: 12),
-          const SolarSignInPanel(),
-        ],
-        const SizedBox(height: 20),
-        _SectionHeader('server'.tr()),
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'personalityServerUrl'.tr(),
-                  style: theme.textTheme.titleSmall,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'personalityServerDescription'.tr(),
-                  style: theme.textTheme.bodySmall,
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: urlController,
-                        decoration: const InputDecoration(
-                          hintText: 'https://api.solian.app',
+          if (authState.user == null) ...[
+            const SizedBox(height: 12),
+            const SolarSignInPanel(),
+          ],
+          const SizedBox(height: SolSpace.section),
+          _SectionHeader('server'.tr()),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(SolSpace.card),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'personalityServerUrl'.tr(),
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'personalityServerDescription'.tr(),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: urlController,
+                          decoration: const InputDecoration(
+                            hintText: 'https://api.solian.app',
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: savingUrl.value ? null : saveServerUrl,
-                      child: Text('save'.tr()),
-                    ),
-                  ],
-                ),
-              ],
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: savingUrl.value ? null : saveServerUrl,
+                        child: Text('save'.tr()),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 20),
-        _SectionHeader('notifications'.tr()),
-        const NotificationPreferencesCard(),
-        const SizedBox(height: 20),
-        _SectionHeader('serverTools'.tr()),
-        const ServerToolsCard(),
-        const SizedBox(height: 20),
-        _SectionHeader('language'.tr()),
-        const _LanguageSection(),
-        const SizedBox(height: 20),
-        _SectionHeader('plugins'.tr()),
-        const _PluginsSection(),
-        const SizedBox(height: 20),
-        _SectionHeader('updates'.tr()),
-        const _UpdatesSection(),
-        const SizedBox(height: 20),
-        // The servers the companions' server-backed plugins point at sit below
-        // the switches rather than above them: the switches are what the user
-        // works with daily, and a list that only grows when a server is
-        // connected must not push them down the page.
-        _SectionHeader('connections'.tr()),
-        const McpServersSection(),
-      ],
+          const SizedBox(height: SolSpace.section),
+          _SectionHeader('notifications'.tr()),
+          const NotificationPreferencesCard(),
+          const SizedBox(height: SolSpace.section),
+          _SectionHeader('serverTools'.tr()),
+          const ServerToolsCard(),
+          const SizedBox(height: SolSpace.section),
+          _SectionHeader('language'.tr()),
+          const _LanguageSection(),
+          const SizedBox(height: SolSpace.section),
+          _SectionHeader('plugins'.tr()),
+          const _PluginsSection(),
+          const SizedBox(height: SolSpace.section),
+          _SectionHeader('updates'.tr()),
+          const _UpdatesSection(),
+          const SizedBox(height: SolSpace.section),
+          // The servers the companions' server-backed plugins point at sit below
+          // the switches rather than above them: the switches are what the user
+          // works with daily, and a list that only grows when a server is
+          // connected must not push them down the page.
+          _SectionHeader('connections'.tr()),
+          const McpServersSection(),
+        ],
+      ),
     );
   }
 }
@@ -372,8 +404,7 @@ class _PluginsSection extends ConsumerWidget {
       margin: EdgeInsets.zero,
       child: Column(
         children: [
-          for (final (index, plugin) in plugins.indexed) ...[
-            if (index > 0) const Divider(height: 1),
+          for (final plugin in plugins) ...[
             SwitchListTile(
               value: enabled.contains(plugin.id),
               onChanged: (value) => notifier.setEnabled(plugin.id, value),
@@ -535,7 +566,6 @@ class _UpdatesSection extends ConsumerWidget {
               ),
             ),
           ),
-          const Divider(height: 1),
           ListTile(
             leading: const Icon(Symbols.cloud_download),
             title: Text('checkForUpdates'.tr()),
@@ -573,12 +603,18 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(
+        SolSpace.xs,
+        0,
+        SolSpace.xs,
+        SolSpace.sm,
+      ),
       child: Text(
         title,
-        style: theme.textTheme.titleMedium?.copyWith(
+        style: theme.textTheme.titleSmall?.copyWith(
           color: theme.colorScheme.primary,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.2,
         ),
       ),
     );

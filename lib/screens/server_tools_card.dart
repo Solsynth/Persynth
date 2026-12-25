@@ -63,9 +63,9 @@ class ServerToolsCard extends HookConsumerWidget {
         ref.invalidate(solarOAuthStatusProvider);
       } catch (error) {
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(personalityErrorMessage(error))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(personalityErrorMessage(error))),
+          );
         }
       } finally {
         busy.value = false;
@@ -79,9 +79,9 @@ class ServerToolsCard extends HookConsumerWidget {
         ref.invalidate(solarOAuthStatusProvider);
       } catch (error) {
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(personalityErrorMessage(error))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(personalityErrorMessage(error))),
+          );
         }
       } finally {
         busy.value = false;
@@ -99,9 +99,9 @@ class ServerToolsCard extends HookConsumerWidget {
         ref.invalidate(toolApprovalPreferenceProvider);
       } catch (error) {
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(personalityErrorMessage(error))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(personalityErrorMessage(error))),
+          );
         }
       }
     }
@@ -172,7 +172,8 @@ class ServerToolsCard extends HookConsumerWidget {
                 if (!oauth.connected || !oauth.termsAccepted)
                   FilledButton.tonal(
                     onPressed:
-                        (busy.value || (!oauth.configured && !oauth.needsReauth))
+                        (busy.value ||
+                            (!oauth.configured && !oauth.needsReauth))
                         ? null
                         : connectOAuth,
                     child: Text(
@@ -186,7 +187,6 @@ class ServerToolsCard extends HookConsumerWidget {
               ],
             ),
           ),
-          const Divider(height: 1),
           ListTile(
             leading: const Icon(Symbols.shield_person_rounded),
             title: Text('toolApprovalPolicy'.tr()),
@@ -214,7 +214,6 @@ class ServerToolsCard extends HookConsumerWidget {
               ),
             ),
           ),
-          const Divider(height: 1),
           ExpansionTile(
             leading: const Icon(Symbols.tune_rounded),
             title: Text('toolApprovalPerSkill'.tr()),

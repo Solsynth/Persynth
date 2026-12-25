@@ -221,17 +221,13 @@ class _PetPageState extends State<PetPage> {
       accessToken = await _auth.accessToken();
     } on SolarAuthException {
       if (mounted) {
-        setState(
-          () => _behavior.setStatus('signInToTalk'.tr(), face: 'o.o'),
-        );
+        setState(() => _behavior.setStatus('signInToTalk'.tr(), face: 'o.o'));
       }
       return;
     }
     if (accessToken == null) {
       if (mounted) {
-        setState(
-          () => _behavior.setStatus('signInToTalk'.tr(), face: 'o.o'),
-        );
+        setState(() => _behavior.setStatus('signInToTalk'.tr(), face: 'o.o'));
       }
       return;
     }
@@ -298,7 +294,7 @@ $transcript''';
       width: double.infinity,
       decoration: BoxDecoration(
         color: cs.surface,
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(SolRadius.xxl),
         boxShadow: const [
           BoxShadow(
             color: Color(0x2E20252C),
@@ -309,7 +305,12 @@ $transcript''';
       ),
       child: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 26, 20, 18),
+          padding: const EdgeInsets.fromLTRB(
+            SolSpace.xxl,
+            SolSpace.xxl + SolSpace.xs,
+            SolSpace.xxl,
+            SolSpace.xl,
+          ),
           child: child,
         ),
       ),
@@ -393,10 +394,10 @@ $transcript''';
                       onPressed: () => _interact(PetInteraction.feed),
                       icon: const Icon(Icons.restaurant_rounded, size: 19),
                       style: IconButton.styleFrom(
-                        backgroundColor: cs.surfaceContainerLowest,
+                        backgroundColor: cs.surfaceContainerHigh,
                         foregroundColor: cs.onSurfaceVariant,
                         shape: const CircleBorder(),
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(SolSpace.md),
                       ),
                     ),
                     IconButton(
@@ -404,10 +405,10 @@ $transcript''';
                       onPressed: () => _interact(PetInteraction.play),
                       icon: const Icon(Icons.sports_esports_rounded, size: 19),
                       style: IconButton.styleFrom(
-                        backgroundColor: cs.surfaceContainerLowest,
+                        backgroundColor: cs.surfaceContainerHigh,
                         foregroundColor: cs.onSurfaceVariant,
                         shape: const CircleBorder(),
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(SolSpace.md),
                       ),
                     ),
                     IconButton(
@@ -415,21 +416,24 @@ $transcript''';
                       onPressed: () => _interact(PetInteraction.rest),
                       icon: const Icon(Icons.nightlight_rounded, size: 19),
                       style: IconButton.styleFrom(
-                        backgroundColor: cs.surfaceContainerLowest,
+                        backgroundColor: cs.surfaceContainerHigh,
                         foregroundColor: cs.onSurfaceVariant,
                         shape: const CircleBorder(),
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(SolSpace.md),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: SolSpace.md),
                 Container(
                   decoration: BoxDecoration(
-                    color: cs.surfaceContainerLowest,
-                    borderRadius: BorderRadius.circular(16),
+                    color: cs.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(SolRadius.input),
                   ),
-                  padding: const EdgeInsets.only(left: 14, right: 6),
+                  padding: const EdgeInsets.only(
+                    left: SolSpace.lg,
+                    right: SolSpace.xs,
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -468,10 +472,10 @@ $transcript''';
                         style: IconButton.styleFrom(
                           backgroundColor: cs.primary,
                           foregroundColor: cs.onPrimary,
-                          disabledBackgroundColor: cs.outline,
+                          disabledBackgroundColor: cs.surfaceContainerHighest,
                           disabledForegroundColor: cs.onSurfaceVariant,
                           shape: const CircleBorder(),
-                          padding: const EdgeInsets.all(9),
+                          padding: const EdgeInsets.all(10),
                         ),
                         icon: const Icon(Icons.arrow_upward_rounded, size: 19),
                       ),

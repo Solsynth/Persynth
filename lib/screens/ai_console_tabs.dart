@@ -640,12 +640,13 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      padding: const EdgeInsets.only(top: SolSpace.xs, bottom: SolSpace.sm),
       child: Text(
         title,
-        style: theme.textTheme.titleMedium?.copyWith(
+        style: theme.textTheme.titleSmall?.copyWith(
           color: theme.colorScheme.primary,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.2,
         ),
       ),
     );
@@ -719,9 +720,9 @@ class AiConsoleCatalogTab extends ConsumerWidget {
     ];
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(SolSpace.xl),
       child: Column(
-        spacing: 16,
+        spacing: SolSpace.xl,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -745,7 +746,7 @@ class AiConsoleCatalogTab extends ConsumerWidget {
           agents.when(
             data: (list) {
               return Column(
-                spacing: 8,
+                spacing: SolSpace.md,
                 children: [
                   for (final a in list) _AgentCard(agent: a),
                   if (list.isEmpty) _EmptyNote(),
@@ -761,7 +762,7 @@ class AiConsoleCatalogTab extends ConsumerWidget {
           _SectionTitle('models'.tr()),
           models.when(
             data: (list) => Column(
-              spacing: 8,
+              spacing: SolSpace.md,
               children: [
                 for (final m in list) _ModelCard(model: m),
                 if (list.isEmpty) _EmptyNote(),
@@ -837,10 +838,10 @@ class _AgentCard extends ConsumerWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(SolSpace.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 8,
+          spacing: SolSpace.md,
           children: [
             Row(
               children: [
@@ -870,14 +871,14 @@ class _AgentCard extends ConsumerWidget {
                 ],
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
+                    horizontal: SolSpace.sm + SolSpace.xxs,
+                    vertical: SolSpace.xxs + 1,
                   ),
                   decoration: BoxDecoration(
                     color: agent.enabled
                         ? theme.colorScheme.primaryContainer
                         : theme.colorScheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: SolRadius.pillRadius,
                   ),
                   child: Text(
                     agent.enabled ? 'enabled'.tr() : 'disabled'.tr(),
@@ -921,10 +922,10 @@ class _ModelCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(SolSpace.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 6,
+          spacing: SolSpace.sm,
           children: [
             Text(model.name, style: theme.textTheme.titleMedium),
             _KeyValue('provider'.tr(), model.provider),
@@ -980,9 +981,9 @@ class AiConsoleBillingTab extends HookConsumerWidget {
         }
         final savedQuota = (b.spendingQuota ?? '0').trim();
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(SolSpace.xl),
           child: Column(
-            spacing: 16,
+            spacing: SolSpace.xl,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _BillingStandingCard(
@@ -1061,10 +1062,10 @@ class _BillingStandingCard extends StatelessWidget {
     final accent = blacklisted ? scheme.error : scheme.primary;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(SolSpace.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
+          spacing: SolSpace.md,
           children: [
             Row(
               children: [
@@ -1133,10 +1134,10 @@ class _SpendingQuotaCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(SolSpace.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
+          spacing: SolSpace.md,
           children: [
             Text('spendingQuota'.tr(), style: theme.textTheme.titleSmall),
             Text(
@@ -1185,10 +1186,10 @@ class _MeteredUsageCard extends StatelessWidget {
     final empty = usage.hourlyUsage.isEmpty && usage.dailyUsage.isEmpty;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(SolSpace.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
+          spacing: SolSpace.md,
           children: [
             Text('meteredUsage'.tr(), style: theme.textTheme.titleSmall),
             if (empty)
@@ -1271,10 +1272,10 @@ class _UsageRow extends StatelessWidget {
         ),
         if (max != null && max > 0)
           ClipRRect(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: SolRadius.pillRadius,
             child: LinearProgressIndicator(
               value: (used / max).clamp(0.0, 1.0),
-              minHeight: 5,
+              minHeight: 6,
               backgroundColor: theme.colorScheme.surfaceContainerHigh,
             ),
           ),
@@ -1308,9 +1309,9 @@ class AiConsoleUsageTab extends HookConsumerWidget {
     final ledger = ref.watch(personalityBillingLedgerProvider(listQuery));
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(SolSpace.xl),
       child: Column(
-        spacing: 16,
+        spacing: SolSpace.xl,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _SectionTitle('searchProvider'.tr()),
@@ -1375,9 +1376,9 @@ class _SearchProviderCard extends ConsumerWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(SolSpace.card),
         child: Column(
-          spacing: 8,
+          spacing: SolSpace.sm,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('whereSearchesRun'.tr(), style: theme.textTheme.titleSmall),
@@ -1390,6 +1391,7 @@ class _SearchProviderCard extends ConsumerWidget {
             const Gap(4),
             choice.when(
               data: (value) => Column(
+                spacing: SolSpace.sm,
                 children: [
                   _EngineRow(
                     label: 'serverDefault'.tr(),
@@ -1426,10 +1428,7 @@ class _SearchProviderCard extends ConsumerWidget {
     _showLoadingModal(context);
     try {
       final dio = ref.read(personalityApiClientProvider);
-      await dio.put(
-        '/persona/web/search/preference',
-        data: {'engine': engine},
-      );
+      await dio.put('/persona/web/search/preference', data: {'engine': engine});
       ref.invalidate(personalitySearchChoiceProvider);
       if (context.mounted) {
         showSnackBar(
@@ -1463,39 +1462,55 @@ class _EngineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-        child: Row(
-          children: [
-            Icon(
-              selected
-                  ? Symbols.radio_button_checked
-                  : Symbols.radio_button_unchecked,
-              size: 18,
-              color: selected
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.onSurfaceVariant,
-            ),
-            const Gap(10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontFamily: PersynthFonts.mono,
-                    ),
-                  ),
-                  if (detail.isNotEmpty)
-                    Text(detail, style: theme.textTheme.labelSmall),
-                ],
+    final scheme = theme.colorScheme;
+    final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
+    final muted = selected
+        ? scheme.onPrimaryContainer.withValues(alpha: 0.78)
+        : scheme.onSurfaceVariant;
+    return Material(
+      color: selected ? scheme.primaryContainer : scheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(SolRadius.md),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: SolSpace.md,
+            vertical: SolSpace.sm + SolSpace.xxs,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                selected
+                    ? Symbols.radio_button_checked
+                    : Symbols.radio_button_unchecked,
+                size: 18,
+                color: selected ? scheme.onPrimaryContainer : muted,
               ),
-            ),
-          ],
+              const Gap(10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontFamily: PersynthFonts.mono,
+                        color: foreground,
+                      ),
+                    ),
+                    if (detail.isNotEmpty)
+                      Text(
+                        detail,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1562,14 +1577,17 @@ class _Pill extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: SolRadius.pillRadius,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(
+            horizontal: SolSpace.md + SolSpace.xxs,
+            vertical: SolSpace.sm - 1,
+          ),
           decoration: BoxDecoration(
             color: selected
                 ? scheme.primaryContainer
                 : scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: SolRadius.pillRadius,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1626,9 +1644,9 @@ class _SpendBreakdown extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(SolSpace.card),
         child: Column(
-          spacing: 12,
+          spacing: SolSpace.md,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -1694,7 +1712,7 @@ class _BucketGroup extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 2,
+      spacing: SolSpace.xs,
       children: [
         Text(
           title,
@@ -1706,9 +1724,12 @@ class _BucketGroup extends StatelessWidget {
         for (final bucket in shown)
           InkWell(
             onTap: () => onFilter(dimension, bucket.key),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(SolRadius.sm),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
+              padding: const EdgeInsets.symmetric(
+                horizontal: SolSpace.sm,
+                vertical: SolSpace.sm,
+              ),
               child: Row(
                 children: [
                   Expanded(
@@ -1737,7 +1758,7 @@ class _BucketGroup extends StatelessWidget {
           ),
         if (hidden > 0)
           Padding(
-            padding: const EdgeInsets.only(left: 2, top: 2),
+            padding: const EdgeInsets.only(left: SolSpace.sm, top: SolSpace.xs),
             child: Text(
               'moreResults'.tr(namedArgs: {'count': hidden.toString()}),
               style: theme.textTheme.labelSmall,
@@ -1755,17 +1776,26 @@ class _LedgerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Card(
       margin: EdgeInsets.zero,
       child: entries.isEmpty
           ? _EmptyNote(message: 'noChargesInWindow'.tr())
-          : Column(
-              children: [
-                for (final (index, entry) in entries.indexed) ...[
-                  if (index > 0) const Divider(height: 1),
-                  _LedgerRow(entry: entry),
+          : Padding(
+              padding: const EdgeInsets.all(SolSpace.xs),
+              child: Column(
+                spacing: SolSpace.xs,
+                children: [
+                  for (final entry in entries)
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(SolRadius.sm),
+                      ),
+                      child: _LedgerRow(entry: entry),
+                    ),
                 ],
-              ],
+              ),
             ),
     );
   }
@@ -1791,10 +1821,13 @@ class _LedgerRow extends StatelessWidget {
     ];
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: SolSpace.lg,
+        vertical: SolSpace.md,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 3,
+        spacing: SolSpace.xs,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -1847,7 +1880,12 @@ class AiConsoleCredentialsTab extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.fromLTRB(
+            SolSpace.page,
+            SolSpace.lg,
+            SolSpace.page,
+            SolSpace.sm,
+          ),
           child: FilledButton.icon(
             onPressed: () => _showCreateSheet(context, ref),
             icon: const Icon(Symbols.add),
@@ -1859,13 +1897,15 @@ class AiConsoleCredentialsTab extends ConsumerWidget {
             data: (list) => list.isEmpty
                 ? Center(child: _EmptyNote())
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
+                    padding: const EdgeInsets.fromLTRB(
+                      SolSpace.page,
+                      SolSpace.sm,
+                      SolSpace.page,
+                      SolSpace.xxl,
                     ),
                     itemCount: list.length,
                     itemBuilder: (context, i) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.only(bottom: SolSpace.md),
                       child: _CredentialCard(credential: list[i]),
                     ),
                   ),
@@ -1901,7 +1941,7 @@ class _CredentialCard extends ConsumerWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(SolSpace.card),
         child: Row(
           children: [
             CircleAvatar(
@@ -1985,7 +2025,7 @@ class _CreateCredentialSheet extends HookConsumerWidget {
     return SheetScaffold(
       titleText: 'createCredential'.tr(),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(SolSpace.xl),
         child: createdToken.value != null
             ? _TokenReveal(
                 token: createdToken.value!,
@@ -2083,10 +2123,10 @@ class _TokenReveal extends StatelessWidget {
         const Gap(4),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(SolSpace.lg),
           decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(8),
+            color: theme.colorScheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(SolRadius.md),
           ),
           child: SelectableText(token, style: theme.textTheme.bodyMedium),
         ),
@@ -2218,10 +2258,10 @@ void _showLoadingModal(BuildContext context) {
       color: Colors.black38,
       child: Center(
         child: Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(SolSpace.xxl),
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(14),
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(SolRadius.card),
           ),
           child: const CircularProgressIndicator(),
         ),

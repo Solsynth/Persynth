@@ -202,11 +202,21 @@ class ConversationPage extends HookConsumerWidget {
             onClose: () => Navigator.of(sheetContext).pop(),
             child: ListView(
               shrinkWrap: true,
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.fromLTRB(
+                SolSpace.sm,
+                0,
+                SolSpace.sm,
+                SolSpace.sm,
+              ),
               children: [
                 for (final agent in agents)
                   ListTile(
                     enabled: !chat.busy,
+                    selected: agent.id == agentId,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: SolSpace.md,
+                      vertical: SolSpace.xs,
+                    ),
                     leading: _BotAvatar(
                       size: 36,
                       busy: chat.busy && agent.id == agentId,
@@ -349,7 +359,7 @@ class ConversationPage extends HookConsumerWidget {
       appBar: AppBar(
         titleSpacing: 12,
         title: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(SolRadius.md),
           onTap: agents.isEmpty ? null : openAgentSheet,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
@@ -503,15 +513,20 @@ class _RunInputPrompt extends StatelessWidget {
     final pendingQuestion = question;
     final pendingApproval = approval;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.fromLTRB(
+        SolSpace.lg,
+        SolSpace.sm,
+        SolSpace.lg,
+        SolSpace.xs,
+      ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: Material(
-            color: scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(20),
+            color: scheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(SolRadius.card),
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(SolSpace.lg),
               child: pendingQuestion != null
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -799,12 +814,19 @@ class _ErrorBanner extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.fromLTRB(
+        SolSpace.lg,
+        SolSpace.sm,
+        SolSpace.lg,
+        SolSpace.xs,
+      ),
       child: Material(
         color: scheme.errorContainer,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(SolRadius.md),
+        ),
         child: Padding(
-          padding: const EdgeInsets.only(left: 12, right: 4),
+          padding: const EdgeInsets.only(left: SolSpace.lg, right: SolSpace.xs),
           child: Row(
             children: [
               Icon(
@@ -994,7 +1016,12 @@ class _InsightThread extends StatelessWidget {
     // turn, not one trailing each message.
     return ListView.builder(
       reverse: true,
-      padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
+      padding: const EdgeInsets.fromLTRB(
+        SolSpace.lg,
+        SolSpace.lg,
+        SolSpace.lg,
+        SolSpace.sm,
+      ),
       itemCount: entries.length + (busy ? 1 : 0),
       itemBuilder: (context, index) {
         final Widget row;
@@ -1056,13 +1083,16 @@ class _TimeDivider extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: SolSpace.sm),
       child: Center(
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          padding: const EdgeInsets.symmetric(
+            horizontal: SolSpace.md,
+            vertical: SolSpace.xs + 2,
+          ),
           decoration: BoxDecoration(
             color: scheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: SolRadius.pillRadius,
           ),
           child: Text(
             _formatClock(time),
@@ -1099,7 +1129,7 @@ class _ChatBubbleShape {
     this.connectsBelow = false,
   });
 
-  static const double _radius = 18;
+  static const double _radius = SolRadius.md;
 
   final bool alignRight;
   final bool connectsAbove;
@@ -1140,7 +1170,7 @@ class _WelcomeState extends StatelessWidget {
     final description = agentDescription?.trim();
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(SolSpace.xxxl),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Column(
@@ -1152,13 +1182,13 @@ class _WelcomeState extends StatelessWidget {
                 ringColor: scheme.surface,
                 showPresence: false,
               ),
-              const Gap(16),
+              const Gap(SolSpace.lg),
               Text(
                 agentName,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.headlineSmall,
               ),
-              const Gap(6),
+              const Gap(SolSpace.sm),
               Text(
                 description != null && description.isNotEmpty
                     ? description
@@ -1319,8 +1349,8 @@ class _UserBubble extends ConsumerWidget {
     );
     return Padding(
       padding: EdgeInsets.only(
-        top: startsGroup ? 6 : 1.5,
-        bottom: endsGroup ? 6 : 1.5,
+        top: startsGroup ? SolSpace.sm : 2,
+        bottom: endsGroup ? SolSpace.sm : 2,
       ),
       child: Align(
         alignment: Alignment.centerRight,
@@ -1331,7 +1361,10 @@ class _UserBubble extends ConsumerWidget {
             shape: RoundedRectangleBorder(borderRadius: shape.borderRadius),
             clipBehavior: Clip.antiAlias,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(
+                horizontal: SolSpace.lg,
+                vertical: SolSpace.md,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisSize: MainAxisSize.min,
@@ -1359,7 +1392,9 @@ class _UserBubble extends ConsumerWidget {
                                 child: SizedBox.square(
                                   dimension: _sentImageSize,
                                   child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(
+                                      SolRadius.sm,
+                                    ),
                                     child: Hero(
                                       tag: '$_kBubbleSurface:${attachment.id}',
                                       child: _AttachmentPicture(
@@ -1375,7 +1410,7 @@ class _UserBubble extends ConsumerWidget {
                   if (bubble.text.isNotEmpty)
                     Padding(
                       padding: EdgeInsets.only(
-                        top: bubble.attachments.isEmpty ? 0 : 8,
+                        top: bubble.attachments.isEmpty ? 0 : SolSpace.sm,
                       ),
                       child: Text(
                         bubble.text,
@@ -1423,8 +1458,8 @@ class _AssistantBubble extends StatelessWidget {
     );
     return Padding(
       padding: EdgeInsets.only(
-        top: startsGroup ? 6 : 1.5,
-        bottom: endsGroup ? 6 : 1.5,
+        top: startsGroup ? SolSpace.sm : 2,
+        bottom: endsGroup ? SolSpace.sm : 2,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1450,8 +1485,8 @@ class _AssistantBubble extends StatelessWidget {
                   // message gets, so its first and last lines have room off the
                   // bubble's edge.
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 11,
+                    horizontal: SolSpace.lg,
+                    vertical: SolSpace.md,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1633,14 +1668,17 @@ class _TurnIndicatorState extends State<_TurnIndicator>
         child: Semantics(
           label: 'waitingForReply'.tr(),
           child: Material(
-            color: scheme.surfaceContainer,
+            color: scheme.surfaceContainerHigh,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(SolRadius.md),
             ),
             // The padding lands on a one-line reply's height, so the slot the
             // dots hold is the slot the reply will fill.
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              padding: const EdgeInsets.symmetric(
+                horizontal: SolSpace.xl,
+                vertical: SolSpace.lg,
+              ),
               child: SizedBox(
                 width: 28,
                 height: 12,
@@ -1699,14 +1737,17 @@ class _TraceRow extends StatelessWidget {
     final snippet = bubble.text.trim().split('\n').first;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: SolSpace.xs),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onToggle,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(SolRadius.sm),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(
+              horizontal: SolSpace.sm + SolSpace.xxs,
+              vertical: SolSpace.sm,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1782,14 +1823,17 @@ class _ToolTraceRow extends StatelessWidget {
     final resultLabel = result == null ? '' : _toolResultLabel(result);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: SolSpace.xs),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onToggle,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(SolRadius.sm),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(
+              horizontal: SolSpace.sm + SolSpace.xxs,
+              vertical: SolSpace.sm,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1983,22 +2027,25 @@ class _Composer extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        12,
-        8,
-        12,
-        12 + MediaQuery.paddingOf(context).bottom,
+        SolSpace.lg,
+        SolSpace.sm,
+        SolSpace.lg,
+        SolSpace.lg + MediaQuery.paddingOf(context).bottom,
       ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: Material(
             elevation: 0,
-            color: scheme.surfaceContainerHighest,
+            color: scheme.surfaceContainerHigh,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(SolRadius.xxl),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: SolSpace.sm,
+                vertical: SolSpace.xs,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2113,7 +2160,7 @@ class _Composer extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  const Gap(2),
+                  const Gap(SolSpace.xs),
                   _ComposerFooter(usage: usage, conversationId: conversationId),
                 ],
               ),
@@ -2145,7 +2192,12 @@ class _ComposerFooter extends ConsumerWidget {
             usage.runs > 0 ||
             usage.peakContextUsedTokens != null);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+      padding: const EdgeInsets.fromLTRB(
+        SolSpace.sm,
+        0,
+        SolSpace.sm,
+        SolSpace.xs,
+      ),
       child: Row(
         children: [
           const Flexible(child: _ModelControl()),
@@ -2191,7 +2243,7 @@ class _ModelControl extends ConsumerWidget {
     return Tooltip(
       message: 'modelLabel'.tr(),
       child: InkWell(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: SolRadius.pillRadius,
         onTap: () => showModalBottomSheet<void>(
           context: context,
           useSafeArea: true,
@@ -2200,10 +2252,13 @@ class _ModelControl extends ConsumerWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: scheme.surface,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: SolRadius.pillRadius,
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            padding: const EdgeInsets.symmetric(
+              horizontal: SolSpace.sm + SolSpace.xxs,
+              vertical: SolSpace.xs + 2,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2257,7 +2312,12 @@ class _ModelPickerSheet extends ConsumerWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.xl,
+              SolSpace.md,
+              SolSpace.sm,
+              SolSpace.sm,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -2274,11 +2334,17 @@ class _ModelPickerSheet extends ConsumerWidget {
               ],
             ),
           ),
-          const Divider(height: 1),
           Expanded(
             child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                SolSpace.sm,
+                SolSpace.xs,
+                SolSpace.sm,
+                SolSpace.xxl,
+              ),
               children: [
                 ListTile(
+                  selected: selected.isEmpty,
                   leading: Icon(
                     selected.isEmpty
                         ? Symbols.radio_button_checked_rounded
@@ -2314,6 +2380,7 @@ class _ModelPickerSheet extends ConsumerWidget {
                   ),
                 for (final model in models)
                   ListTile(
+                    selected: selected == model.id,
                     leading: Icon(
                       selected == model.id
                           ? Symbols.radio_button_checked_rounded
@@ -2458,10 +2525,10 @@ class _ContextDiagnosticsDialog extends HookConsumerWidget {
                     const Gap(4),
                     Container(
                       constraints: const BoxConstraints(maxHeight: 140),
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(SolSpace.md),
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(SolRadius.md),
                       ),
                       child: SingleChildScrollView(
                         child: Text(
@@ -2535,10 +2602,10 @@ class _ReasoningControl extends ConsumerWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: scheme.surface,
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: SolRadius.pillRadius,
         ),
         child: Padding(
-          padding: const EdgeInsets.all(2),
+          padding: const EdgeInsets.all(SolSpace.xxs + 1),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -2590,16 +2657,19 @@ class _ReasoningSegment extends StatelessWidget {
       button: true,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: SolRadius.pillRadius,
         child: AnimatedContainer(
           duration: reduceMotion
               ? Duration.zero
               : const Duration(milliseconds: 160),
           curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          padding: const EdgeInsets.symmetric(
+            horizontal: SolSpace.sm + SolSpace.xxs,
+            vertical: SolSpace.xs + 1,
+          ),
           decoration: BoxDecoration(
             color: selected ? scheme.primaryContainer : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: SolRadius.pillRadius,
           ),
           child: Text(
             label,
@@ -2657,9 +2727,12 @@ class _ContextStatus extends StatelessWidget {
     if (onTap == null) return content;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(SolRadius.sm),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+        padding: const EdgeInsets.symmetric(
+          horizontal: SolSpace.xs,
+          vertical: SolSpace.xs,
+        ),
         child: content,
       ),
     );
@@ -2818,8 +2891,8 @@ class _PendingAttachment extends StatelessWidget {
               style: IconButton.styleFrom(
                 backgroundColor: Theme.of(
                   context,
-                ).colorScheme.surfaceContainerHighest,
-                minimumSize: const Size(20, 20),
+                ).colorScheme.surfaceContainerLowest,
+                minimumSize: const Size(22, 22),
                 padding: EdgeInsets.zero,
                 // Without this the button keeps a 48-pixel tap target, which on
                 // a 60-pixel tile covers the tile it sits on.
@@ -2872,43 +2945,36 @@ class _ImageAttachmentTile extends StatelessWidget {
           : attachment.name,
       child: Material(
         color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(SolRadius.md),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: failed ? onRetry : onOpen,
-          child: Container(
-            decoration: failed
-                ? BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: scheme.error, width: 1.5),
-                  )
-                : null,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Hero(
-                  tag: '$_kStripSurface:${attachment.id}',
-                  child: _AttachmentPicture(attachment: attachment),
-                ),
-                if (attachment.isUploading)
-                  _UploadProgressOverlay(progress: attachment.progress),
-                if (failed)
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: scheme.surface.withValues(alpha: 0.55),
-                      ),
-                      child: Center(
-                        child: Icon(
-                          Symbols.refresh_rounded,
-                          size: 20,
-                          color: scheme.error,
-                        ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Hero(
+                tag: '$_kStripSurface:${attachment.id}',
+                child: _AttachmentPicture(attachment: attachment),
+              ),
+              if (attachment.isUploading)
+                _UploadProgressOverlay(progress: attachment.progress),
+              if (failed)
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.errorContainer.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(SolRadius.md),
+                    ),
+                    child: Center(
+                      child: Icon(
+                        Symbols.refresh_rounded,
+                        size: 20,
+                        color: scheme.error,
                       ),
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),
@@ -2930,7 +2996,7 @@ class _UploadProgressOverlay extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(SolRadius.md),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -2980,12 +3046,17 @@ class _TextAttachmentCard extends StatelessWidget {
           : 'editAttachment'.tr(namedArgs: {'name': attachment.name}),
       child: Material(
         color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(SolRadius.md),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 6, 22, 6),
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.md,
+              SolSpace.sm,
+              SolSpace.xxl,
+              SolSpace.sm,
+            ),
             child: Row(
               children: [
                 Icon(
@@ -3040,10 +3111,15 @@ class _TextAttachmentChip extends StatelessWidget {
     final scheme = theme.colorScheme;
     final characters = attachment.characterCount;
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
+      padding: const EdgeInsets.fromLTRB(
+        SolSpace.md,
+        SolSpace.sm,
+        SolSpace.md + SolSpace.xs,
+        SolSpace.sm,
+      ),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(SolRadius.sm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -3111,7 +3187,7 @@ class _TextAttachmentDialog extends HookWidget {
           expands: true,
           textAlignVertical: TextAlignVertical.top,
           keyboardType: TextInputType.multiline,
-          decoration: const InputDecoration(border: OutlineInputBorder()),
+          decoration: const InputDecoration(),
         ),
       ),
       actions: [
@@ -3237,15 +3313,21 @@ class _AttachmentSheet extends HookConsumerWidget {
                 Navigator.of(context).pop(const _AttachSelection.device()),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.page,
+              SolSpace.xs,
+              SolSpace.page,
+              SolSpace.md,
+            ),
             child: TextField(
               onChanged: (value) => query.value = value,
               decoration: InputDecoration(
                 isDense: true,
                 hintText: 'searchDrive'.tr(),
                 prefixIcon: const Icon(Symbols.search_rounded, size: 18),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: SolSpace.lg,
+                  vertical: SolSpace.md,
                 ),
               ),
             ),
@@ -3270,12 +3352,17 @@ class _AttachmentSheet extends HookConsumerWidget {
                     description: 'messageCanCarryImage'.tr(),
                   )
                 : GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                    padding: const EdgeInsets.fromLTRB(
+                      SolSpace.page,
+                      0,
+                      SolSpace.page,
+                      SolSpace.xxl,
+                    ),
                     gridDelegate:
                         const SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 160,
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
+                          mainAxisSpacing: SolSpace.md,
+                          crossAxisSpacing: SolSpace.md,
                           childAspectRatio: 0.88,
                         ),
                     itemCount: images.length,
@@ -3291,7 +3378,12 @@ class _AttachmentSheet extends HookConsumerWidget {
                   ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.page,
+              0,
+              SolSpace.page,
+              SolSpace.lg,
+            ),
             child: Text(
               'linkedFilesSentById'.tr(),
               style: theme.textTheme.labelSmall?.copyWith(
@@ -3333,7 +3425,7 @@ class _CloudFileTile extends StatelessWidget {
       message: 'linkCloudFile'.tr(namedArgs: {'name': file.displayName}),
       child: Material(
         color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(SolRadius.md),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -3342,7 +3434,12 @@ class _CloudFileTile extends StatelessWidget {
             children: [
               Expanded(child: DriveImage(fileId: file.id)),
               Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                padding: const EdgeInsets.fromLTRB(
+                  SolSpace.md,
+                  SolSpace.sm,
+                  SolSpace.md,
+                  SolSpace.md,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -3422,7 +3519,6 @@ class _LinkByIdDialog extends HookConsumerWidget {
             helperText: 'fileIdHelper'.tr(),
             errorText: error.value,
             errorMaxLines: 3,
-            border: const OutlineInputBorder(),
           ),
         ),
       ),
@@ -3815,7 +3911,7 @@ class _ConversationList extends HookConsumerWidget {
               : active
               ? scheme.secondaryContainer.withValues(alpha: 0.55)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(SolRadius.md),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: selecting ? toggle : () => onSelect(conversation.id),
@@ -3823,7 +3919,12 @@ class _ConversationList extends HookConsumerWidget {
                 ? null
                 : () => selected.value = {...selected.value, conversation.id},
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
+              padding: const EdgeInsets.fromLTRB(
+                SolSpace.md,
+                SolSpace.sm + SolSpace.xxs,
+                SolSpace.md,
+                SolSpace.sm + SolSpace.xxs,
+              ),
               child: Row(
                 children: [
                   if (conversation.isMain) ...[
@@ -3982,7 +4083,12 @@ class _ConversationList extends HookConsumerWidget {
           grouped[id] ?? const <SnPersonalityConversation>[];
 
       body = ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.fromLTRB(
+          SolSpace.md,
+          SolSpace.sm,
+          SolSpace.md,
+          SolSpace.lg,
+        ),
         children: [
           if (activeAgentId != null && onOpenMain != null)
             ListTile(
@@ -4060,36 +4166,49 @@ class _ConversationList extends HookConsumerWidget {
     return Column(
       children: [
         if (selecting)
-          Material(
-            color: scheme.surfaceContainerHighest,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'exitSelection'.tr(),
-                    onPressed: () => selected.value = const <String>{},
-                    icon: const Icon(Symbols.close),
-                  ),
-                  Text(
-                    'selectedCount'.tr(
-                      namedArgs: {'count': '${selected.value.length}'},
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SolSpace.md,
+              SolSpace.sm,
+              SolSpace.md,
+              SolSpace.xs,
+            ),
+            child: Material(
+              color: scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(SolRadius.md),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SolSpace.xs,
+                  vertical: SolSpace.xxs,
+                ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'exitSelection'.tr(),
+                      onPressed: () => selected.value = const <String>{},
+                      icon: const Icon(Symbols.close),
                     ),
-                    style: theme.textTheme.labelLarge,
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: 'moveToGroupAction'.tr(),
-                    onPressed: () => moveToGroup(selected.value.toList()),
-                    icon: const Icon(Symbols.playlist_add),
-                  ),
-                  IconButton(
-                    tooltip: 'delete'.tr(),
-                    onPressed: () =>
-                        deleteConversations(selected.value.toList()),
-                    icon: const Icon(Symbols.delete_outline),
-                  ),
-                ],
+                    Text(
+                      'selectedCount'.tr(
+                        namedArgs: {'count': '${selected.value.length}'},
+                      ),
+                      style: theme.textTheme.labelLarge,
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: 'moveToGroupAction'.tr(),
+                      onPressed: () => moveToGroup(selected.value.toList()),
+                      icon: const Icon(Symbols.playlist_add),
+                    ),
+                    IconButton(
+                      tooltip: 'delete'.tr(),
+                      onPressed: () =>
+                          deleteConversations(selected.value.toList()),
+                      icon: const Icon(Symbols.delete_outline),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -4152,7 +4271,7 @@ class _GroupNameDialog extends HookWidget {
         autofocus: true,
         controller: controller,
         onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
-        decoration: const InputDecoration(border: OutlineInputBorder()),
+        decoration: const InputDecoration(),
       ),
       actions: [
         TextButton(

@@ -62,7 +62,6 @@ class NotificationPreferencesCard extends ConsumerWidget {
               ),
             ),
           ),
-          const Divider(height: 1),
           ListTile(
             enabled: preference.enabled,
             title: Text('notificationMinPriority'.tr()),

@@ -29,10 +29,15 @@ class SolarDeviceCodeCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      padding: const EdgeInsets.fromLTRB(
+        SolSpace.xl,
+        SolSpace.lg,
+        SolSpace.md,
+        SolSpace.lg,
+      ),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(14),
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(SolRadius.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -43,7 +48,7 @@ class SolarDeviceCodeCard extends StatelessWidget {
               color: scheme.onSurfaceVariant,
             ),
           ),
-          const Gap(6),
+          const Gap(SolSpace.sm),
           SelectableText(
             authorization.userCode,
             style: theme.textTheme.headlineSmall?.copyWith(
@@ -52,14 +57,14 @@ class SolarDeviceCodeCard extends StatelessWidget {
               letterSpacing: 3,
             ),
           ),
-          const Gap(6),
+          const Gap(SolSpace.sm),
           SelectableText(
             authorization.verificationUri.toString(),
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
           ),
-          const Gap(10),
+          const Gap(SolSpace.md),
           Row(
             children: [
               const SizedBox.square(

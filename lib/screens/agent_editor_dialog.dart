@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
+import 'package:persynth/theme/app_theme.dart';
 
 /// Abilities a user-owned agent can be granted from this client. Server-side
 /// `chat` and `solar_network` remain admin-managed.
@@ -112,41 +113,29 @@ class AgentEditorDialog extends HookConsumerWidget {
               TextField(
                 controller: name,
                 enabled: !saving.value,
-                decoration: InputDecoration(
-                  labelText: 'name'.tr(),
-                  border: const OutlineInputBorder(),
-                ),
+                decoration: InputDecoration(labelText: 'name'.tr()),
               ),
-              const Gap(12),
+              const Gap(SolSpace.md),
               TextField(
                 controller: description,
                 enabled: !saving.value,
                 maxLines: 2,
-                decoration: InputDecoration(
-                  labelText: 'description'.tr(),
-                  border: const OutlineInputBorder(),
-                ),
+                decoration: InputDecoration(labelText: 'description'.tr()),
               ),
-              const Gap(12),
+              const Gap(SolSpace.md),
               TextField(
                 controller: systemPrompt,
                 enabled: !saving.value,
                 minLines: 3,
                 maxLines: 8,
-                decoration: InputDecoration(
-                  labelText: 'systemPrompt'.tr(),
-                  border: const OutlineInputBorder(),
-                ),
+                decoration: InputDecoration(labelText: 'systemPrompt'.tr()),
               ),
-              const Gap(12),
+              const Gap(SolSpace.md),
               DropdownButtonFormField<String>(
                 initialValue: choices.contains(defaultModel.value)
                     ? defaultModel.value
                     : '',
-                decoration: InputDecoration(
-                  labelText: 'defaultModel'.tr(),
-                  border: const OutlineInputBorder(),
-                ),
+                decoration: InputDecoration(labelText: 'defaultModel'.tr()),
                 items: [
                   for (final id in choices)
                     DropdownMenuItem(
@@ -161,7 +150,7 @@ class AgentEditorDialog extends HookConsumerWidget {
                     ? null
                     : (value) => defaultModel.value = value ?? '',
               ),
-              const Gap(12),
+              const Gap(SolSpace.md),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: enabled.value,
@@ -170,12 +159,12 @@ class AgentEditorDialog extends HookConsumerWidget {
                     : (value) => enabled.value = value,
                 title: Text('enabled'.tr()),
               ),
-              const Gap(4),
+              const Gap(SolSpace.xs),
               Text(
                 'abilities'.tr(),
                 style: Theme.of(context).textTheme.titleSmall,
               ),
-              const Gap(6),
+              const Gap(SolSpace.sm),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -199,7 +188,7 @@ class AgentEditorDialog extends HookConsumerWidget {
                 ],
               ),
               if (error.value != null) ...[
-                const Gap(10),
+                const Gap(SolSpace.sm + SolSpace.xxs),
                 Text(
                   error.value!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),

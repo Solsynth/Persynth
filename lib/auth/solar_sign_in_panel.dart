@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:persynth/auth/solar_auth_controller.dart';
 import 'package:persynth/personality/personality_session.dart';
+import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/solar_device_code_card.dart';
 
 /// The app's one way in: the button that starts the Solar Network sign-in, the
@@ -64,9 +65,9 @@ class _SolarSignInPanelState extends ConsumerState<SolarSignInPanel> {
         if (_error case final message?) ...[
           Material(
             color: scheme.errorContainer,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(SolRadius.md),
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(SolSpace.md),
               child: Row(
                 children: [
                   Icon(
@@ -87,7 +88,7 @@ class _SolarSignInPanelState extends ConsumerState<SolarSignInPanel> {
               ),
             ),
           ),
-          const Gap(16),
+          const Gap(SolSpace.lg),
         ],
         FilledButton.icon(
           onPressed: _signingIn ? null : _signIn,

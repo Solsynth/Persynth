@@ -13,10 +13,10 @@ import 'package:persynth/widgets/code_highlighter.dart';
 /// which is the one thing a reply from a companion who writes code has to say.
 ///
 /// So the pane is drawn here instead: the app's mono face at a size that can be
-/// read for a screenful, on the page's own paper (the scheme's surface, the same
-/// tone the composer's field is filled with) with a control hairline around it,
-/// the language a fence named set quietly on the first line's shoulder, and the
-/// only colour anywhere in the bubble spent on the code's own words.
+/// read for a screenful, on the page's own paper (the scheme's surface) with no
+/// outline at all, the language a fence named set quietly on the first line's
+/// shoulder, and the only colour anywhere in the bubble spent on the code's
+/// own words.
 class MarkdownCodeBlock extends StatefulWidget {
   const MarkdownCodeBlock({super.key, required this.code, this.language});
 
@@ -57,7 +57,12 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
       // Room to breathe on all four sides, and only a step between the label
       // and the first line: the label is set on that line's own shoulder rather
       // than on a bar above it, so a three-line block stays three lines tall.
-      padding: const EdgeInsets.fromLTRB(14, 11, 12, 12),
+      padding: const EdgeInsets.fromLTRB(
+        SolSpace.lg,
+        SolSpace.md,
+        SolSpace.lg,
+        SolSpace.lg,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -66,7 +71,7 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
             Padding(
               // Nudged down onto the first line's cap, which sits inside a
               // taller line box than the label's own.
-              padding: const EdgeInsets.only(left: 12, top: 3),
+              padding: const EdgeInsets.only(left: SolSpace.md, top: 3),
               child: Text(
                 language,
                 style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 0.6),
