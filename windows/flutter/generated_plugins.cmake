@@ -3,6 +3,7 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  desktop_drop
   desktop_multi_window
   desktop_webview_window
   file_saver
@@ -10,6 +11,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_secure_storage_windows
   gal
   irondash_engine_context
+  pasteboard
   screen_retriever_windows
   speech_to_text_windows
   super_native_extensions
