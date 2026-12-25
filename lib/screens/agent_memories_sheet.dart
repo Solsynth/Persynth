@@ -12,6 +12,7 @@ import 'package:persynth/personality/console_providers.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/theme/app_theme.dart';
+import 'package:persynth/widgets/app_sheet.dart';
 
 /// One agent's durable user memories. The server injects them into later runs,
 /// so the sheet lets the reader search, add, forget a single fact, or reset
@@ -48,36 +49,27 @@ class AgentMemoriesSheet extends HookConsumerWidget {
     );
 
     Future<void> addMemory() async {
-      final saved = await showDialog<bool>(
-        context: context,
-        builder: (_) => _AddMemoryDialog(agentId: agentId),
+      final saved = await showAppSheet<bool>(
+        context,
+        title: 'memoryAdd'.tr(),
+        heightFactor: 0.62,
+        scrollable: false,
+        builder: (_) => _AddMemorySheet(agentId: agentId),
       );
       if (saved == true) ref.invalidate(agentMemoriesProvider);
     }
 
     Future<void> resetAll() async {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(
-            'memoryResetConfirmation'.tr(
-              namedArgs: {'name': agentName.isEmpty ? agentId : agentName},
-            ),
-          ),
-          content: Text('memoryResetDescription'.tr()),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text('cancel'.tr()),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text('memoryResetAll'.tr()),
-            ),
-          ],
+      final confirmed = await showConfirmSheet(
+        context,
+        title: 'memoryResetConfirmation'.tr(
+          namedArgs: {'name': agentName.isEmpty ? agentId : agentName},
         ),
+        message: 'memoryResetDescription'.tr(),
+        confirmLabel: 'memoryResetAll'.tr(),
+        isDanger: true,
       );
-      if (confirmed != true || !context.mounted) return;
+      if (!confirmed || !context.mounted) return;
       try {
         await ref.read(personalityApiProvider).resetAgentMemories(agentId);
         ref.invalidate(agentMemoriesProvider);
@@ -96,24 +88,14 @@ class AgentMemoriesSheet extends HookConsumerWidget {
     }
 
     Future<void> forget(SnAgentMemory memory) async {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text('memoryDeleteConfirmation'.tr()),
-          content: Text('memoryDeleteDescription'.tr()),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text('cancel'.tr()),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text('delete'.tr()),
-            ),
-          ],
-        ),
+      final confirmed = await showConfirmSheet(
+        context,
+        title: 'memoryDeleteConfirmation'.tr(),
+        message: 'memoryDeleteDescription'.tr(),
+        confirmLabel: 'delete'.tr(),
+        isDanger: true,
       );
-      if (confirmed != true || !context.mounted) return;
+      if (!confirmed || !context.mounted) return;
       try {
         await ref
             .read(personalityApiProvider)
@@ -355,8 +337,8 @@ class _MemoryBadge extends StatelessWidget {
   }
 }
 
-class _AddMemoryDialog extends HookConsumerWidget {
-  const _AddMemoryDialog({required this.agentId});
+class _AddMemorySheet extends HookConsumerWidget {
+  const _AddMemorySheet({required this.agentId});
 
   final String agentId;
 
@@ -397,44 +379,7 @@ class _AddMemoryDialog extends HookConsumerWidget {
       }
     }
 
-    return AlertDialog(
-      title: Text('memoryAdd'.tr()),
-      content: SizedBox(
-        width: 460,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: SolSpace.md,
-            children: [
-              TextField(
-                controller: category,
-                enabled: !busy.value,
-                decoration: InputDecoration(labelText: 'memoryCategory'.tr()),
-              ),
-              TextField(
-                controller: key,
-                enabled: !busy.value,
-                decoration: InputDecoration(labelText: 'memoryKey'.tr()),
-              ),
-              TextField(
-                controller: content,
-                enabled: !busy.value,
-                minLines: 2,
-                maxLines: 5,
-                decoration: InputDecoration(labelText: 'memoryContent'.tr()),
-              ),
-              if (error.value != null)
-                Text(
-                  error.value!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
+    return SheetFormBody(
       actions: [
         TextButton(
           onPressed: busy.value ? null : () => Navigator.of(context).pop(),
@@ -445,6 +390,36 @@ class _AddMemoryDialog extends HookConsumerWidget {
           child: Text('save'.tr()),
         ),
       ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: SolSpace.md,
+        children: [
+          TextField(
+            controller: category,
+            enabled: !busy.value,
+            decoration: InputDecoration(labelText: 'memoryCategory'.tr()),
+          ),
+          TextField(
+            controller: key,
+            enabled: !busy.value,
+            decoration: InputDecoration(labelText: 'memoryKey'.tr()),
+          ),
+          TextField(
+            controller: content,
+            enabled: !busy.value,
+            minLines: 2,
+            maxLines: 5,
+            decoration: InputDecoration(labelText: 'memoryContent'.tr()),
+          ),
+          if (error.value != null)
+            Text(
+              error.value!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

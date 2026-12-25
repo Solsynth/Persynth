@@ -10,6 +10,7 @@ import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/screens/ai_console_tabs.dart';
 import 'package:persynth/theme/app_theme.dart';
+import 'package:persynth/widgets/app_sheet.dart';
 
 /// Settings → Providers: bring-your-own-key credentials for the built-in model
 /// providers, and the account's custom OpenAI-compatible providers.
@@ -32,9 +33,12 @@ class AiConsoleProvidersTab extends ConsumerWidget {
               const Expanded(child: _SectionLabel('customProviders')),
               FilledButton.tonalIcon(
                 onPressed: () async {
-                  final saved = await showDialog<bool>(
-                    context: context,
-                    builder: (_) => const _ProviderEditorDialog(),
+                  final saved = await showAppSheet<bool>(
+                    context,
+                    title: 'addProvider'.tr(),
+                    heightFactor: 0.88,
+                    scrollable: false,
+                    builder: (_) => const _ProviderEditorSheet(),
                   );
                   if (saved == true) {
                     ref.invalidate(aiProvidersProvider);
@@ -239,34 +243,27 @@ class _ByokRow extends ConsumerWidget {
   }
 
   Future<void> _edit(BuildContext context, WidgetRef ref) async {
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (_) => _ByokKeyDialog(preset: preset, existing: credential),
+    final saved = await showAppSheet<bool>(
+      context,
+      title: (credential == null ? 'connectKey' : 'replaceKey').tr(),
+      heightFactor: 0.62,
+      scrollable: false,
+      builder: (_) => _ByokKeySheet(preset: preset, existing: credential),
     );
     if (saved == true) ref.invalidate(byokCredentialsProvider);
   }
 
   Future<void> _disconnect(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'disconnectKeyConfirmation'.tr(namedArgs: {'provider': preset.label}),
-        ),
-        content: Text('disconnectKeyDescription'.tr()),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text('cancel'.tr()),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text('disconnect'.tr()),
-          ),
-        ],
+    final confirmed = await showConfirmSheet(
+      context,
+      title: 'disconnectKeyConfirmation'.tr(
+        namedArgs: {'provider': preset.label},
       ),
+      message: 'disconnectKeyDescription'.tr(),
+      confirmLabel: 'disconnect'.tr(),
+      isDanger: true,
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
     try {
       await ref.read(personalityApiProvider).deleteByokCredential(preset.id);
       ref.invalidate(byokCredentialsProvider);
@@ -285,8 +282,8 @@ class _ByokRow extends ConsumerWidget {
   }
 }
 
-class _ByokKeyDialog extends HookConsumerWidget {
-  const _ByokKeyDialog({required this.preset, this.existing});
+class _ByokKeySheet extends HookConsumerWidget {
+  const _ByokKeySheet({required this.preset, this.existing});
 
   final SnByokPreset preset;
   final SnByokCredential? existing;
@@ -324,51 +321,7 @@ class _ByokKeyDialog extends HookConsumerWidget {
       }
     }
 
-    return AlertDialog(
-      title: Text(existing == null ? 'connectKey'.tr() : 'replaceKey'.tr()),
-      content: SizedBox(
-        width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: SolSpace.md,
-            children: [
-              Text(
-                preset.label.isEmpty ? preset.id : preset.label,
-                style: theme.textTheme.titleMedium,
-              ),
-              Text(
-                'byokKeyNote'.tr(),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              TextField(
-                controller: name,
-                enabled: !busy.value,
-                decoration: InputDecoration(labelText: 'name'.tr()),
-              ),
-              TextField(
-                controller: apiKey,
-                enabled: !busy.value,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: InputDecoration(labelText: 'apiKey'.tr()),
-                onSubmitted: (_) => save(),
-              ),
-              if (error.value != null)
-                Text(
-                  error.value!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
+    return SheetFormBody(
       actions: [
         TextButton(
           onPressed: busy.value ? null : () => Navigator.of(context).pop(),
@@ -379,6 +332,43 @@ class _ByokKeyDialog extends HookConsumerWidget {
           child: Text('save'.tr()),
         ),
       ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: SolSpace.md,
+        children: [
+          Text(
+            preset.label.isEmpty ? preset.id : preset.label,
+            style: theme.textTheme.titleMedium,
+          ),
+          Text(
+            'byokKeyNote'.tr(),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          TextField(
+            controller: name,
+            enabled: !busy.value,
+            decoration: InputDecoration(labelText: 'name'.tr()),
+          ),
+          TextField(
+            controller: apiKey,
+            enabled: !busy.value,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(labelText: 'apiKey'.tr()),
+            onSubmitted: (_) => save(),
+          ),
+          if (error.value != null)
+            Text(
+              error.value!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -543,9 +533,12 @@ class _ProviderCard extends ConsumerWidget {
   }
 
   Future<void> _edit(BuildContext context, WidgetRef ref) async {
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (_) => _ProviderEditorDialog(existing: provider),
+    final saved = await showAppSheet<bool>(
+      context,
+      title: 'editProvider'.tr(),
+      heightFactor: 0.88,
+      scrollable: false,
+      builder: (_) => _ProviderEditorSheet(existing: provider),
     );
     if (saved == true) {
       ref.invalidate(aiProvidersProvider);
@@ -554,26 +547,14 @@ class _ProviderCard extends ConsumerWidget {
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'providerDeleteConfirmation'.tr(namedArgs: {'id': provider.id}),
-        ),
-        content: Text('providerDeleteDescription'.tr()),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text('cancel'.tr()),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text('delete'.tr()),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmSheet(
+      context,
+      title: 'providerDeleteConfirmation'.tr(namedArgs: {'id': provider.id}),
+      message: 'providerDeleteDescription'.tr(),
+      confirmLabel: 'delete'.tr(),
+      isDanger: true,
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
     try {
       await ref.read(personalityApiProvider).deleteAiProvider(provider.id);
       ref.invalidate(aiProvidersProvider);
@@ -686,8 +667,8 @@ class _InlineError extends StatelessWidget {
   }
 }
 
-class _ProviderEditorDialog extends HookConsumerWidget {
-  const _ProviderEditorDialog({this.existing});
+class _ProviderEditorSheet extends HookConsumerWidget {
+  const _ProviderEditorSheet({this.existing});
 
   final SnAiProvider? existing;
 
@@ -782,107 +763,7 @@ class _ProviderEditorDialog extends HookConsumerWidget {
       }
     }
 
-    return AlertDialog(
-      title: Text(existing == null ? 'addProvider'.tr() : 'editProvider'.tr()),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: SolSpace.md,
-            children: [
-              DropdownButtonFormField<String>(
-                initialValue: type.value,
-                decoration: InputDecoration(labelText: 'providerType'.tr()),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'openai-compatible',
-                    child: Text('openai-compatible'),
-                  ),
-                  DropdownMenuItem(value: 'openai', child: Text('openai')),
-                ],
-                onChanged: busy.value
-                    ? null
-                    : (value) {
-                        if (value != null) type.value = value;
-                      },
-              ),
-              TextField(
-                controller: baseUrl,
-                enabled: !busy.value,
-                keyboardType: TextInputType.url,
-                decoration: InputDecoration(
-                  labelText: 'providerBaseUrl'.tr(),
-                  hintText: 'https://api.example.com/v1',
-                ),
-              ),
-              TextField(
-                controller: apiKey,
-                enabled: !busy.value,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: InputDecoration(
-                  labelText: 'apiKey'.tr(),
-                  helperText: existing == null
-                      ? 'optional'.tr()
-                      : 'leaveBlankToKeepKey'.tr(),
-                ),
-              ),
-              TextField(
-                controller: models,
-                enabled: !busy.value,
-                minLines: 2,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  labelText: 'providerModels'.tr(),
-                  helperText: 'providerModelsHint'.tr(),
-                ),
-              ),
-              TextField(
-                controller: contextWindow,
-                enabled: !busy.value,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'providerContextWindow'.tr(),
-                  helperText: 'optional'.tr(),
-                ),
-              ),
-              TextField(
-                controller: maxTokens,
-                enabled: !busy.value,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'providerMaxTokens'.tr(),
-                  helperText: 'optional'.tr(),
-                ),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('providerSupportsVision'.tr()),
-                value: supportsVision.value,
-                onChanged: busy.value
-                    ? null
-                    : (value) => supportsVision.value = value,
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('providerEnabled'.tr()),
-                value: enabled.value,
-                onChanged: busy.value ? null : (value) => enabled.value = value,
-              ),
-              if (error.value != null)
-                Text(
-                  error.value!,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
+    return SheetFormBody(
       actions: [
         TextButton(
           onPressed: busy.value ? null : () => Navigator.of(context).pop(),
@@ -893,6 +774,99 @@ class _ProviderEditorDialog extends HookConsumerWidget {
           child: Text(existing == null ? 'addProvider'.tr() : 'save'.tr()),
         ),
       ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: SolSpace.md,
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: type.value,
+            decoration: InputDecoration(labelText: 'providerType'.tr()),
+            items: const [
+              DropdownMenuItem(
+                value: 'openai-compatible',
+                child: Text('openai-compatible'),
+              ),
+              DropdownMenuItem(value: 'openai', child: Text('openai')),
+            ],
+            onChanged: busy.value
+                ? null
+                : (value) {
+                    if (value != null) type.value = value;
+                  },
+          ),
+          TextField(
+            controller: baseUrl,
+            enabled: !busy.value,
+            keyboardType: TextInputType.url,
+            decoration: InputDecoration(
+              labelText: 'providerBaseUrl'.tr(),
+              hintText: 'https://api.example.com/v1',
+            ),
+          ),
+          TextField(
+            controller: apiKey,
+            enabled: !busy.value,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
+              labelText: 'apiKey'.tr(),
+              helperText: existing == null
+                  ? 'optional'.tr()
+                  : 'leaveBlankToKeepKey'.tr(),
+            ),
+          ),
+          TextField(
+            controller: models,
+            enabled: !busy.value,
+            minLines: 2,
+            maxLines: 4,
+            decoration: InputDecoration(
+              labelText: 'providerModels'.tr(),
+              helperText: 'providerModelsHint'.tr(),
+            ),
+          ),
+          TextField(
+            controller: contextWindow,
+            enabled: !busy.value,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'providerContextWindow'.tr(),
+              helperText: 'optional'.tr(),
+            ),
+          ),
+          TextField(
+            controller: maxTokens,
+            enabled: !busy.value,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'providerMaxTokens'.tr(),
+              helperText: 'optional'.tr(),
+            ),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('providerSupportsVision'.tr()),
+            value: supportsVision.value,
+            onChanged: busy.value
+                ? null
+                : (value) => supportsVision.value = value,
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('providerEnabled'.tr()),
+            value: enabled.value,
+            onChanged: busy.value ? null : (value) => enabled.value = value,
+          ),
+          if (error.value != null)
+            Text(
+              error.value!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

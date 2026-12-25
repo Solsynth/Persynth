@@ -12,6 +12,7 @@ import 'package:persynth/personality/interaction_providers.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/theme/app_theme.dart';
+import 'package:persynth/widgets/app_sheet.dart';
 import 'package:persynth/widgets/ask_user_form.dart';
 
 /// The account's attention surface: pending `ask_user` questions, node-tool
@@ -69,40 +70,28 @@ class InboxSheet extends HookConsumerWidget {
       if (questions.isEmpty || item.threadId.isEmpty || item.jobId.isEmpty) {
         return;
       }
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text('answerQuestions'.tr()),
-          content: SizedBox(
-            width: 480,
-            child: SingleChildScrollView(
-              child: AskUserForm(
-                questions: questions,
-                onSubmit: (answers) async {
-                  await ref
-                      .read(personalityApiProvider)
-                      .answerRunJob(
-                        conversationId: item.threadId,
-                        runId: item.runId,
-                        jobId: item.jobId,
-                        answers: answers,
-                      );
-                  ref.invalidate(agentInboxProvider);
-                  ref.invalidate(personalityConversationsProvider);
-                  ref
-                      .read(insightChatControllerProvider.notifier)
-                      .clearPendingInputForJob(item.jobId);
-                  if (dialogContext.mounted) Navigator.of(dialogContext).pop();
-                },
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text('cancel'.tr()),
-            ),
-          ],
+      await showAppSheet<void>(
+        context,
+        title: 'answerQuestions'.tr(),
+        heightFactor: 0.75,
+        builder: (sheetContext) => AskUserForm(
+          questions: questions,
+          onSubmit: (answers) async {
+            await ref
+                .read(personalityApiProvider)
+                .answerRunJob(
+                  conversationId: item.threadId,
+                  runId: item.runId,
+                  jobId: item.jobId,
+                  answers: answers,
+                );
+            ref.invalidate(agentInboxProvider);
+            ref.invalidate(personalityConversationsProvider);
+            ref
+                .read(insightChatControllerProvider.notifier)
+                .clearPendingInputForJob(item.jobId);
+            if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+          },
         ),
       );
     }

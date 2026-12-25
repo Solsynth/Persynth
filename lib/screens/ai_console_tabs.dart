@@ -9,11 +9,12 @@ import 'package:persynth/personality/console_providers.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/plugins/plugin_registry.dart';
-import 'package:persynth/screens/agent_editor_dialog.dart';
+import 'package:persynth/screens/agent_editor_sheet.dart';
 import 'package:persynth/screens/agent_memories_sheet.dart';
 import 'package:persynth/screens/local_agent_setup_sheet.dart';
 import 'package:persynth/plugins/web_tools_plugin.dart';
 import 'package:persynth/theme/app_theme.dart';
+import 'package:persynth/widgets/app_sheet.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -733,11 +734,11 @@ class AiConsoleCatalogTab extends ConsumerWidget {
               Expanded(child: _SectionTitle('agents'.tr())),
               TextButton.icon(
                 onPressed: () async {
-                  final saved = await showDialog<bool>(
-                    context: context,
-                    builder: (_) => AgentEditorDialog(modelIds: modelIds),
+                  final saved = await showAgentEditorSheet(
+                    context,
+                    modelIds: modelIds,
                   );
-                  if (saved == true) {
+                  if (saved) {
                     ref.invalidate(personalityAgentsProvider);
                   }
                 },
@@ -798,11 +799,12 @@ class _AgentCard extends ConsumerWidget {
     ];
 
     Future<void> edit() async {
-      final saved = await showDialog<bool>(
-        context: context,
-        builder: (_) => AgentEditorDialog(agent: agent, modelIds: modelIds),
+      final saved = await showAgentEditorSheet(
+        context,
+        agent: agent,
+        modelIds: modelIds,
       );
-      if (saved == true) ref.invalidate(personalityAgentsProvider);
+      if (saved) ref.invalidate(personalityAgentsProvider);
     }
 
     Future<void> openMemories() async {
@@ -816,26 +818,14 @@ class _AgentCard extends ConsumerWidget {
     }
 
     Future<void> remove() async {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(
-            'deleteAgentConfirmation'.tr(namedArgs: {'name': agent.name}),
-          ),
-          content: Text('deleteAgentDescription'.tr()),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text('cancel'.tr()),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text('delete'.tr()),
-            ),
-          ],
-        ),
+      final confirmed = await showConfirmSheet(
+        context,
+        title: 'deleteAgentConfirmation'.tr(namedArgs: {'name': agent.name}),
+        message: 'deleteAgentDescription'.tr(),
+        confirmLabel: 'delete'.tr(),
+        isDanger: true,
       );
-      if (confirmed != true || !context.mounted) return;
+      if (!confirmed || !context.mounted) return;
       try {
         await ref.read(personalityApiProvider).deleteAgent(agent.id);
         ref.invalidate(personalityAgentsProvider);
@@ -2476,36 +2466,20 @@ void _showErrorAlert(BuildContext context, Object error) {
   ).showSnackBar(SnackBar(content: Text(personalityErrorMessage(error))));
 }
 
-/// A simple confirm dialog returning true when the user approves.
+/// A simple confirm sheet returning true when the user approves.
 Future<bool> _showConfirmAlert(
   BuildContext context,
   String message,
   String title, {
   bool isDanger = false,
-}) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: Text('cancel'.tr()),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: Text(
-            title,
-            style: TextStyle(
-              color: isDanger ? Theme.of(context).colorScheme.error : null,
-            ),
-          ),
-        ),
-      ],
-    ),
+}) {
+  return showConfirmSheet(
+    context,
+    title: title,
+    message: message,
+    confirmLabel: title,
+    isDanger: isDanger,
   );
-  return result ?? false;
 }
 
 /// A blocking progress modal, shown while a request is in flight.

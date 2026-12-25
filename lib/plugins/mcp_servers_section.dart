@@ -26,6 +26,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:persynth/plugins/mcp_config.dart';
 import 'package:persynth/plugins/mcp_servers.dart';
 import 'package:persynth/theme/app_theme.dart';
+import 'package:persynth/widgets/app_sheet.dart';
 
 /// The MCP servers the user connected, and what each one last answered.
 class McpServersSection extends ConsumerWidget {
@@ -86,7 +87,7 @@ class McpServersSection extends ConsumerWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            onTap: () => showMcpServerDialog(context, ref),
+            onTap: () => showMcpServerSheet(context, ref),
           ),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(
@@ -101,7 +102,7 @@ class McpServersSection extends ConsumerWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            onTap: () => showMcpConfigDialog(context),
+            onTap: () => showMcpConfigSheet(context),
           ),
         ],
       ),
@@ -169,7 +170,7 @@ class _ServerRow extends ConsumerWidget {
           IconButton(
             tooltip: 'edit'.tr(),
             icon: const Icon(Symbols.edit),
-            onPressed: () => showMcpServerDialog(context, ref, server: server),
+            onPressed: () => showMcpServerSheet(context, ref, server: server),
           ),
           IconButton(
             tooltip: 'remove'.tr(),
@@ -182,47 +183,41 @@ class _ServerRow extends ConsumerWidget {
   }
 
   Future<void> _confirmRemove(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          'removeServerConfirmation'.tr(namedArgs: {'name': server.name}),
-        ),
-        content: Text('removeServerDescription'.tr()),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text('cancel'.tr()),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text('remove'.tr()),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmSheet(
+      context,
+      title: 'removeServerConfirmation'.tr(namedArgs: {'name': server.name}),
+      message: 'removeServerDescription'.tr(),
+      confirmLabel: 'remove'.tr(),
+      isDanger: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     await ref.read(mcpServersProvider.notifier).remove(server.id);
   }
 }
 
 /// Adds a server, or edits the one given.
-Future<void> showMcpServerDialog(
+Future<void> showMcpServerSheet(
   BuildContext context,
   WidgetRef ref, {
   SnMcpServer? server,
 }) {
-  return showDialog<void>(
-    context: context,
-    builder: (context) => _McpServerDialog(server: server),
+  return showAppSheet<void>(
+    context,
+    title: (server == null ? 'connectMcpServer' : 'editServer').tr(),
+    heightFactor: 0.72,
+    scrollable: false,
+    builder: (_) => _McpServerSheet(server: server),
   );
 }
 
 /// Opens the paste form: a whole MCP configuration file, read into servers.
-Future<void> showMcpConfigDialog(BuildContext context) {
-  return showDialog<void>(
-    context: context,
-    builder: (context) => const _McpConfigDialog(),
+Future<void> showMcpConfigSheet(BuildContext context) {
+  return showAppSheet<void>(
+    context,
+    title: 'pasteMcpConfig'.tr(),
+    heightFactor: 0.82,
+    scrollable: false,
+    builder: (_) => const _McpConfigSheet(),
   );
 }
 
@@ -234,8 +229,8 @@ Future<void> showMcpConfigDialog(BuildContext context) {
 /// it would have to launch itself, headers beyond the bearer token, a transport
 /// it does not speak — is listed under the field rather than dropped quietly:
 /// the user is the only one who can decide about their own config.
-class _McpConfigDialog extends HookConsumerWidget {
-  const _McpConfigDialog();
+class _McpConfigSheet extends HookConsumerWidget {
+  const _McpConfigSheet();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -266,48 +261,7 @@ class _McpConfigDialog extends HookConsumerWidget {
     }
 
     final result = outcome.value;
-    return AlertDialog(
-      title: Text('pasteMcpConfig'.tr()),
-      content: SizedBox(
-        width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: config,
-                autofocus: true,
-                minLines: 6,
-                maxLines: 12,
-                style: const TextStyle(
-                  fontFamily: PersynthFonts.mono,
-                  fontSize: 12,
-                  height: 1.4,
-                ),
-                decoration: InputDecoration(
-                  labelText: 'configurationJson'.tr(),
-                  alignLabelWithHint: true,
-                  hintText:
-                      '{"mcpServers": {"weather": {"url": '
-                      '"https://example.com/mcp"}}}',
-                ),
-              ),
-              if (error.value != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  error.value!,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ],
-              if (result != null) ...[
-                const SizedBox(height: 16),
-                _ImportOutcome(outcome: result),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return SheetFormBody(
       actions: [
         TextButton(
           onPressed: busy.value ? null : () => Navigator.of(context).pop(),
@@ -318,6 +272,40 @@ class _McpConfigDialog extends HookConsumerWidget {
           child: Text('import'.tr()),
         ),
       ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: config,
+            autofocus: true,
+            minLines: 6,
+            maxLines: 12,
+            style: const TextStyle(
+              fontFamily: PersynthFonts.mono,
+              fontSize: 12,
+              height: 1.4,
+            ),
+            decoration: InputDecoration(
+              labelText: 'configurationJson'.tr(),
+              alignLabelWithHint: true,
+              hintText:
+                  '{"mcpServers": {"weather": {"url": '
+                  '"https://example.com/mcp"}}}',
+            ),
+          ),
+          if (error.value != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              error.value!,
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ],
+          if (result != null) ...[
+            const SizedBox(height: 16),
+            _ImportOutcome(outcome: result),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -366,8 +354,8 @@ class _ImportOutcome extends StatelessWidget {
 /// Failures are shown in the form rather than in a snack bar behind it: a URL
 /// the app will not use, or a token the keychain will not store, are things
 /// the user can fix in the fields they typed them into.
-class _McpServerDialog extends HookConsumerWidget {
-  const _McpServerDialog({this.server});
+class _McpServerSheet extends HookConsumerWidget {
+  const _McpServerSheet({this.server});
 
   /// The server being edited, or null when one is being added.
   final SnMcpServer? server;
@@ -409,51 +397,7 @@ class _McpServerDialog extends HookConsumerWidget {
       }
     }
 
-    return AlertDialog(
-      title: Text(editing ? 'editServer'.tr() : 'connectMcpServer'.tr()),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: name,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: 'name'.tr(),
-                hintText: 'homeServerHint'.tr(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: url,
-              keyboardType: TextInputType.url,
-              decoration: InputDecoration(
-                labelText: 'endpoint'.tr(),
-                hintText: 'http://127.0.0.1:4317/mcp',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: token,
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: 'accessToken'.tr(),
-                hintText: editing
-                    ? 'leaveBlankToKeepToken'.tr()
-                    : 'optional'.tr(),
-              ),
-            ),
-            if (error.value != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                error.value!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ],
-          ],
-        ),
-      ),
+    return SheetFormBody(
       actions: [
         TextButton(
           onPressed: busy.value ? null : () => Navigator.of(context).pop(),
@@ -464,6 +408,46 @@ class _McpServerDialog extends HookConsumerWidget {
           child: Text(editing ? 'save'.tr() : 'connect'.tr()),
         ),
       ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: name,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: 'name'.tr(),
+              hintText: 'homeServerHint'.tr(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: url,
+            keyboardType: TextInputType.url,
+            decoration: InputDecoration(
+              labelText: 'endpoint'.tr(),
+              hintText: 'http://127.0.0.1:4317/mcp',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: token,
+            obscureText: true,
+            decoration: InputDecoration(
+              labelText: 'accessToken'.tr(),
+              hintText: editing
+                  ? 'leaveBlankToKeepToken'.tr()
+                  : 'optional'.tr(),
+            ),
+          ),
+          if (error.value != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              error.value!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

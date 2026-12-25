@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -402,6 +403,9 @@ Future<void> _openConversations(WidgetTester tester) async {
   await tester.tap(find.byIcon(Symbols.forum_rounded));
   await tester.pumpAndSettle();
 }
+
+/// The topmost modal sheet, when one sheet was opened over another.
+Finder _topSheet() => find.byType(SheetScaffold).last;
 
 /// Dismisses a modal sheet by tapping its barrier above the sheet.
 Future<void> _dismissSheet(WidgetTester tester) async {
@@ -976,7 +980,7 @@ void main() {
 
     // The editor opens holding the pasted block whole.
     final dialogField = find.descendant(
-      of: find.byType(AlertDialog),
+      of: _topSheet(),
       matching: find.byType(TextField),
     );
     expect(tester.widget<TextField>(dialogField).controller!.text.length, 1200);
@@ -1027,7 +1031,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final dialogField = find.descendant(
-      of: find.byType(AlertDialog),
+      of: _topSheet(),
       matching: find.byType(TextField),
     );
     await tester.enterText(dialogField, '   ');
@@ -1245,10 +1249,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(TextField),
-      ),
+      find.descendant(of: _topSheet(), matching: find.byType(TextField)),
       'drive-7',
     );
     await tester.tap(find.text('Link'));
@@ -1520,7 +1521,7 @@ void main() {
     );
     await tester.tap(newGroup);
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(SheetScaffold), findsNWidgets(2));
   });
 
   testWidgets('creates a group tile and moves a conversation into it', (
@@ -1550,10 +1551,7 @@ void main() {
     await tester.tap(find.text('New group'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(TextField),
-      ),
+      find.descendant(of: _topSheet(), matching: find.byType(TextField)),
       'Work',
     );
     await tester.pump();
@@ -1570,10 +1568,7 @@ void main() {
     await tester.tap(find.byTooltip('Move to group…'));
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(
-        of: find.byType(SimpleDialog),
-        matching: find.text('Work'),
-      ),
+      find.descendant(of: _topSheet(), matching: find.text('Work')),
     );
     await tester.pumpAndSettle();
 
@@ -1698,17 +1693,11 @@ void main() {
     await tester.pumpAndSettle();
     // The archived group is not offered.
     expect(
-      find.descendant(
-        of: find.byType(SimpleDialog),
-        matching: find.text('Old'),
-      ),
+      find.descendant(of: _topSheet(), matching: find.text('Old')),
       findsNothing,
     );
     await tester.tap(
-      find.descendant(
-        of: find.byType(SimpleDialog),
-        matching: find.text('Work'),
-      ),
+      find.descendant(of: _topSheet(), matching: find.text('Work')),
     );
     await tester.pumpAndSettle();
 

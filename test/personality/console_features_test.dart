@@ -7,13 +7,15 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island_ui_foundation/island_ui_foundation.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:persynth/personality/insight_chat_controller.dart';
 import 'package:persynth/personality/local_tool.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/screens/agent_editor_dialog.dart';
+import 'package:persynth/screens/agent_editor_sheet.dart';
 import 'package:persynth/screens/personalization_card.dart';
 import 'package:persynth/theme/app_theme.dart';
 
@@ -148,7 +150,10 @@ Widget _app(Widget home) => localizedApp(
     theme: buildPersynthTheme(Brightness.light),
     locale: context.locale,
     supportedLocales: context.supportedLocales,
-    localizationsDelegates: context.localizationDelegates,
+    localizationsDelegates: [
+      ...context.localizationDelegates,
+      mui.GlobalMaterialLocalizations.delegate,
+    ],
     home: home,
   ),
 );
@@ -584,19 +589,17 @@ void main() {
             body: Builder(
               builder: (dialogContext) => Center(
                 child: FilledButton(
-                  onPressed: () => showDialog<void>(
-                    context: dialogContext,
-                    builder: (_) => const AgentEditorDialog(
-                      agent: SnPersonalityAgent(
-                        id: 'usr_1',
-                        name: 'Mochi',
-                        abilities: ['humanizer', 'autonomous', 'notify'],
-                        enabled: true,
-                        ownerAccountId: 'acct-1',
-                        source: 'user',
-                      ),
-                      modelIds: [],
+                  onPressed: () => showAgentEditorSheet(
+                    dialogContext,
+                    agent: const SnPersonalityAgent(
+                      id: 'usr_1',
+                      name: 'Mochi',
+                      abilities: ['humanizer', 'autonomous', 'notify'],
+                      enabled: true,
+                      ownerAccountId: 'acct-1',
+                      source: 'user',
                     ),
+                    modelIds: [],
                   ),
                   child: const Text('Open editor'),
                 ),
@@ -609,6 +612,7 @@ void main() {
     await tester.tap(find.text('Open editor'));
     await tester.pumpAndSettle();
 
+    expect(find.byType(SheetScaffold), findsOneWidget);
     expect(find.text('notify'), findsOneWidget);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();

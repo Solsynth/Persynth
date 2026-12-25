@@ -29,6 +29,7 @@ import 'package:persynth/screens/ai_console_tabs.dart';
 import 'package:persynth/screens/conversation_context_menus.dart';
 import 'package:persynth/screens/inbox_sheet.dart';
 import 'package:persynth/theme/app_theme.dart';
+import 'package:persynth/widgets/app_sheet.dart';
 import 'package:persynth/widgets/ask_user_form.dart';
 import 'package:persynth/widgets/drive_image.dart';
 import 'package:persynth/widgets/media_lightbox.dart';
@@ -139,12 +140,14 @@ class ConversationPage extends HookConsumerWidget {
       if (index < 0 || index >= chat.pendingAttachments.length) return;
       final attachment = chat.pendingAttachments[index];
       if (!attachment.isText) return;
-      final edited = await showDialog<String>(
-        context: context,
-        builder: (_) => _TextAttachmentDialog(
-          name: attachment.name,
-          text: attachment.text ?? '',
-        ),
+      final edited = await showAppSheet<String>(
+        context,
+        title: attachment.name.trim().isEmpty
+            ? 'textAttachment'.tr()
+            : attachment.name,
+        heightFactor: 0.75,
+        scrollable: false,
+        builder: (_) => _TextAttachmentSheet(text: attachment.text ?? ''),
       );
       if (edited == null || !context.mounted) return;
       controller.updatePendingText(index, edited);
@@ -2478,14 +2481,17 @@ Future<void> _showContextDialog(
   WidgetRef ref,
   String conversationId,
 ) {
-  return showDialog<void>(
-    context: context,
-    builder: (_) => _ContextDiagnosticsDialog(conversationId: conversationId),
+  return showAppSheet<void>(
+    context,
+    title: 'contextDiagnostics'.tr(),
+    heightFactor: 0.78,
+    scrollable: false,
+    builder: (_) => _ContextDiagnosticsSheet(conversationId: conversationId),
   );
 }
 
-class _ContextDiagnosticsDialog extends HookConsumerWidget {
-  const _ContextDiagnosticsDialog({required this.conversationId});
+class _ContextDiagnosticsSheet extends HookConsumerWidget {
+  const _ContextDiagnosticsSheet({required this.conversationId});
 
   final String conversationId;
 
@@ -2522,99 +2528,7 @@ class _ContextDiagnosticsDialog extends HookConsumerWidget {
       }
     }
 
-    return AlertDialog(
-      title: Text('contextDiagnostics'.tr()),
-      content: SizedBox(
-        width: 460,
-        child: contextAsync.when(
-          loading: () => const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-          error: (error, _) => Text(
-            personalityErrorMessage(error),
-            style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
-          ),
-          data: (view) {
-            Widget row(String label, String value) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 132,
-                    child: Text(
-                      label,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(value, style: theme.textTheme.bodySmall),
-                  ),
-                ],
-              ),
-            );
-            final breakdown = view.breakdown;
-            return SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (view.model.isNotEmpty) row('modelLabel'.tr(), view.model),
-                  row(
-                    'contextWindowLabel'.tr(),
-                    view.contextWindowTokens > 0
-                        ? '${view.contextWindowTokens}'
-                        : 'unknown'.tr(),
-                  ),
-                  row(
-                    'historyBudgetLabel'.tr(),
-                    '${view.historyTokenBudget} tokens · '
-                    '${view.maxHistoryMessages} messages',
-                  ),
-                  row('pendingJobsLabel'.tr(), '${view.pendingJobs}'),
-                  row(
-                    'estimatedTokensLabel'.tr(),
-                    '${breakdown.totalEstimated} '
-                    '(prompt ${breakdown.systemPrompt}, '
-                    'summary ${breakdown.summary}, '
-                    'messages ${breakdown.messages}, '
-                    'tools ${breakdown.toolResults})',
-                  ),
-                  if (view.summary.isNotEmpty) ...[
-                    const Gap(8),
-                    Text(
-                      'summaryCheckpoint'.tr(
-                        namedArgs: {'seq': '${view.summarySeq}'},
-                      ),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const Gap(4),
-                    Container(
-                      constraints: const BoxConstraints(maxHeight: 140),
-                      padding: const EdgeInsets.all(SolSpace.md),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(SolRadius.md),
-                      ),
-                      child: SingleChildScrollView(
-                        child: Text(
-                          view.summary,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          },
-        ),
-      ),
+    return SheetFormBody(
       actions: [
         TextButton(
           onPressed: () =>
@@ -2630,6 +2544,87 @@ class _ContextDiagnosticsDialog extends HookConsumerWidget {
           child: Text('close'.tr()),
         ),
       ],
+      child: contextAsync.when(
+        loading: () => const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+        error: (error, _) => Text(
+          personalityErrorMessage(error),
+          style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+        ),
+        data: (view) {
+          Widget row(String label, String value) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 132,
+                  child: Text(
+                    label,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Expanded(child: Text(value, style: theme.textTheme.bodySmall)),
+              ],
+            ),
+          );
+          final breakdown = view.breakdown;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (view.model.isNotEmpty) row('modelLabel'.tr(), view.model),
+              row(
+                'contextWindowLabel'.tr(),
+                view.contextWindowTokens > 0
+                    ? '${view.contextWindowTokens}'
+                    : 'unknown'.tr(),
+              ),
+              row(
+                'historyBudgetLabel'.tr(),
+                '${view.historyTokenBudget} tokens · '
+                '${view.maxHistoryMessages} messages',
+              ),
+              row('pendingJobsLabel'.tr(), '${view.pendingJobs}'),
+              row(
+                'estimatedTokensLabel'.tr(),
+                '${breakdown.totalEstimated} '
+                '(prompt ${breakdown.systemPrompt}, '
+                'summary ${breakdown.summary}, '
+                'messages ${breakdown.messages}, '
+                'tools ${breakdown.toolResults})',
+              ),
+              if (view.summary.isNotEmpty) ...[
+                const Gap(8),
+                Text(
+                  'summaryCheckpoint'.tr(
+                    namedArgs: {'seq': '${view.summarySeq}'},
+                  ),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const Gap(4),
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 140),
+                  padding: const EdgeInsets.all(SolSpace.md),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(SolRadius.md),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Text(view.summary, style: theme.textTheme.bodySmall),
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -3238,29 +3233,15 @@ class _TextAttachmentChip extends StatelessWidget {
 
 /// The editor behind a queued text attachment: the pasted block, whole, and a
 /// way back to the message field.
-class _TextAttachmentDialog extends HookWidget {
-  const _TextAttachmentDialog({required this.name, required this.text});
+class _TextAttachmentSheet extends HookWidget {
+  const _TextAttachmentSheet({required this.text});
 
-  final String name;
   final String text;
 
   @override
   Widget build(BuildContext context) {
     final controller = useTextEditingController(text: text);
-    return AlertDialog(
-      title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 420),
-        child: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLines: null,
-          expands: true,
-          textAlignVertical: TextAlignVertical.top,
-          keyboardType: TextInputType.multiline,
-          decoration: const InputDecoration(),
-        ),
-      ),
+    return SheetFormBody(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -3271,6 +3252,14 @@ class _TextAttachmentDialog extends HookWidget {
           child: Text('save'.tr()),
         ),
       ],
+      child: TextField(
+        controller: controller,
+        autofocus: true,
+        minLines: 8,
+        maxLines: null,
+        keyboardType: TextInputType.multiline,
+        decoration: const InputDecoration(),
+      ),
     );
   }
 }
@@ -3471,9 +3460,12 @@ class _AttachmentSheet extends HookConsumerWidget {
   /// pasted is resolved before it becomes an attachment, so the tile wears the
   /// name the drive keeps rather than the paste.
   Future<void> _linkById(BuildContext context, WidgetRef ref) async {
-    final file = await showDialog<PersonalityDriveFile>(
-      context: context,
-      builder: (_) => const _LinkByIdDialog(),
+    final file = await showAppSheet<PersonalityDriveFile>(
+      context,
+      title: 'linkFileByIdTitle'.tr(),
+      heightFactor: 0.58,
+      scrollable: false,
+      builder: (_) => const _LinkByIdSheet(),
     );
     if (file == null || !context.mounted) return;
     Navigator.of(context).pop(_AttachSelection.cloud(file));
@@ -3545,8 +3537,8 @@ class _CloudFileTile extends StatelessWidget {
 /// The way to a file the listing does not show: the reader pastes a drive file
 /// id, the drive answers with the file it names, and that file is what gets
 /// linked.
-class _LinkByIdDialog extends HookConsumerWidget {
-  const _LinkByIdDialog();
+class _LinkByIdSheet extends HookConsumerWidget {
+  const _LinkByIdSheet();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -3577,25 +3569,10 @@ class _LinkByIdDialog extends HookConsumerWidget {
       }
     }
 
-    return AlertDialog(
-      title: Text('linkFileByIdTitle'.tr()),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: TextField(
-          controller: controller,
-          autofocus: true,
-          onSubmitted: (_) => link(),
-          decoration: InputDecoration(
-            labelText: 'fileId'.tr(),
-            helperText: 'fileIdHelper'.tr(),
-            errorText: error.value,
-            errorMaxLines: 3,
-          ),
-        ),
-      ),
+    return SheetFormBody(
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: busy.value ? null : () => Navigator.of(context).pop(),
           child: Text('cancel'.tr()),
         ),
         FilledButton(
@@ -3608,6 +3585,17 @@ class _LinkByIdDialog extends HookConsumerWidget {
               : Text('link'.tr()),
         ),
       ],
+      child: TextField(
+        controller: controller,
+        autofocus: true,
+        onSubmitted: (_) => link(),
+        decoration: InputDecoration(
+          labelText: 'fileId'.tr(),
+          helperText: 'fileIdHelper'.tr(),
+          errorText: error.value,
+          errorMaxLines: 3,
+        ),
+      ),
     );
   }
 }
@@ -3815,7 +3803,7 @@ class _ConversationList extends HookConsumerWidget {
         message: 'deleteConversationsDescription'.tr(),
         confirmLabel: 'delete'.tr(),
       );
-      if (confirmed != true || !context.mounted) return;
+      if (!confirmed || !context.mounted) return;
       final api = ref.read(personalityApiProvider);
       final controller = ref.read(insightChatControllerProvider.notifier);
       try {
@@ -3894,7 +3882,7 @@ class _ConversationList extends HookConsumerWidget {
         message: 'deleteGroupDescription'.tr(),
         confirmLabel: 'delete'.tr(),
       );
-      if (confirmed != true) return;
+      if (!confirmed) return;
       final api = ref.read(personalityApiProvider);
       await runGroupMutation(
         () => api.deleteConversationGroup(group.id),
@@ -4295,19 +4283,25 @@ Future<_GroupChoice?> _pickConversationGroup(
   BuildContext context,
   List<SnConversationGroup> groups,
 ) {
-  return showDialog<_GroupChoice>(
-    context: context,
-    builder: (context) => SimpleDialog(
-      title: Text('moveToGroup'.tr()),
+  return showAppSheet<_GroupChoice>(
+    context,
+    title: 'moveToGroup'.tr(),
+    heightFactor: 0.55,
+    builder: (sheetContext) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final group in groups)
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(context).pop(_GroupChoice(group.id)),
-            child: Text(group.name),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: SolSpace.md),
+            leading: const Icon(Symbols.folder_rounded),
+            title: Text(group.name),
+            onTap: () => Navigator.of(sheetContext).pop(_GroupChoice(group.id)),
           ),
-        SimpleDialogOption(
-          onPressed: () => Navigator.of(context).pop(const _GroupChoice(null)),
-          child: Text('ungrouped'.tr()),
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: SolSpace.md),
+          leading: const Icon(Symbols.folder_open_rounded),
+          title: Text('ungrouped'.tr()),
+          onTap: () => Navigator.of(sheetContext).pop(const _GroupChoice(null)),
         ),
       ],
     ),
@@ -4320,30 +4314,25 @@ Future<String?> _promptGroupName(
   required String title,
   String initial = '',
 }) {
-  return showDialog<String>(
-    context: context,
-    builder: (context) => _GroupNameDialog(title: title, initial: initial),
+  return showAppSheet<String>(
+    context,
+    title: title,
+    heightFactor: 0.48,
+    scrollable: false,
+    builder: (_) => _GroupNameSheet(initial: initial),
   );
 }
 
-class _GroupNameDialog extends HookWidget {
-  const _GroupNameDialog({required this.title, required this.initial});
+class _GroupNameSheet extends HookWidget {
+  const _GroupNameSheet({required this.initial});
 
-  final String title;
   final String initial;
 
   @override
   Widget build(BuildContext context) {
     final controller = useTextEditingController(text: initial);
 
-    return AlertDialog(
-      title: Text(title),
-      content: TextField(
-        autofocus: true,
-        controller: controller,
-        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
-        decoration: const InputDecoration(),
-      ),
+    return SheetFormBody(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -4354,33 +4343,28 @@ class _GroupNameDialog extends HookWidget {
           child: Text('save'.tr()),
         ),
       ],
+      child: TextField(
+        autofocus: true,
+        controller: controller,
+        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+        decoration: const InputDecoration(),
+      ),
     );
   }
 }
 
-/// A yes/no confirmation in the app's dialog shape.
-Future<bool?> _confirmDialog(
+/// A yes/no confirmation as a bottom sheet.
+Future<bool> _confirmDialog(
   BuildContext context, {
   required String title,
   required String message,
   required String confirmLabel,
 }) {
-  return showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text('cancel'.tr()),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(confirmLabel),
-        ),
-      ],
-    ),
+  return showConfirmSheet(
+    context,
+    title: title,
+    message: message,
+    confirmLabel: confirmLabel,
   );
 }
 

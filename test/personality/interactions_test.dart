@@ -8,6 +8,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:island_ui_foundation/island_ui_foundation.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:persynth/personality/insight_chat_controller.dart';
@@ -814,7 +816,10 @@ void main() {
             theme: buildPersynthTheme(Brightness.light),
             locale: context.locale,
             supportedLocales: context.supportedLocales,
-            localizationsDelegates: context.localizationDelegates,
+            localizationsDelegates: [
+              ...context.localizationDelegates,
+              mui.GlobalMaterialLocalizations.delegate,
+            ],
             home: const Scaffold(body: InboxSheet()),
           ),
         ),
@@ -825,7 +830,7 @@ void main() {
     expect(find.text('Which option?'), findsOneWidget);
     await tester.tap(find.text('Answer'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(SheetScaffold), findsOneWidget);
 
     await tester.tap(find.text('Alpha'));
     await tester.pumpAndSettle();
@@ -835,6 +840,6 @@ void main() {
     expect(api.answeredJob, 'j1');
     expect(api.answers.single.id, 'q1');
     expect(api.answers.single.selected, ['Alpha']);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(SheetScaffold), findsNothing);
   });
 }

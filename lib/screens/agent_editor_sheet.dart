@@ -7,6 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/theme/app_theme.dart';
+import 'package:persynth/widgets/app_sheet.dart';
 
 /// Abilities a user-owned agent can be granted from this client. Server-side
 /// `chat` and `solar_network` remain admin-managed.
@@ -25,10 +26,27 @@ const _userAbilities = <String>[
 /// sending a rejected value back to the server.
 const _adminManagedAbilities = <String>{'chat', 'solar_network'};
 
-/// Creates or edits a user agent. The dialog saves through the public agent
+/// Opens the agent editor as a bottom sheet and returns whether the server
+/// accepted the change.
+Future<bool> showAgentEditorSheet(
+  BuildContext context, {
+  SnPersonalityAgent? agent,
+  List<String> modelIds = const [],
+}) async {
+  final saved = await showAppSheet<bool>(
+    context,
+    title: (agent == null ? 'newAgent' : 'editAgent').tr(),
+    heightFactor: 0.85,
+    scrollable: false,
+    builder: (_) => AgentEditorSheet(agent: agent, modelIds: modelIds),
+  );
+  return saved == true;
+}
+
+/// Creates or edits a user agent. The sheet saves through the public agent
 /// endpoints and returns `true` when the server accepted the change.
-class AgentEditorDialog extends HookConsumerWidget {
-  const AgentEditorDialog({super.key, this.agent, this.modelIds = const []});
+class AgentEditorSheet extends HookConsumerWidget {
+  const AgentEditorSheet({super.key, this.agent, this.modelIds = const []});
 
   final SnPersonalityAgent? agent;
   final List<String> modelIds;
@@ -111,103 +129,7 @@ class AgentEditorDialog extends HookConsumerWidget {
       }
     }
 
-    return AlertDialog(
-      title: Text(existing == null ? 'newAgent'.tr() : 'editAgent'.tr()),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: name,
-                enabled: !saving.value,
-                decoration: InputDecoration(labelText: 'name'.tr()),
-              ),
-              const Gap(SolSpace.md),
-              TextField(
-                controller: description,
-                enabled: !saving.value,
-                maxLines: 2,
-                decoration: InputDecoration(labelText: 'description'.tr()),
-              ),
-              const Gap(SolSpace.md),
-              TextField(
-                controller: systemPrompt,
-                enabled: !saving.value,
-                minLines: 3,
-                maxLines: 8,
-                decoration: InputDecoration(labelText: 'systemPrompt'.tr()),
-              ),
-              const Gap(SolSpace.md),
-              DropdownButtonFormField<String>(
-                initialValue: choices.contains(defaultModel.value)
-                    ? defaultModel.value
-                    : '',
-                decoration: InputDecoration(labelText: 'defaultModel'.tr()),
-                items: [
-                  for (final id in choices)
-                    DropdownMenuItem(
-                      value: id,
-                      child: Text(
-                        id.isEmpty ? 'agentDefaultModel'.tr() : id,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: saving.value
-                    ? null
-                    : (value) => defaultModel.value = value ?? '',
-              ),
-              const Gap(SolSpace.md),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: enabled.value,
-                onChanged: saving.value
-                    ? null
-                    : (value) => enabled.value = value,
-                title: Text('enabled'.tr()),
-              ),
-              const Gap(SolSpace.xs),
-              Text(
-                'abilities'.tr(),
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const Gap(SolSpace.sm),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final ability in _userAbilities)
-                    FilterChip(
-                      label: Text(ability),
-                      selected: abilities.value.contains(ability),
-                      onSelected: saving.value
-                          ? null
-                          : (selected) {
-                              final next = Set<String>.of(abilities.value);
-                              if (selected) {
-                                next.add(ability);
-                              } else {
-                                next.remove(ability);
-                              }
-                              abilities.value = next;
-                            },
-                    ),
-                ],
-              ),
-              if (error.value != null) ...[
-                const Gap(SolSpace.sm + SolSpace.xxs),
-                Text(
-                  error.value!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return SheetFormBody(
       actions: [
         TextButton(
           onPressed: saving.value
@@ -225,6 +147,90 @@ class AgentEditorDialog extends HookConsumerWidget {
               : Text('save'.tr()),
         ),
       ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: name,
+            enabled: !saving.value,
+            decoration: InputDecoration(labelText: 'name'.tr()),
+          ),
+          const Gap(SolSpace.md),
+          TextField(
+            controller: description,
+            enabled: !saving.value,
+            maxLines: 2,
+            decoration: InputDecoration(labelText: 'description'.tr()),
+          ),
+          const Gap(SolSpace.md),
+          TextField(
+            controller: systemPrompt,
+            enabled: !saving.value,
+            minLines: 3,
+            maxLines: 8,
+            decoration: InputDecoration(labelText: 'systemPrompt'.tr()),
+          ),
+          const Gap(SolSpace.md),
+          DropdownButtonFormField<String>(
+            initialValue: choices.contains(defaultModel.value)
+                ? defaultModel.value
+                : '',
+            decoration: InputDecoration(labelText: 'defaultModel'.tr()),
+            items: [
+              for (final id in choices)
+                DropdownMenuItem(
+                  value: id,
+                  child: Text(
+                    id.isEmpty ? 'agentDefaultModel'.tr() : id,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: saving.value
+                ? null
+                : (value) => defaultModel.value = value ?? '',
+          ),
+          const Gap(SolSpace.md),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: enabled.value,
+            onChanged: saving.value ? null : (value) => enabled.value = value,
+            title: Text('enabled'.tr()),
+          ),
+          const Gap(SolSpace.xs),
+          Text('abilities'.tr(), style: Theme.of(context).textTheme.titleSmall),
+          const Gap(SolSpace.sm),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final ability in _userAbilities)
+                FilterChip(
+                  label: Text(ability),
+                  selected: abilities.value.contains(ability),
+                  onSelected: saving.value
+                      ? null
+                      : (selected) {
+                          final next = Set<String>.of(abilities.value);
+                          if (selected) {
+                            next.add(ability);
+                          } else {
+                            next.remove(ability);
+                          }
+                          abilities.value = next;
+                        },
+                ),
+            ],
+          ),
+          if (error.value != null) ...[
+            const Gap(SolSpace.sm + SolSpace.xxs),
+            Text(
+              error.value!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

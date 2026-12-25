@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/shared/overlay.dart';
+import 'package:persynth/theme/app_theme.dart';
 
 const kPersynthAIAuthorizationPromptDismissedKey =
     'persynth_ai_authorization_prompt_dismissed';
@@ -60,9 +61,9 @@ Future<void> maybePromptPersynthAIAuthorization({
   _aiAuthorizationPromptOpen = true;
   String? decision;
   try {
-    decision = await showOverlayDialog<String>(
+    decision = await showOverlaySheet<String>(
       builder: (context, close) =>
-          _PersynthAIAuthorizationDialog(request: request, onClose: close),
+          _PersynthAIAuthorizationSheet(request: request, onClose: close),
     );
   } finally {
     _aiAuthorizationPromptOpen = false;
@@ -107,8 +108,8 @@ Future<bool> authorizeSolarNetworkAI({required Dio dio}) async {
   }
 }
 
-class _PersynthAIAuthorizationDialog extends StatefulWidget {
-  const _PersynthAIAuthorizationDialog({
+class _PersynthAIAuthorizationSheet extends StatefulWidget {
+  const _PersynthAIAuthorizationSheet({
     required this.request,
     required this.onClose,
   });
@@ -117,12 +118,12 @@ class _PersynthAIAuthorizationDialog extends StatefulWidget {
   final void Function(String? result) onClose;
 
   @override
-  State<_PersynthAIAuthorizationDialog> createState() =>
-      _PersynthAIAuthorizationDialogState();
+  State<_PersynthAIAuthorizationSheet> createState() =>
+      _PersynthAIAuthorizationSheetState();
 }
 
-class _PersynthAIAuthorizationDialogState
-    extends State<_PersynthAIAuthorizationDialog> {
+class _PersynthAIAuthorizationSheetState
+    extends State<_PersynthAIAuthorizationSheet> {
   bool _accepted = false;
 
   @override
@@ -132,57 +133,65 @@ class _PersynthAIAuthorizationDialogState
     final termsUrl = widget.request.termsUrl.isEmpty
         ? kDefaultAITermsUrl
         : widget.request.termsUrl;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 480),
-      child: AlertDialog(
-        titlePadding: EdgeInsets.zero,
-        contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Symbols.auto_awesome_rounded, size: 48, color: scheme.primary),
-              const Gap(16),
-              Text('serverTermsTitle'.tr(), style: theme.textTheme.titleLarge),
-              const Gap(8),
-              Text(
-                'serverTermsDescription'.tr(),
-                style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
-              ),
-              const Gap(12),
-              TextButton.icon(
-                onPressed: () => launchUrl(
-                  Uri.parse(termsUrl),
-                  mode: LaunchMode.externalApplication,
-                ),
-                icon: const Icon(Symbols.open_in_new_rounded, size: 18),
-                label: Text('serverTermsOpen'.tr()),
-              ),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: _accepted,
-                onChanged: (value) =>
-                    setState(() => _accepted = value ?? false),
-                title: Text(
-                  'serverTermsAgree'.tr(),
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ),
-            ],
-          ),
+    return SheetScaffold(
+      titleText: 'serverTermsTitle'.tr(),
+      heightFactor: 0.72,
+      onClose: () => widget.onClose(null),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          SolSpace.xl,
+          0,
+          SolSpace.xl,
+          SolSpace.xl,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => widget.onClose('dismiss'),
-            child: Text('serverTermsNotNow'.tr()),
-          ),
-          FilledButton(
-            onPressed: _accepted ? () => widget.onClose('authorize') : null,
-            child: Text('serverTermsAuthorize'.tr()),
-          ),
-        ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Symbols.auto_awesome_rounded, size: 48, color: scheme.primary),
+            const Gap(16),
+            Text(
+              'serverTermsDescription'.tr(),
+              style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
+            ),
+            const Gap(12),
+            TextButton.icon(
+              onPressed: () => launchUrl(
+                Uri.parse(termsUrl),
+                mode: LaunchMode.externalApplication,
+              ),
+              icon: const Icon(Symbols.open_in_new_rounded, size: 18),
+              label: Text('serverTermsOpen'.tr()),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _accepted,
+              onChanged: (value) => setState(() => _accepted = value ?? false),
+              title: Text(
+                'serverTermsAgree'.tr(),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+            const Gap(SolSpace.lg),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => widget.onClose('dismiss'),
+                  child: Text('serverTermsNotNow'.tr()),
+                ),
+                const Gap(SolSpace.sm),
+                FilledButton(
+                  onPressed: _accepted
+                      ? () => widget.onClose('authorize')
+                      : null,
+                  child: Text('serverTermsAuthorize'.tr()),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

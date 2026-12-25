@@ -2,15 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:persynth/theme/app_theme.dart';
+
 /// The overlay every island surface is inserted into: the sheets and the
 /// snackbars `island_ui_foundation` draws reach it through a static it is
 /// configured with, so a snackbar raised outside a widget tree still lands on
 /// screen.
 final globalOverlay = GlobalKey<OverlayState>();
 
-/// Shows a dialog over the app-wide overlay without needing a Navigator
-/// ancestor, matching Solian's overlay dialog contract.
-Future<T?> showOverlayDialog<T>({
+/// Shows a bottom sheet over the app-wide overlay without needing a Navigator
+/// ancestor, matching Solian's overlay sheet contract. The builder owns the
+/// sheet's `SheetScaffold`; it is bottom-aligned over a dismissible scrim.
+Future<T?> showOverlaySheet<T>({
   required Widget Function(BuildContext context, void Function(T? result) close)
   builder,
   bool barrierDismissible = true,
@@ -29,25 +32,38 @@ Future<T?> showOverlayDialog<T>({
   }
 
   entry = OverlayEntry(
-    builder: (context) => Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            onTap: barrierDismissible ? () => close(null) : null,
-            behavior: HitTestBehavior.opaque,
-            child: const ColoredBox(color: Colors.black54),
-          ),
-        ),
-        Center(
-          child: Builder(
-            builder: (dialogContext) => Material(
-              type: MaterialType.transparency,
-              child: builder(dialogContext, close),
+    builder: (context) {
+      final scheme = Theme.of(context).colorScheme;
+      final safeBottom = MediaQuery.paddingOf(context).bottom;
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: barrierDismissible ? () => close(null) : null,
+              behavior: HitTestBehavior.opaque,
+              child: const ColoredBox(color: Colors.black54),
             ),
           ),
-        ),
-      ],
-    ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Material(
+                color: scheme.surfaceContainer,
+                borderRadius: SolRadius.sheetRadius,
+                clipBehavior: Clip.antiAlias,
+                child: Builder(
+                  builder: (sheetContext) => Padding(
+                    padding: EdgeInsets.only(bottom: safeBottom),
+                    child: builder(sheetContext, close),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
   );
   WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!closed && globalOverlay.currentState != null) {

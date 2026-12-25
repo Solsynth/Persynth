@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 import 'package:persynth/personality/local_tool.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/plugins/mcp_client.dart';
@@ -160,7 +161,10 @@ void main() {
           builder: (context) => MaterialApp(
             locale: context.locale,
             supportedLocales: context.supportedLocales,
-            localizationsDelegates: context.localizationDelegates,
+            localizationsDelegates: [
+              ...context.localizationDelegates,
+              mui.GlobalMaterialLocalizations.delegate,
+            ],
             home: Scaffold(body: child),
           ),
         ),
