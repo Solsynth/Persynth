@@ -7,7 +7,7 @@
 ///
 /// Script plugins are always on demand. They are third-party code, and the
 /// companion should pay for their tool definitions only once one of them has
-/// been asked for — the same reason the built-in device set is on demand.
+/// been asked for.
 library;
 
 import 'package:flutter/widgets.dart';

@@ -884,9 +884,9 @@ class InsightChatController extends _$InsightChatController {
   // ── Sending ──────────────────────────────────────────────────────────────
 
   /// Sends one user turn: creates the thread on first use, then relays the
-  /// streamed assistant reply into the log. The on-device web tools are always
-  /// offered on the run; when the model calls one, the run pauses and this
-  /// device executes it and resumes the run with the result.
+  /// streamed assistant reply into the log. Loaded client plugins are offered
+  /// on the run; when the model calls one, the run pauses and this device
+  /// executes it and resumes the run with the result.
   Future<void> send(String text) async {
     final content = text.trim();
     final pending = state.pendingAttachments;

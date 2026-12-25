@@ -31,7 +31,6 @@ import 'package:persynth/plugins/mcp_server_plugin.dart';
 import 'package:persynth/plugins/mcp_servers.dart';
 import 'package:persynth/plugins/plugin.dart';
 import 'package:persynth/plugins/plugin_host.dart';
-import 'package:persynth/plugins/web_tools_plugin.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The client tool the model calls to load an on-demand plugin's tools.
@@ -45,9 +44,10 @@ const String loadSkillToolName = 'load_skill';
 /// Every plugin the app ships, in the order settings lists them and the model
 /// is offered their tools.
 ///
-/// Order is load-bearing for the tool list: it is what the model reads, and
-/// the tests pin it. Add a plugin at the end unless there is a reason not to.
-const List<SnPlugin> kBuiltInPlugins = [WebSearchPlugin(), WebFetchPlugin()];
+/// Solar Network account tools and web search/fetch now live on the server, so
+/// the client ships no built-in tool plugins. Everything here comes from the
+/// user's script plugins and MCP servers.
+const List<SnPlugin> kBuiltInPlugins = [];
 
 /// The plugins this build offers: the compiled-in ones, then the script
 /// plugins the runtime has loaded, then the MCP servers the user connected.
@@ -65,9 +65,9 @@ final pluginRegistryProvider = Provider<List<SnPlugin>>(
 /// A bare client with no `Authorization` header.
 ///
 /// Plugin traffic to third-party hosts must never carry the account token, so
-/// the web-facing plugins are given this rather than the authenticated client.
-/// One instance for the app's lifetime: connection reuse matters for the
-/// search-engine chain, which walks several hosts per call.
+/// script plugins are given this rather than the authenticated client.
+/// One instance for the app's lifetime: connection reuse matters for plugins
+/// that talk to the same host repeatedly.
 final pluginHttpClientProvider = Provider<Dio>((ref) {
   final client = Dio();
   ref.onDispose(client.close);

@@ -11,9 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _agent = SnPersonalityAgent(id: 'a1', name: 'Michan', enabled: true);
 
-/// An on-demand plugin used across the handoff tests: the real registry now
-/// ships only the on-device web tools, so activation is proven with a
-/// controllable test capability.
+/// An on-demand plugin used across the handoff tests: the real registry ships
+/// no built-in plugins, so activation is proven with a controllable test
+/// capability.
 class _EchoPlugin extends SnPlugin {
   const _EchoPlugin();
 
@@ -49,6 +49,42 @@ class _EchoPlugin extends SnPlugin {
       },
       execute: (arguments) async => '${arguments['text']}',
     ),
+  ];
+}
+
+/// An eager test capability so a run can carry a loaded plugin and its
+/// replacement without an activation turn first.
+class _EagerPlugin extends SnPlugin {
+  const _EagerPlugin();
+
+  @override
+  String get id => 'eager';
+
+  @override
+  String get label => 'Eager';
+
+  @override
+  String get description => 'Always loaded once enabled.';
+
+  @override
+  String get summary => 'Eager test capability';
+
+  @override
+  Map<String, String> get overrides => const {'server_eager': 'eager_tool'};
+
+  @override
+  List<SnLocalTool> buildTools(SnPluginContext context) => [
+    SnLocalTool(
+      name: 'eager_tool',
+      description: 'An eager tool.',
+      parameters: const {'type': 'object', 'properties': {}},
+      execute: (arguments) async => 'ready',
+    ),
+  ];
+
+  @override
+  List<String> systemPrompt(SnPluginContext context) => const [
+    'An eager client plugin is loaded for local_eager_tool.',
   ];
 }
 
@@ -160,8 +196,8 @@ ProviderContainer _pluginContainer(SharedPreferences prefs, _HandoffApi api) {
         ),
       ),
       pluginRegistryProvider.overrideWithValue([
-        ...kBuiltInPlugins,
         const _EchoPlugin(),
+        const _EagerPlugin(),
       ]),
     ],
   );
@@ -207,18 +243,22 @@ void main() {
   });
 
   test('sends the loaded plugins\' prompt text as the run context', () async {
-    final api = _HandoffApi();
-    final (_, controller) = await _launch(api);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final api = _HandoffApi(callName: '${kLocalToolNamespace}nope');
+    final container = _pluginContainer(prefs, api);
+    addTearDown(container.dispose);
+    await container
+        .read(pluginEnablementProvider.notifier)
+        .setEnabled('eager', true);
+    final controller = container.read(insightChatControllerProvider.notifier);
+    controller.selectAgent('a1');
 
     await controller.send('hello');
 
-    expect(api.receivedContext, isNotNull);
-    // One fragment each: search and fetch are separate switches, and both are
-    // on out of the box.
-    expect(api.receivedContext, hasLength(2));
-    final context = api.receivedContext!.join('\n');
-    expect(context, contains('local_web_search'));
-    expect(context, contains('local_web_fetch'));
+    expect(api.receivedContext, [
+      'An eager client plugin is loaded for local_eager_tool.',
+    ]);
   });
 
   test('executes a client tool on this device and resumes the run', () async {
@@ -297,19 +337,20 @@ void main() {
   test('the run claims the server tools the loaded plugins replace', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    // A name the app does not have: this test is about what the run carries,
-    // and the default call would otherwise run a real search.
     final api = _HandoffApi(callName: '${kLocalToolNamespace}nope');
     final container = _pluginContainer(prefs, api);
     addTearDown(container.dispose);
+    await container
+        .read(pluginEnablementProvider.notifier)
+        .setEnabled('eager', true);
     final controller = container.read(insightChatControllerProvider.notifier);
     controller.selectAgent('a1');
 
     await controller.send('anything');
 
-    // The web set is loaded out of the box, so the very first run already
-    // replaces the server's own search and page reader.
-    expect(api.receivedOverrides, ['read_webpage', 'web_search']);
+    // An enabled eager plugin is loaded for the run, so it already replaces
+    // the server's copy of what it does.
+    expect(api.receivedOverrides, ['server_eager']);
   });
 
   test('a capability loaded mid-run hands its replacements over with it', () async {
@@ -331,7 +372,7 @@ void main() {
 
     // Enabled is not loaded: the tools were not on this run, so neither were
     // the replacements, and the server kept its own copies.
-    expect(api.receivedOverrides, ['read_webpage', 'web_search']);
+    expect(api.receivedOverrides, isEmpty);
 
     // Loading is what moves the job — the resume drops the server's tool in
     // the same step that it adds the local one.

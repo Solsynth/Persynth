@@ -88,8 +88,9 @@ class SnMcpServer {
 
 /// The plugin id one configured server contributes to the registry.
 ///
-/// Prefixed so a server's plugin can never collide with a built-in or script
-/// plugin, and reversible — the server an id names can be read back from it.
+/// Prefixed so a server's plugin can never collide with a script plugin or
+/// another server, and reversible — the server an id names can be read back
+/// from it.
 String mcpServerPluginId(String serverId) => 'mcp_$serverId';
 
 /// The server a plugin id names, or null when the id is not one of ours.
@@ -105,7 +106,7 @@ const int kMaxLocalToolNameLength = 48;
 /// server.
 ///
 /// The prefix is what keeps two servers' `search` apart, and what keeps a
-/// server's tool from colliding with a built-in plugin's: the model sees one
+/// server's tool from colliding with a script plugin's: the model sees one
 /// flat list of caller-owned names. The result is lower-cased, stripped of
 /// everything the wire format does not allow and capped at
 /// [kMaxLocalToolNameLength] — a name the provider rejects fails the whole

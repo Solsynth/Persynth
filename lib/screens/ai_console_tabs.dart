@@ -8,11 +8,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:persynth/personality/console_providers.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/plugins/plugin_registry.dart';
 import 'package:persynth/screens/agent_editor_sheet.dart';
 import 'package:persynth/screens/agent_memories_sheet.dart';
 import 'package:persynth/screens/local_agent_setup_sheet.dart';
-import 'package:persynth/plugins/web_tools_plugin.dart';
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/app_sheet.dart';
 import 'package:persynth/widgets/scroll_edge_fade.dart';
@@ -1402,11 +1400,6 @@ class AiConsoleUsageTab extends HookConsumerWidget {
 }
 
 /// Where the companion's searches run, and what each choice costs.
-///
-/// The choice only means anything while the server runs the search: with the
-/// on-device search plugin on, the call leaves from this machine and the server
-/// never sees it, so the card says so rather than showing a setting that does
-/// nothing.
 class _SearchProviderCard extends ConsumerWidget {
   const _SearchProviderCard();
 
@@ -1414,9 +1407,6 @@ class _SearchProviderCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final choice = ref.watch(personalitySearchChoiceProvider);
-    final onDevice = ref
-        .watch(pluginEnablementProvider)
-        .contains(const WebSearchPlugin().id);
 
     return Card(
       margin: EdgeInsets.zero,
@@ -1428,9 +1418,7 @@ class _SearchProviderCard extends ConsumerWidget {
           children: [
             Text('whereSearchesRun'.tr(), style: theme.textTheme.titleSmall),
             Text(
-              onDevice
-                  ? 'searchesOnDevice'.tr()
-                  : 'onlyChosenEngineQueried'.tr(),
+              'onlyChosenEngineQueried'.tr(),
               style: theme.textTheme.labelSmall,
             ),
             const Gap(4),

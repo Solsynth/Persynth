@@ -85,8 +85,7 @@ pick is recorded (`PUT /persona/web/search/preference`); the choice restricts
 searches to that engine rather than merely preferring it, and it covers the
 `web_search` the model runs mid-conversation, not only the ones asked for by
 hand. Keeping to a free engine is therefore a real answer to cost, and needs no
-payment wallet. The card says so plainly while the on-device search plugin is
-on — then the call leaves from this machine and the server never sees it.
+payment wallet.
 
 The conversation opens on the agent's persistent main conversation, styled as
 an IM chat with the bot: the header is the bot's contact card — the ASCII-face
@@ -178,16 +177,16 @@ flutter run \
 
 ## Plugins
 
-Everything the companion can do on this machine is a plugin: the on-device web
-tools, any script plugin the user installs, and any MCP server the user
-connects. The user's Solar Network account tools (moments, messages,
-notifications, calendar, rituals, profile, wallet, mail and boards) live on the
+Everything the companion can run on this machine is a plugin: any script
+plugin the user installs and any MCP server the user connects. The user's
+Solar Network account tools (moments, messages, notifications, calendar,
+rituals, profile, wallet, mail and boards) and web search/fetch live on the
 server and are not duplicated as client plugins. A plugin owns three things —
 the tools the model may call, the system prompt text that explains them, and
 the settings switch the user grants it with. Nothing in the chat loop, the run
 request or the settings page names one: they all read
-`lib/plugins/plugin_registry.dart`, so adding a capability is one class plus
-one line in `kBuiltInPlugins`.
+`lib/plugins/plugin_registry.dart`, so adding a script or MCP source reaches
+the model without another caller edit.
 
 A plugin that is switched off is not offered to the model at all, so the switch
 is a capability boundary rather than a refusal the model could argue past.
@@ -202,12 +201,10 @@ for exactly that reason.
 
 ### Replacing the server's tools
 
-Some of these tools do what a server-side tool already does — the app's
-`web_search` against the server's, `web_fetch` against its `read_webpage`. A
-plugin declares those in `overrides`, and the server drops its own copies for
-the run. The model is offered one tool per job, and the one that survives is
-the one that leaves from the user's own address carrying their token, which is
-the whole point of running it here.
+A user plugin whose tool does what a server-side tool already does can declare
+that in `overrides`, and the server drops its own copy for the run. The model
+is offered one tool per job, and the one that survives is the plugin's own
+implementation.
 
 The declaration is a map of the server's tool name to the local tool that
 replaces it, and it is held to that claim: a test requires every name to match
@@ -307,12 +304,11 @@ CORS.
 
 ### Names
 
-Tool and skill names are the app's own (`web_search`, `discount`). The
-Personality server puts every caller-owned name under its client namespace
-before the model sees it — `local_web_search`, `local_discount` — which is what
-makes a client tool unable to shadow a server tool, and what lets the model
-tell which side a capability runs on. The namespace is the server's to add;
-applying it here too would double it.
+Tool and skill names are the app's own (`discount`). The Personality server
+puts every caller-owned name under its client namespace before the model sees
+it — `local_discount` — which is what makes a client tool unable to shadow a
+server tool, and what lets the model tell which side a capability runs on. The
+namespace is the server's to add; applying it here too would double it.
 
 ## Development
 
