@@ -44,7 +44,7 @@ dependencies:
   # Imported by lib/main.dart to retire the web splash; see the
   # flutter_native_splash section at the bottom of this file.
   flutter_native_splash: ^2.4.8
-  gap: ^3.1.0
+  gap: ^3.1.1
   http: ^1.7.0
   crypto: ^3.0.8
   flutter_secure_storage: ^11.2.0
@@ -65,19 +65,19 @@ dependencies:
       # dependency by url + path + ref, and the packages depend on each other by
       # path inside that checkout, so a floating HEAD resolves one package from
       # two sources and version solving fails. Bump them together.
-      ref: 28dd8633903d60819696979787ed07b123f8763f
+      ref: e4db182bf5e2544dd8a13583a31d21201945a28e
   # The JS plugin runtime: a user's script plugin lives in its own sandbox and
   # contributes its tools to the companion through the API in lib/plugins.
   island_plugin_foundation:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
       path: packages/island_plugin_foundation
-      ref: 28dd8633903d60819696979787ed07b123f8763f
+      ref: e4db182bf5e2544dd8a13583a31d21201945a28e
   solar_network_foundation:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
       path: packages/solar_network_foundation
-      ref: 28dd8633903d60819696979787ed07b123f8763f
+      ref: e4db182bf5e2544dd8a13583a31d21201945a28e
   # The step-up elevation area of the foundation package hands the host a
   # `SolarNetworkClient` to talk Stargate with, and the app builds that one over
   # the Dio it already authenticates with (lib/auth/auth_wiring.dart) rather
@@ -87,7 +87,7 @@ dependencies:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
       path: packages/solar_network_sdk
-      ref: 28dd8633903d60819696979787ed07b123f8763f
+      ref: e4db182bf5e2544dd8a13583a31d21201945a28e
   # The release side of Solsynth Express: the client that asks whether a newer
   # build exists, and the sheet that offers it. lib/shared/app_update.dart is
   # the only place the app reaches for it.
@@ -95,7 +95,7 @@ dependencies:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
       path: packages/solsynth_express
-      ref: 28dd8633903d60819696979787ed07b123f8763f
+      ref: e4db182bf5e2544dd8a13583a31d21201945a28e
   hooks_riverpod: ^3.5.0
   window_manager:
     git:
