@@ -7,6 +7,30 @@ import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/personality/personality_service.dart';
 import 'package:persynth/theme/app_theme.dart';
 
+/// Mood variants for agents that ship bundled character artwork.
+enum AgentAvatarMood { idle, thinking, done, happy, angry }
+
+const _bundledAgentSprites = <String, Map<AgentAvatarMood, String>>{
+  'michan': {
+    AgentAvatarMood.idle: 'assets/agents/michan/idle.webp',
+    AgentAvatarMood.thinking: 'assets/agents/michan/thinking.webp',
+    AgentAvatarMood.done: 'assets/agents/michan/done.webp',
+    AgentAvatarMood.happy: 'assets/agents/michan/happy.webp',
+    AgentAvatarMood.angry: 'assets/agents/michan/angry.webp',
+  },
+};
+
+String? _bundledSpriteForAgent(String? agentId, AgentAvatarMood mood) {
+  final normalized = agentId?.trim().toLowerCase() ?? '';
+  if (normalized.isEmpty) return null;
+  for (final entry in _bundledAgentSprites.entries) {
+    if (normalized == entry.key || normalized.contains(entry.key)) {
+      return entry.value[mood] ?? entry.value[AgentAvatarMood.idle];
+    }
+  }
+  return null;
+}
+
 /// Deterministic accent tones for agents, inspired by Grok Bot's distinct
 /// per-agent avatars while staying soft enough for Persynth's dawn/dusk
 /// palette. Each entry is `(lightFill, lightInk, darkFill, darkInk)`.
@@ -125,6 +149,7 @@ class AgentAvatar extends StatelessWidget {
     required this.size,
     required this.busy,
     this.agentId,
+    this.mood,
     this.ringColor,
     this.showPresence = true,
     this.hasAttention = false,
@@ -133,6 +158,7 @@ class AgentAvatar extends StatelessWidget {
   final double size;
   final bool busy;
   final String? agentId;
+  final AgentAvatarMood? mood;
   final Color? ringColor;
   final bool showPresence;
   final bool hasAttention;
@@ -143,6 +169,22 @@ class AgentAvatar extends StatelessWidget {
     final scheme = theme.colorScheme;
     final (fill, ink) = _toneForAgent(agentId, scheme, theme.brightness);
     final dotSize = size >= 52 ? 13.0 : (size <= 32 ? 9.0 : 10.0);
+    final effectiveMood =
+        mood ?? (busy ? AgentAvatarMood.thinking : AgentAvatarMood.idle);
+    final spriteAsset = _bundledSpriteForAgent(agentId, effectiveMood);
+
+    final fallbackFace = Text(
+      busy ? '0.o' : '0.0',
+      maxLines: 1,
+      style: TextStyle(
+        fontFamily: PersynthFonts.sans,
+        fontSize: size * 0.34,
+        fontWeight: FontWeight.w700,
+        height: 1,
+        letterSpacing: -size * 0.02,
+        color: ink,
+      ),
+    );
 
     return SizedBox.square(
       dimension: size,
@@ -154,18 +196,19 @@ class AgentAvatar extends StatelessWidget {
             height: size,
             alignment: Alignment.center,
             decoration: BoxDecoration(shape: BoxShape.circle, color: fill),
-            child: Text(
-              busy ? '0.o' : '0.0',
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: PersynthFonts.sans,
-                fontSize: size * 0.34,
-                fontWeight: FontWeight.w700,
-                height: 1,
-                letterSpacing: -size * 0.02,
-                color: ink,
-              ),
-            ),
+            clipBehavior: Clip.antiAlias,
+            child: spriteAsset != null
+                ? Image.asset(
+                    spriteAsset,
+                    width: size,
+                    height: size,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+                        .round(),
+                    errorBuilder: (_, _, _) => Center(child: fallbackFace),
+                  )
+                : fallbackFace,
           ),
           if (hasAttention)
             Positioned(

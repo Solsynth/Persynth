@@ -5,8 +5,10 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:auto_route/auto_route.dart';
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -14,6 +16,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:pasteboard/pasteboard.dart';
 import 'package:persynth/auth/solar_auth_controller.dart';
 import 'package:persynth/auth/solar_sign_in_panel.dart';
 import 'package:persynth/personality/advanced_settings.dart';
@@ -79,6 +82,7 @@ class ConversationPage extends HookConsumerWidget {
 
     final isWide = isWideConversationLayout(context);
     final mobileShowingChat = useState(false);
+    final draggingOver = useState(false);
 
     final agentId = chat.agentId ?? (agents.isEmpty ? null : agents.first.id);
     final agentName = _agentLabel(agents, agentId);
@@ -145,6 +149,161 @@ class ConversationPage extends HookConsumerWidget {
       focusNode.requestFocus();
       controller.send(text);
     }
+
+    /// Attaches local file paths (from clipboard paste or drag-and-drop):
+    /// images queue for upload, and readable UTF-8 text files attach inline.
+    Future<bool> attachLocalFiles(List<String> paths) async {
+      final images = <InsightPickedImage>[];
+      var attachedAny = false;
+      for (final rawPath in paths) {
+        final path = rawPath.trim();
+        if (path.isEmpty) continue;
+        final file = File(path);
+        if (!file.existsSync()) continue;
+        final name = _fileBasename(path);
+        final ext = _fileExtension(name);
+        final imageMime = _imageContentType(ext);
+        final size = file.lengthSync();
+        if (imageMime != null) {
+          images.add(
+            InsightPickedImage(
+              name: name,
+              path: path,
+              byteSize: size,
+              contentType: imageMime,
+            ),
+          );
+          attachedAny = true;
+        } else if (size <= 512 * 1024) {
+          try {
+            final bytes = await file.readAsBytes();
+            if (!bytes.contains(0)) {
+              final text = utf8.decode(bytes);
+              if (text.trim().isNotEmpty) {
+                controller.attachText(text, name: name);
+                attachedAny = true;
+              }
+            }
+          } catch (_) {
+            // Skip unreadable / non-UTF-8 binary files.
+          }
+        }
+      }
+      if (images.isNotEmpty) {
+        controller.queueImages(images);
+      }
+      return attachedAny;
+    }
+
+    /// Handles files dropped onto the chat pane, matching Solian and MaidKit.
+    Future<void> handleDroppedFiles(DropDoneDetails details) async {
+      draggingOver.value = false;
+      if (chat.busy || details.files.isEmpty) return;
+      if (kIsWeb) {
+        for (final item in details.files) {
+          final bytes = await item.readAsBytes();
+          if (bytes.length <= 512 * 1024 && !bytes.contains(0)) {
+            try {
+              final text = utf8.decode(bytes);
+              if (text.trim().isNotEmpty) {
+                controller.attachText(text, name: item.name);
+              }
+            } catch (_) {}
+          }
+        }
+        return;
+      }
+
+      final paths = <String>[];
+      for (final item in details.files) {
+        if (item.path.isNotEmpty) paths.add(item.path);
+      }
+      if (paths.isNotEmpty) {
+        await attachLocalFiles(paths);
+      }
+    }
+
+    /// Pastes files, images, or text from the system clipboard (mirroring
+    /// Solian's `chat_input.dart`). Copied files from Finder/Explorer become
+    /// image or text attachments, copied screenshots become PNG attachments,
+    /// and plain text inserts into the composer (or becomes a text attachment
+    /// when long).
+    Future<void> handleClipboardPaste() async {
+      if (chat.busy) return;
+      if (!kIsWeb) {
+        try {
+          final files = await Pasteboard.files();
+          if (files.isNotEmpty && await attachLocalFiles(files)) {
+            return;
+          }
+        } catch (_) {
+          // Fall through if the platform pasteboard channel is unavailable.
+        }
+
+        try {
+          final imageBytes = await Pasteboard.image;
+          if (imageBytes != null && imageBytes.isNotEmpty) {
+            final stamp = DateTime.now().millisecondsSinceEpoch;
+            final name = 'pasted_image_$stamp.png';
+            final tempFile = File('${Directory.systemTemp.path}/$name');
+            await tempFile.writeAsBytes(imageBytes, flush: true);
+            controller.queueImages([
+              InsightPickedImage(
+                name: name,
+                path: tempFile.path,
+                byteSize: imageBytes.length,
+                contentType: 'image/png',
+              ),
+            ]);
+            return;
+          }
+        } catch (_) {
+          // Fall through to plain text paste.
+        }
+      }
+
+      try {
+        final data = await Clipboard.getData(Clipboard.kTextPlain);
+        final pasted = data?.text;
+        if (pasted == null || pasted.isEmpty) return;
+        if (pasted.length >= kPasteTextAttachmentChars) {
+          controller.attachText(pasted);
+          return;
+        }
+        final current = inputController.text;
+        final selection = inputController.selection;
+        final start = selection.isValid
+            ? selection.start.clamp(0, current.length)
+            : current.length;
+        final end = selection.isValid
+            ? selection.end.clamp(0, current.length)
+            : current.length;
+        final next = current.replaceRange(start, end, pasted);
+        lastInput.value = next;
+        inputController.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: start + pasted.length),
+        );
+      } catch (_) {
+        // Ignore clipboard read failures.
+      }
+    }
+
+    useEffect(() {
+      focusNode.onKeyEvent = (node, event) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        final isPaste = event.logicalKey == LogicalKeyboardKey.keyV;
+        final isModifier =
+            HardwareKeyboard.instance.isMetaPressed ||
+            HardwareKeyboard.instance.isControlPressed;
+        if (isPaste && isModifier) {
+          unawaited(handleClipboardPaste());
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      };
+      return () => focusNode.onKeyEvent = null;
+    }, [focusNode, chat.busy]);
 
     /// A block pasted whole into the field becomes an attachment instead: the
     /// composer keeps the message, the document keeps the document — and stays
@@ -472,75 +631,83 @@ class ConversationPage extends HookConsumerWidget {
           const Gap(4),
         ],
       ),
-      body: Column(
-        children: [
-          _AnimatedSlot(
-            visible: chat.error != null,
-            child: chat.error != null
-                ? _ErrorBanner(
-                    message: chat.error!,
-                    onDismiss: controller.dismissError,
-                  )
-                : const SizedBox.shrink(),
-          ),
-          Expanded(
-            child: _InsightThread(
-              bubbles: chat.bubbles,
-              agentId: agentId,
-              agentName: agentName,
-              agentDescription: agentDescription,
-              surfaceColor: chatSurfaceColor,
-              loading: chat.loadingConversation,
-              busy: chat.busy,
-              showUsage: showAdvancedDiagnostics,
-              conversationId: chat.conversationId,
-              conversationUsage: conversationUsage,
-              onToggleTrace: controller.toggleTrace,
-              onOpenContext: chat.conversationId == null
-                  ? null
-                  : () => _showContextDialog(
-                      context,
-                      ref,
-                      chat.conversationId!,
-                    ),
+      body: DropTarget(
+        onDragEntered: (_) {
+          if (!chat.busy) draggingOver.value = true;
+        },
+        onDragExited: (_) => draggingOver.value = false,
+        onDragDone: handleDroppedFiles,
+        child: Column(
+          children: [
+            _AnimatedSlot(
+              visible: chat.error != null,
+              child: chat.error != null
+                  ? _ErrorBanner(
+                      message: chat.error!,
+                      onDismiss: controller.dismissError,
+                    )
+                  : const SizedBox.shrink(),
             ),
-          ),
-          _AnimatedSlot(
-            visible:
-                chat.pendingQuestion != null ||
-                chat.pendingApproval != null ||
-                chat.pendingContinue != null,
-            child:
-                (chat.pendingQuestion != null ||
-                    chat.pendingApproval != null ||
-                    chat.pendingContinue != null)
-                ? _RunInputPrompt(
-                    question: chat.pendingQuestion,
-                    approval: chat.pendingApproval,
-                    pendingContinue: chat.pendingContinue,
-                    onAnswer: controller.answerPendingQuestion,
-                    onDecision: controller.decidePendingApproval,
-                    onContinue: controller.continuePendingRun,
-                  )
-                : const SizedBox.shrink(),
-          ),
-          _Composer(
-            controller: inputController,
-            focusNode: focusNode,
-            attachments: chat.pendingAttachments,
-            busy: chat.busy,
-            enterToSend: enterToSend,
-            onSend: handleSend,
-            onStop: controller.stop,
-            onInputChanged: handleInputChanged,
-            onAttach: attach,
-            onEditAttachment: chat.busy ? null : editTextAttachment,
-            onRemoveAttachment: chat.busy
-                ? null
-                : controller.removePendingAttachment,
-            onRetryAttachment: chat.busy ? null : controller.retryAttachment,
-          ),
-        ],
+            Expanded(
+              child: _InsightThread(
+                bubbles: chat.bubbles,
+                agentId: agentId,
+                agentName: agentName,
+                agentDescription: agentDescription,
+                surfaceColor: chatSurfaceColor,
+                loading: chat.loadingConversation,
+                busy: chat.busy,
+                showUsage: showAdvancedDiagnostics,
+                conversationId: chat.conversationId,
+                conversationUsage: conversationUsage,
+                onToggleTrace: controller.toggleTrace,
+                onOpenContext: chat.conversationId == null
+                    ? null
+                    : () => _showContextDialog(
+                        context,
+                        ref,
+                        chat.conversationId!,
+                      ),
+              ),
+            ),
+            _AnimatedSlot(
+              visible:
+                  chat.pendingQuestion != null ||
+                  chat.pendingApproval != null ||
+                  chat.pendingContinue != null,
+              child:
+                  (chat.pendingQuestion != null ||
+                      chat.pendingApproval != null ||
+                      chat.pendingContinue != null)
+                  ? _RunInputPrompt(
+                      question: chat.pendingQuestion,
+                      approval: chat.pendingApproval,
+                      pendingContinue: chat.pendingContinue,
+                      onAnswer: controller.answerPendingQuestion,
+                      onDecision: controller.decidePendingApproval,
+                      onContinue: controller.continuePendingRun,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            _Composer(
+              controller: inputController,
+              focusNode: focusNode,
+              attachments: chat.pendingAttachments,
+              busy: chat.busy,
+              highlight: draggingOver.value,
+              enterToSend: enterToSend,
+              onSend: handleSend,
+              onStop: controller.stop,
+              onInputChanged: handleInputChanged,
+              onAttach: attach,
+              onEditAttachment: chat.busy ? null : editTextAttachment,
+              onRemoveAttachment: chat.busy
+                  ? null
+                  : controller.removePendingAttachment,
+              onRetryAttachment: chat.busy ? null : controller.retryAttachment,
+            ),
+          ],
+        ),
       ),
     );
 
@@ -1384,6 +1551,7 @@ class _WelcomeState extends StatelessWidget {
                 AgentAvatar(
                   size: 76,
                   agentId: agentId,
+                  mood: AgentAvatarMood.happy,
                   busy: false,
                   ringColor: surfaceColor,
                   showPresence: false,
@@ -2053,6 +2221,18 @@ String _contextSummary(SnConversationUsage usage) {
 /// reported. The drive records it, and the server hands it to the model with
 /// the image part, so it is worth stating exactly; an extension this does not
 /// know sends nothing and leaves the file server to sniff it.
+String _fileBasename(String path) {
+  final normalized = path.replaceAll('\\', '/');
+  final slash = normalized.lastIndexOf('/');
+  return slash < 0 ? normalized : normalized.substring(slash + 1);
+}
+
+String? _fileExtension(String name) {
+  final dot = name.lastIndexOf('.');
+  if (dot <= 0 || dot == name.length - 1) return null;
+  return name.substring(dot + 1);
+}
+
 String? _imageContentType(String? extension) =>
     switch (extension?.toLowerCase()) {
       'png' => 'image/png',
@@ -2826,6 +3006,7 @@ class _Composer extends ConsumerWidget {
     required this.focusNode,
     required this.attachments,
     required this.busy,
+    required this.highlight,
     required this.enterToSend,
     required this.onSend,
     required this.onStop,
@@ -2840,6 +3021,7 @@ class _Composer extends ConsumerWidget {
   final FocusNode focusNode;
   final List<InsightAttachment> attachments;
   final bool busy;
+  final bool highlight;
   final bool enterToSend;
 
   final VoidCallback onSend;
@@ -2878,6 +3060,7 @@ class _Composer extends ConsumerWidget {
           child: PillSurface(
             radius: BorderRadius.circular(SolRadius.xxl),
             loading: busy,
+            highlight: highlight,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: SolSpace.sm,
               vertical: SolSpace.xs,

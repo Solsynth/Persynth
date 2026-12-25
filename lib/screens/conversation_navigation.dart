@@ -685,9 +685,11 @@ class _DirectoryScrollBody extends HookConsumerWidget {
       for (final agent in agents)
         if (matchesAgent(agent)) agent,
     ];
+    // Each agent's persistent main conversation is already represented by the
+    // agent entry itself, so the conversations list shows only separate threads.
     final visibleConversations = [
       for (final c in conversations)
-        if (matchesConversation(c)) c,
+        if (!c.isMain && matchesConversation(c)) c,
     ];
 
     final activeGroups = [
