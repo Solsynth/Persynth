@@ -63,19 +63,19 @@ dependencies:
       # dependency by url + path + ref, and the packages depend on each other by
       # path inside that checkout, so a floating HEAD resolves one package from
       # two sources and version solving fails. Bump them together.
-      ref: 60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4
+      ref: ac9b66d7c7a3a1e3a9fb78119e8c02fec9ef89ee
   # The JS plugin runtime: a user's script plugin lives in its own sandbox and
   # contributes its tools to the companion through the API in lib/plugins.
   island_plugin_foundation:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
       path: packages/island_plugin_foundation
-      ref: 60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4
+      ref: ac9b66d7c7a3a1e3a9fb78119e8c02fec9ef89ee
   solar_network_foundation:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
       path: packages/solar_network_foundation
-      ref: 60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4
+      ref: ac9b66d7c7a3a1e3a9fb78119e8c02fec9ef89ee
   # The step-up elevation area of the foundation package hands the host a
   # `SolarNetworkClient` to talk Stargate with, and the app builds that one over
   # the Dio it already authenticates with (lib/auth/auth_wiring.dart) rather
@@ -85,7 +85,7 @@ dependencies:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
       path: packages/solar_network_sdk
-      ref: 60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4
+      ref: ac9b66d7c7a3a1e3a9fb78119e8c02fec9ef89ee
   # The release side of Solsynth Express: the client that asks whether a newer
   # build exists, and the sheet that offers it. lib/shared/app_update.dart is
   # the only place the app reaches for it.
@@ -93,7 +93,7 @@ dependencies:
     git:
       url: https://src.solsynth.dev/SoSYS/Socommon.git
       path: packages/solsynth_express
-      ref: 60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4
+      ref: ac9b66d7c7a3a1e3a9fb78119e8c02fec9ef89ee
   hooks_riverpod: ^3.5.0
   window_manager:
     git:

@@ -106,20 +106,21 @@ Future<void> main(List<String> args) async {
   }
 }
 
-class SnyaApp extends StatelessWidget {
-  SnyaApp({
+class SnyaApp extends ConsumerWidget {
+  const SnyaApp({
     super.key,
     this.useDesktopFrame = true,
     this.mediaQueryData,
-    AppRouter? router,
-  }) : _router = router ?? AppRouter();
+    this.router,
+  });
 
   final bool useDesktopFrame;
   final MediaQueryData? mediaQueryData;
-  final AppRouter _router;
+  final AppRouter? router;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppRouter effectiveRouter = router ?? ref.watch(appRouterProvider);
     IslandUIFoundation.configureOverlay(globalOverlay);
 
     return MaterialApp.router(
@@ -133,7 +134,7 @@ class SnyaApp extends StatelessWidget {
         ...context.localizationDelegates,
         GlobalMaterialLocalizations.delegate,
       ],
-      routerConfig: _router.config(),
+      routerConfig: effectiveRouter.config(),
       builder: (context, child) {
         Widget content = child ?? const SizedBox.shrink();
         final overrideMediaQuery = mediaQueryData;

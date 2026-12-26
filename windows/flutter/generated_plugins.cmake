@@ -6,6 +6,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   desktop_drop
   desktop_webview_window
   file_saver
+  flutter_inappwebview_windows
   flutter_js
   flutter_secure_storage_windows
   gal

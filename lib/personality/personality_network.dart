@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:solar_network_foundation/solar_network_foundation.dart';
 
 import 'package:snya/auth/solar_auth_controller.dart';
 import 'package:snya/auth/solar_auth_service.dart';
@@ -151,6 +152,26 @@ final personalityApiClientProvider = Provider<Dio>((ref) {
       ref.read(solarAuthStateProvider.notifier).markSignedOut();
     },
     userAgent: () => ref.read(userAgentProvider).value,
+  );
+  dio.interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (options, handler) {
+        attachRiskCaptchaHeader(ref, options);
+        handler.next(options);
+      },
+      onError: (error, handler) async {
+        final riskRetried = await retryAfterRiskCaptcha(
+          ref: ref,
+          dio: dio,
+          error: error,
+        );
+        if (riskRetried != null) {
+          handler.resolve(riskRetried);
+          return;
+        }
+        handler.next(error);
+      },
+    ),
   );
   dio.interceptors.add(
     InterceptorsWrapper(

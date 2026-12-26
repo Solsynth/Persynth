@@ -17,6 +17,7 @@ import 'package:solar_network_sdk/solar_network_sdk.dart';
 
 import 'package:snya/personality/personality_api.dart';
 import 'package:snya/personality/personality_network.dart';
+import 'package:snya/router.dart';
 
 /// Reports a failure to the user the way the rest of the app does.
 ///
@@ -43,6 +44,12 @@ authHostOverrides() => [
   authClientProvider.overrideWith(
     (ref) =>
         SolarNetworkClient.fromDio(ref.watch(personalityApiClientProvider)),
+  ),
+  authServerUrlProvider.overrideWith(
+    (ref) => ref.watch(personalityServerUrlProvider),
+  ),
+  authNavigatorKeyProvider.overrideWith(
+    (ref) => ref.watch(appRouterProvider).navigatorKey,
   ),
   authErrorReporterProvider.overrideWithValue(showAppError),
 ];
