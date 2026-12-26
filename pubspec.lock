@@ -317,10 +317,10 @@ packages:
     dependency: transitive
     description:
       name: desktop_webview_window
-      sha256: "20c3ac0f0404f72a0ce76f6f729f4dc656c04747f42e0a38d9553855b1d6012e"
+      sha256: "1bd3f4276d7594d9e1600782f72dbbf773a2019fa0e9a8d421d7df2f5a9b63cc"
       url: "https://pub.dev"
     source: hosted
-    version: "0.3.2"
+    version: "0.4.3"
   device_info_plus:
     dependency: "direct main"
     description:
@@ -652,18 +652,26 @@ packages:
     dependency: "direct main"
     description:
       name: flutter_web_auth_2
-      sha256: a7655829251ee63aae64a748f8512f36670d8eba4657b0055cdf5ef304a9d164
+      sha256: "05c0b09cbdb0f98b528d21fb4ba5711652e9d92697412f96ad4c327ed5090f9f"
       url: "https://pub.dev"
     source: hosted
-    version: "5.1.0"
+    version: "6.1.0"
+  flutter_web_auth_2_desktop_webview:
+    dependency: transitive
+    description:
+      name: flutter_web_auth_2_desktop_webview
+      sha256: "461aa4a80bb99e9344ac3536fc80a3f79773d96c38575eb7363e7b3e95044f7d"
+      url: "https://pub.dev"
+    source: hosted
+    version: "6.0.1"
   flutter_web_auth_2_platform_interface:
     dependency: transitive
     description:
       name: flutter_web_auth_2_platform_interface
-      sha256: ba0fbba55bffb47242025f96852ad1ffba34bc451568f56ef36e613612baffab
+      sha256: bb8ddc6344bc9f3b61e6ea9ef6830dd97cd4cc8aeda78281972ccf07e659127d
       url: "https://pub.dev"
     source: hosted
-    version: "5.0.0"
+    version: "6.0.0"
   flutter_web_plugins:
     dependency: transitive
     description: flutter
@@ -817,8 +825,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/island_editor"
-      ref: "3ab66db2df57151a75c790f7d39f16b291565584"
-      resolved-ref: "3ab66db2df57151a75c790f7d39f16b291565584"
+      ref: "60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4"
+      resolved-ref: "60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4"
       url: "https://src.solsynth.dev/SoSYS/Socommon.git"
     source: git
     version: "6.2.0"
@@ -826,8 +834,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/island_plugin_foundation"
-      ref: "3ab66db2df57151a75c790f7d39f16b291565584"
-      resolved-ref: "3ab66db2df57151a75c790f7d39f16b291565584"
+      ref: "60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4"
+      resolved-ref: "60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4"
       url: "https://src.solsynth.dev/SoSYS/Socommon.git"
     source: git
     version: "1.0.0"
@@ -835,8 +843,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/island_ui_foundation"
-      ref: "3ab66db2df57151a75c790f7d39f16b291565584"
-      resolved-ref: "3ab66db2df57151a75c790f7d39f16b291565584"
+      ref: "60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4"
+      resolved-ref: "60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4"
       url: "https://src.solsynth.dev/SoSYS/Socommon.git"
     source: git
     version: "1.0.0"
@@ -988,10 +996,10 @@ packages:
     dependency: "direct main"
     description:
       name: mcp_client
-      sha256: "29fd5e5592016d141b481b2ada0459332058e263b3c44aba8a7819983e4f8eea"
+      sha256: b83f313158b165507fe3496379718cbe21d407a897b41ba3153283c7de3d48c6
       url: "https://pub.dev"
     source: hosted
-    version: "2.2.1"
+    version: "3.0.2"
   media_kit:
     dependency: transitive
     description:
@@ -1196,18 +1204,18 @@ packages:
     dependency: transitive
     description:
       name: pdfrx
-      sha256: add56301b0520348c0327c8c5dc7670b4a45d75bcce079c7dfaf79947113ad23
+      sha256: "490368b7b798902b0c977561d6cbf7c1a9a407dfa71b644f4566e9ebb94ada34"
       url: "https://pub.dev"
     source: hosted
-    version: "3.9.0"
+    version: "3.9.1"
   pdfrx_engine:
     dependency: transitive
     description:
       name: pdfrx_engine
-      sha256: "1be419d9c68df03fc085314fb8d88fa7567f8eadb3cc3bad78b442a8bbe3efda"
+      sha256: "090fa03f1cc0c20c55e3026c587c92662d1587b85cd8da2e73dffa21dd1c6dfb"
       url: "https://pub.dev"
     source: hosted
-    version: "0.11.0"
+    version: "0.11.1"
   petitparser:
     dependency: transitive
     description:
@@ -1505,8 +1513,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/solar_network_foundation"
-      ref: "3ab66db2df57151a75c790f7d39f16b291565584"
-      resolved-ref: "3ab66db2df57151a75c790f7d39f16b291565584"
+      ref: "60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4"
+      resolved-ref: "60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4"
       url: "https://src.solsynth.dev/SoSYS/Socommon.git"
     source: git
     version: "0.1.0"
@@ -1514,8 +1522,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/solar_network_sdk"
-      ref: "3ab66db2df57151a75c790f7d39f16b291565584"
-      resolved-ref: "3ab66db2df57151a75c790f7d39f16b291565584"
+      ref: "60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4"
+      resolved-ref: "60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4"
       url: "https://src.solsynth.dev/SoSYS/Socommon.git"
     source: git
     version: "1.0.0"
@@ -1523,8 +1531,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/solsynth_express"
-      ref: "3ab66db2df57151a75c790f7d39f16b291565584"
-      resolved-ref: "3ab66db2df57151a75c790f7d39f16b291565584"
+      ref: "60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4"
+      resolved-ref: "60b5c8b7fb1c8112015f0a0e176e1f6ea41ecbf4"
       url: "https://src.solsynth.dev/SoSYS/Socommon.git"
     source: git
     version: "0.1.0"
@@ -1925,10 +1933,10 @@ packages:
     dependency: transitive
     description:
       name: window_to_front
-      sha256: "14fad8984db4415e2eeb30b04bb77140b180e260d6cb66b26de126a8657a9241"
+      sha256: fe896421a872360fe38b40ab3371f94fd7ae24bd0413a0b9bbfd14e27d8cba5a
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.4"
+    version: "1.0.0"
   windows_file_picker:
     dependency: transitive
     description:

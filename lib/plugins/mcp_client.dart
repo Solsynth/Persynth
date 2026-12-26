@@ -169,7 +169,7 @@ class HttpMcpGateway implements McpGateway {
         for (final tool in tools)
           McpServerTool(
             name: tool.name,
-            description: tool.description,
+            description: tool.description ?? 'No description',
             inputSchema: tool.inputSchema,
           ),
       ];
