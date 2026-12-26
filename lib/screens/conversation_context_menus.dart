@@ -3,13 +3,13 @@ import 'package:flutter/foundation.dart';
 import 'package:super_context_menu/super_context_menu.dart';
 
 /// What a conversation row's context menu reports back.
-enum ConversationRowAction { moveToGroup, removeFromGroup, delete }
+enum ConversationRowAction { fork, moveToGroup, removeFromGroup, delete }
 
 /// What a group tile's context menu reports back.
 enum ConversationGroupAction { rename, archive, unarchive, delete }
 
-/// A conversation's own menu: file it into a group, take it back out, or
-/// delete it. The list opens it on a secondary click, so these are the same
+/// A conversation's own menu: fork it, file it into a group, take it back out,
+/// or delete it. The list opens it on a secondary click, so these are the same
 /// actions the selection strip offers for a whole batch.
 Menu conversationRowMenu({
   required bool grouped,
@@ -17,6 +17,10 @@ Menu conversationRowMenu({
 }) {
   return Menu(
     children: [
+      MenuAction(
+        title: 'forkConversation'.tr(),
+        callback: () => onSelected(ConversationRowAction.fork),
+      ),
       MenuAction(
         title: 'moveToGroupAction'.tr(),
         callback: () => onSelected(ConversationRowAction.moveToGroup),

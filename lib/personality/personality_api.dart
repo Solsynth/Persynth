@@ -304,32 +304,40 @@ class SnRunInputPart {
   };
 }
 
-/// One persisted message. Reasoning, tool calls and attachments ride under the
-/// message's `metadata` bag rather than as top-level fields.
+/// One persisted message. Reasoning, tool calls, usage, and attachments ride
+/// under the message's `metadata` bag rather than as top-level fields.
 @immutable
 class SnPersonalityMessage {
+  final String? id;
   final String role;
   final String content;
+  final int? sequence;
+  final String? runId;
   final List<String> attachmentIds;
   final List<SnRunInputPart> inputParts;
   final String? reasoningContent;
   final List<SnPersonalityToolCall> toolCalls;
   final String? toolCallId;
   final String? toolName;
+  final SnRunUsage? usage;
 
   /// When the server recorded the message. Absent on older servers and
   /// fixtures; the timeline skips time separators it cannot place.
   final DateTime? createdAt;
 
   const SnPersonalityMessage({
+    this.id,
     required this.role,
     required this.content,
+    this.sequence,
+    this.runId,
     this.attachmentIds = const [],
     this.inputParts = const [],
     this.reasoningContent,
     this.toolCalls = const [],
     this.toolCallId,
     this.toolName,
+    this.usage,
     this.createdAt,
   });
 
@@ -340,9 +348,14 @@ class SnPersonalityMessage {
         : const <String, dynamic>{};
     final reasoning = meta['reasoning_content']?.toString().trim() ?? '';
     final rawAttachments = meta['attachment_ids'];
+    final rawId = json['id']?.toString().trim() ?? '';
+    final rawRunId = json['run_id']?.toString().trim() ?? '';
     return SnPersonalityMessage(
+      id: rawId.isEmpty ? null : rawId,
       role: json['role']?.toString() ?? 'user',
       content: json['content']?.toString() ?? '',
+      sequence: _positiveOrNull(json['sequence']),
+      runId: rawRunId.isEmpty ? null : rawRunId,
       attachmentIds: rawAttachments is List
           ? [
               for (final id in rawAttachments)
@@ -354,6 +367,7 @@ class SnPersonalityMessage {
       toolCalls: SnPersonalityToolCall.listFromJson(meta['tool_calls']),
       toolCallId: meta['tool_call_id']?.toString(),
       toolName: meta['tool_name']?.toString(),
+      usage: SnRunUsage.fromMessageMetadata(meta),
       createdAt: DateTime.tryParse(
         json['created_at']?.toString() ?? '',
       )?.toLocal(),
@@ -364,6 +378,33 @@ class SnPersonalityMessage {
 // ---------------------------------------------------------------------------
 // Run usage — what a turn spent, and what the conversation has spent in total
 // ---------------------------------------------------------------------------
+
+/// Billed cost for one completed run, from `/persona/billing/me/ledger`.
+@immutable
+class SnRunCost {
+  const SnRunCost({
+    required this.runId,
+    required this.amount,
+    required this.currency,
+  });
+
+  final String runId;
+  final String amount;
+  final String currency;
+
+  double? get numericAmount => double.tryParse(amount.trim());
+  bool get hasNonZeroAmount => (numericAmount ?? 0) > 0;
+
+  factory SnRunCost.fromLedgerJson(Map<String, dynamic> json) {
+    final original = json['original_amount']?.toString().trim() ?? '';
+    final fallback = json['amount']?.toString().trim() ?? '';
+    return SnRunCost(
+      runId: json['run_id']?.toString().trim() ?? '',
+      amount: original.isNotEmpty ? original : fallback,
+      currency: json['currency']?.toString().trim() ?? '',
+    );
+  }
+}
 
 /// How much one run spent.
 ///
@@ -381,24 +422,95 @@ class SnRunUsage {
     required this.outputTokens,
     required this.totalTokens,
     required this.rounds,
+    this.cachedInputTokens = 0,
+    this.cacheWriteTokens = 0,
+    this.cacheHitPercent,
+    this.reasoningTokens = 0,
+    this.ttftMs,
+    this.durationMs,
     this.contextUsedTokens,
     this.contextWindowTokens,
     this.contextUsedRatio,
+    this.costAmount,
+    this.costCurrency,
   });
 
   final int inputTokens;
+  final int cachedInputTokens;
+  final int cacheWriteTokens;
+  final double? cacheHitPercent;
   final int outputTokens;
+  final int reasoningTokens;
   final int totalTokens;
 
   /// Model calls the run made. A tool-calling turn makes one per round.
   final int rounds;
 
+  /// Time to first token in milliseconds, when measured by the streaming run.
+  final int? ttftMs;
+
+  /// Total model generation duration in milliseconds.
+  final int? durationMs;
+
   final int? contextUsedTokens;
   final int? contextWindowTokens;
   final double? contextUsedRatio;
 
+  /// Billed cost of the run (populated from the billing ledger, e.g. in Golds).
+  final String? costAmount;
+  final String? costCurrency;
+
   /// Whether a ratio can be shown at all.
   bool get hasContextWindow => (contextWindowTokens ?? 0) > 0;
+
+  /// Effective cache hit percentage: uses the server-reported value or derives
+  /// it from cached input tokens when available.
+  double? get effectiveCacheHitPercent {
+    if (cacheHitPercent != null) return cacheHitPercent;
+    if (inputTokens > 0 && cachedInputTokens > 0) {
+      return (cachedInputTokens / inputTokens) * 100.0;
+    }
+    return null;
+  }
+
+  bool get hasCost {
+    final amount = double.tryParse(costAmount?.trim() ?? '');
+    return amount != null && amount > 0;
+  }
+
+  SnRunUsage copyWith({
+    int? inputTokens,
+    int? cachedInputTokens,
+    int? cacheWriteTokens,
+    double? cacheHitPercent,
+    int? outputTokens,
+    int? reasoningTokens,
+    int? totalTokens,
+    int? rounds,
+    int? ttftMs,
+    int? durationMs,
+    int? contextUsedTokens,
+    int? contextWindowTokens,
+    double? contextUsedRatio,
+    String? costAmount,
+    String? costCurrency,
+  }) => SnRunUsage(
+    inputTokens: inputTokens ?? this.inputTokens,
+    cachedInputTokens: cachedInputTokens ?? this.cachedInputTokens,
+    cacheWriteTokens: cacheWriteTokens ?? this.cacheWriteTokens,
+    cacheHitPercent: cacheHitPercent ?? this.cacheHitPercent,
+    outputTokens: outputTokens ?? this.outputTokens,
+    reasoningTokens: reasoningTokens ?? this.reasoningTokens,
+    totalTokens: totalTokens ?? this.totalTokens,
+    rounds: rounds ?? this.rounds,
+    ttftMs: ttftMs ?? this.ttftMs,
+    durationMs: durationMs ?? this.durationMs,
+    contextUsedTokens: contextUsedTokens ?? this.contextUsedTokens,
+    contextWindowTokens: contextWindowTokens ?? this.contextWindowTokens,
+    contextUsedRatio: contextUsedRatio ?? this.contextUsedRatio,
+    costAmount: costAmount ?? this.costAmount,
+    costCurrency: costCurrency ?? this.costCurrency,
+  );
 
   /// Reads a run's `usage` bag. A run the provider reported nothing for stores
   /// `{}`, which parses to null so callers render no footer instead of zeros.
@@ -408,7 +520,9 @@ class SnRunUsage {
     final input = _usageInt(json['input_tokens']);
     final output = _usageInt(json['output_tokens']);
     final total = _usageInt(json['total_tokens']);
-    if (input == 0 && output == 0 && total == 0) return null;
+    final ttft = _nonNegativeIntOrNull(json['ttft_ms']);
+    final duration = _positiveOrNull(json['duration_ms']);
+    if (input == 0 && output == 0 && total == 0 && ttft == null) return null;
 
     final context = json['context'];
     final contextJson = context is Map
@@ -416,13 +530,40 @@ class SnRunUsage {
         : const <String, dynamic>{};
     return SnRunUsage(
       inputTokens: input,
+      cachedInputTokens: _usageInt(json['cached_input_tokens']),
+      cacheWriteTokens: _usageInt(json['cache_write_tokens']),
+      cacheHitPercent: _usageDouble(json['cache_hit_percent']),
       outputTokens: output,
+      reasoningTokens: _usageInt(json['reasoning_tokens']),
       totalTokens: total == 0 ? input + output : total,
       rounds: _usageInt(json['rounds']),
+      ttftMs: ttft,
+      durationMs: duration,
       contextUsedTokens: _positiveOrNull(contextJson['used_tokens']),
       contextWindowTokens: _positiveOrNull(contextJson['window_tokens']),
       contextUsedRatio: _usageDouble(contextJson['used_ratio']),
     );
+  }
+
+  /// Reads per-turn metadata persisted on an assistant message by LightBeam's
+  /// `turnMessageMetadata` (`usage`, `ttft_ms`, `duration_ms`, `cache_hit_percent`).
+  static SnRunUsage? fromMessageMetadata(Map<String, dynamic> meta) {
+    final rawUsage = meta['usage'];
+    final usageJson = rawUsage is Map
+        ? Map<String, dynamic>.from(rawUsage)
+        : <String, dynamic>{};
+    final ttft = _nonNegativeIntOrNull(meta['ttft_ms']);
+    final duration = _positiveOrNull(meta['duration_ms']);
+    final cachePct = _usageDouble(meta['cache_hit_percent']);
+    if (usageJson.isEmpty && ttft == null && duration == null) return null;
+    final merged = <String, dynamic>{
+      ...usageJson,
+      'ttft_ms': ?ttft,
+      'duration_ms': ?duration,
+      if (cachePct != null && usageJson['cache_hit_percent'] == null)
+        'cache_hit_percent': cachePct,
+    };
+    return fromJson(merged);
   }
 }
 
@@ -435,6 +576,10 @@ class SnConversationUsage {
     required this.inputTokens,
     required this.outputTokens,
     required this.totalTokens,
+    this.cachedInputTokens = 0,
+    this.cacheWriteTokens = 0,
+    this.cacheHitPercent,
+    this.reasoningTokens = 0,
     this.peakContextUsedTokens,
     this.contextWindowTokens,
   });
@@ -444,7 +589,11 @@ class SnConversationUsage {
   final int runs;
 
   final int inputTokens;
+  final int cachedInputTokens;
+  final int cacheWriteTokens;
+  final double? cacheHitPercent;
   final int outputTokens;
+  final int reasoningTokens;
   final int totalTokens;
 
   /// The fullest single prompt any run in the conversation sent.
@@ -457,7 +606,11 @@ class SnConversationUsage {
       SnConversationUsage(
         runs: _usageInt(json['runs']),
         inputTokens: _usageInt(json['input_tokens']),
+        cachedInputTokens: _usageInt(json['cached_input_tokens']),
+        cacheWriteTokens: _usageInt(json['cache_write_tokens']),
+        cacheHitPercent: _usageDouble(json['cache_hit_percent']),
         outputTokens: _usageInt(json['output_tokens']),
+        reasoningTokens: _usageInt(json['reasoning_tokens']),
         totalTokens: _usageInt(json['total_tokens']),
         peakContextUsedTokens: _positiveOrNull(
           json['peak_context_used_tokens'],
@@ -476,6 +629,17 @@ double? _usageDouble(dynamic raw) {
   if (raw is num) return raw.toDouble();
   if (raw is String) return double.tryParse(raw.trim());
   return null;
+}
+
+int? _nonNegativeIntOrNull(dynamic raw) {
+  if (raw == null) return null;
+  if (raw is int) return raw >= 0 ? raw : null;
+  if (raw is num) {
+    final v = raw.toInt();
+    return v >= 0 ? v : null;
+  }
+  final parsed = int.tryParse(raw.toString().trim());
+  return parsed != null && parsed >= 0 ? parsed : null;
 }
 
 int? _positiveOrNull(dynamic raw) {
@@ -657,8 +821,9 @@ class PersonalityRunCompleted extends PersonalityRunEvent {
 /// `message.completed` carries the assistant text and `run.completed` follows
 /// with the run's token usage, so this is the last event of a successful turn.
 class PersonalityUsageReported extends PersonalityRunEvent {
-  const PersonalityUsageReported(this.usage);
+  const PersonalityUsageReported(this.usage, {this.runId = ''});
   final SnRunUsage usage;
+  final String runId;
 }
 
 class PersonalityRunFailed extends PersonalityRunEvent {
@@ -881,7 +1046,12 @@ PersonalityRunEvent? _eventFromRecord(
       );
     case 'run.completed':
       final usage = SnRunUsage.fromJson(json['usage']);
-      return usage == null ? null : PersonalityUsageReported(usage);
+      return usage == null
+          ? null
+          : PersonalityUsageReported(
+              usage,
+              runId: json['run_id']?.toString().trim() ?? '',
+            );
     case 'run.failed':
       final error = json['error'];
       return PersonalityRunFailed(
@@ -1543,11 +1713,119 @@ class PersonalityApi {
     return SnConversationContext.fromJson(Map<String, dynamic>.from(data));
   }
 
-  /// Asks the server to compact the thread's context now.
-  Future<void> compactConversation(String conversationId) async {
-    await _client.post(
+  /// Asks the server to compact the thread's context now, optionally keeping
+  /// [keepRecent] messages or steering the summary with [instructions].
+  Future<SnCompactConversationResult> compactConversation(
+    String conversationId, {
+    int? keepRecent,
+    String? instructions,
+  }) async {
+    final trimmed = instructions?.trim() ?? '';
+    final body = <String, dynamic>{
+      'keep_recent': ?keepRecent,
+      if (trimmed.isNotEmpty) 'instructions': trimmed,
+    };
+    final resp = await _client.post(
       '/persona/conversations/${Uri.encodeComponent(conversationId)}/compact',
+      data: body.isEmpty ? null : body,
     );
+    final data = resp.data;
+    if (data is Map) {
+      return SnCompactConversationResult.fromJson(
+        Map<String, dynamic>.from(data),
+      );
+    }
+    return const SnCompactConversationResult();
+  }
+
+  /// Non-destructively shakes heavy payloads (tool results, attachments,
+  /// reasoning traces) from model replay while preserving chat history.
+  Future<SnShakeConversationResult> shakeConversation(
+    String conversationId, {
+    int? keepRecent,
+    bool? shakeToolResults,
+    bool? shakeAttachments,
+    bool? shakeReasoning,
+    int? toolResultMinBytes,
+  }) async {
+    final body = <String, dynamic>{
+      'keep_recent': ?keepRecent,
+      'shake_tool_results': ?shakeToolResults,
+      'shake_attachments': ?shakeAttachments,
+      'shake_reasoning': ?shakeReasoning,
+      'tool_result_min_bytes': ?toolResultMinBytes,
+    };
+    final resp = await _client.post(
+      '/persona/conversations/${Uri.encodeComponent(conversationId)}/shake',
+      data: body.isEmpty ? null : body,
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Invalid shake response.');
+    }
+    return SnShakeConversationResult.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Forks an existing conversation into a new independent thread, optionally
+  /// stopping at [upToMessageId] or [upToSequence] and overriding [title].
+  Future<SnForkConversationResult> forkConversation(
+    String conversationId, {
+    String? upToMessageId,
+    int? upToSequence,
+    String? title,
+    String? groupId,
+  }) async {
+    final trimmedMsg = upToMessageId?.trim() ?? '';
+    final trimmedTitle = title?.trim() ?? '';
+    final body = <String, dynamic>{
+      if (trimmedMsg.isNotEmpty) 'up_to_message_id': trimmedMsg,
+      'up_to_sequence': ?upToSequence,
+      if (trimmedTitle.isNotEmpty) 'title': trimmedTitle,
+      'group_id': ?groupId,
+    };
+    final resp = await _client.post(
+      '/persona/conversations/${Uri.encodeComponent(conversationId)}/fork',
+      data: body.isEmpty ? null : body,
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Invalid fork response.');
+    }
+    return SnForkConversationResult.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Looks up the billed cost of a single run from the account's ledger.
+  Future<SnRunCost?> runBillingCost(String runId) async {
+    final id = runId.trim();
+    if (id.isEmpty) return null;
+    final resp = await _client.get(
+      '/persona/billing/me/ledger',
+      queryParameters: {'run_id': id, 'take': 1},
+    );
+    final data = resp.data;
+    if (data is! List || data.isEmpty) return null;
+    final first = data.first;
+    if (first is! Map) return null;
+    return SnRunCost.fromLedgerJson(Map<String, dynamic>.from(first));
+  }
+
+  /// Looks up recent billed run costs from the account's ledger, keyed by
+  /// `run_id`, so persisted assistant replies can display their Golds cost.
+  Future<Map<String, SnRunCost>> recentRunBillingCosts({int take = 50}) async {
+    final resp = await _client.get(
+      '/persona/billing/me/ledger',
+      queryParameters: {'take': take},
+    );
+    final data = resp.data;
+    if (data is! List) return const {};
+    final costs = <String, SnRunCost>{};
+    for (final entry in data.whereType<Map>()) {
+      final cost = SnRunCost.fromLedgerJson(Map<String, dynamic>.from(entry));
+      if (cost.runId.isNotEmpty) {
+        costs.putIfAbsent(cost.runId, () => cost);
+      }
+    }
+    return costs;
   }
 
   /// The account-wide inbox, or one agent's inbox when [agentId] is given.

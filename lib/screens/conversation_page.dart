@@ -17,6 +17,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:pasteboard/pasteboard.dart';
+import 'package:super_context_menu/super_context_menu.dart';
 import 'package:persynth/auth/solar_auth_controller.dart';
 import 'package:persynth/auth/solar_sign_in_panel.dart';
 import 'package:persynth/personality/advanced_settings.dart';
@@ -82,6 +83,7 @@ class ConversationPage extends HookConsumerWidget {
     final isWide = isWideConversationLayout(context);
     final mobileShowingChat = useState(false);
     final draggingOver = useState(false);
+    final commandRunning = useState(false);
 
     final agentId = chat.agentId ?? (agents.isEmpty ? null : agents.first.id);
     final agentName = _agentLabel(agents, agentId);
@@ -136,15 +138,227 @@ class ConversationPage extends HookConsumerWidget {
       return null;
     }, [agentId, unauthorized, isWide]);
 
+    Future<void> runShakeCommand() async {
+      final conversationId = chat.conversationId;
+      if (conversationId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('slashNoActiveConversation'.tr())),
+        );
+        return;
+      }
+      if (commandRunning.value || chat.busy) return;
+      commandRunning.value = true;
+      try {
+        final result = await controller.shakeConversation();
+        ref.invalidate(conversationContextProvider(conversationId));
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(_formatShakeSummary(result))),
+          );
+        }
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(personalityErrorMessage(error))),
+          );
+        }
+      } finally {
+        if (context.mounted) commandRunning.value = false;
+      }
+    }
+
+    Future<void> runCompactCommand({String? instructions}) async {
+      final conversationId = chat.conversationId;
+      if (conversationId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('slashNoActiveConversation'.tr())),
+        );
+        return;
+      }
+      if (commandRunning.value || chat.busy) return;
+      commandRunning.value = true;
+      try {
+        final result = await controller.compactConversation(
+          instructions: instructions,
+        );
+        ref.invalidate(conversationContextProvider(conversationId));
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(_formatCompactSummary(result))),
+          );
+        }
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(personalityErrorMessage(error))),
+          );
+        }
+      } finally {
+        if (context.mounted) commandRunning.value = false;
+      }
+    }
+
+    Future<void> runForkCommand({
+      String? upToMessageId,
+      String? title,
+    }) async {
+      final conversationId = chat.conversationId;
+      if (conversationId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('slashNoActiveConversation'.tr())),
+        );
+        return;
+      }
+      if (commandRunning.value || chat.busy) return;
+      commandRunning.value = true;
+      try {
+        final result = await controller.forkConversation(
+          conversationId: conversationId,
+          upToMessageId: upToMessageId,
+          title: title,
+        );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'conversationForked'.tr(
+                  namedArgs: {'count': '${result.copiedMessages}'},
+                ),
+              ),
+            ),
+          );
+        }
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(personalityErrorMessage(error))),
+          );
+        }
+      } finally {
+        if (context.mounted) commandRunning.value = false;
+      }
+    }
+
+    void handleSlashCommandSelect(_ComposerSlashCommand cmd) {
+      if (chat.busy || commandRunning.value) return;
+      final current = inputController.text.trim();
+      switch (cmd.name) {
+        case '/shake':
+          inputController.clear();
+          lastInput.value = '';
+          focusNode.requestFocus();
+          unawaited(runShakeCommand());
+          return;
+        case '/fork':
+          final lower = current.toLowerCase();
+          final title = lower.startsWith('/fork ')
+              ? current.substring('/fork'.length).trim()
+              : '';
+          inputController.clear();
+          lastInput.value = '';
+          focusNode.requestFocus();
+          unawaited(runForkCommand(title: title.isEmpty ? null : title));
+          return;
+        case '/compact':
+          final lower = current.toLowerCase();
+          if (lower == '/compact' || lower.startsWith('/compact ')) {
+            final instructions = current.length > '/compact'.length
+                ? current.substring('/compact'.length).trim()
+                : '';
+            inputController.clear();
+            lastInput.value = '';
+            focusNode.requestFocus();
+            unawaited(
+              runCompactCommand(
+                instructions: instructions.isEmpty ? null : instructions,
+              ),
+            );
+          } else {
+            const filled = '/compact ';
+            lastInput.value = filled;
+            inputController.value = const TextEditingValue(
+              text: filled,
+              selection: TextSelection.collapsed(offset: filled.length),
+            );
+            focusNode.requestFocus();
+          }
+          return;
+        case '/context':
+          inputController.clear();
+          lastInput.value = '';
+          final conversationId = chat.conversationId;
+          if (conversationId == null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('slashNoActiveConversation'.tr())),
+            );
+          } else {
+            unawaited(_showContextDialog(context, ref, conversationId));
+          }
+          return;
+      }
+    }
+
     void handleSend() {
-      if (chat.busy) return;
+      if (chat.busy || commandRunning.value) return;
       // The send button is disabled while a queued file is still going up, or
       // after one failed; Enter has to hold the same line, or a turn could leave
       // without the attachment it was written for.
       if (chat.attachmentsUploading || chat.attachmentsFailed) return;
       final text = inputController.text;
-      if (text.trim().isEmpty && chat.pendingAttachments.isEmpty) return;
+      final trimmed = text.trim();
+      if (trimmed.isEmpty && chat.pendingAttachments.isEmpty) return;
+
+      if (chat.pendingAttachments.isEmpty && trimmed.startsWith('/')) {
+        final lower = trimmed.toLowerCase();
+        if (lower == '/shake') {
+          inputController.clear();
+          lastInput.value = '';
+          focusNode.requestFocus();
+          unawaited(runShakeCommand());
+          return;
+        }
+        if (lower == '/fork' || lower.startsWith('/fork ')) {
+          final title = trimmed.length > '/fork'.length
+              ? trimmed.substring('/fork'.length).trim()
+              : '';
+          inputController.clear();
+          lastInput.value = '';
+          focusNode.requestFocus();
+          unawaited(runForkCommand(title: title.isEmpty ? null : title));
+          return;
+        }
+        if (lower == '/compact' || lower.startsWith('/compact ')) {
+          final instructions = trimmed.length > '/compact'.length
+              ? trimmed.substring('/compact'.length).trim()
+              : '';
+          inputController.clear();
+          lastInput.value = '';
+          focusNode.requestFocus();
+          unawaited(
+            runCompactCommand(
+              instructions: instructions.isEmpty ? null : instructions,
+            ),
+          );
+          return;
+        }
+        if (lower == '/context') {
+          inputController.clear();
+          lastInput.value = '';
+          focusNode.requestFocus();
+          final conversationId = chat.conversationId;
+          if (conversationId == null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('slashNoActiveConversation'.tr())),
+            );
+          } else {
+            unawaited(_showContextDialog(context, ref, conversationId));
+          }
+          return;
+        }
+      }
+
       inputController.clear();
+      lastInput.value = '';
       focusNode.requestFocus();
       controller.send(text);
     }
@@ -667,6 +881,10 @@ class ConversationPage extends HookConsumerWidget {
                         ref,
                         chat.conversationId!,
                       ),
+                onForkFromMessage: chat.conversationId == null || chat.busy
+                    ? null
+                    : (messageId) =>
+                          unawaited(runForkCommand(upToMessageId: messageId)),
               ),
             ),
             _AnimatedSlot(
@@ -692,11 +910,13 @@ class ConversationPage extends HookConsumerWidget {
               controller: inputController,
               focusNode: focusNode,
               attachments: chat.pendingAttachments,
-              busy: chat.busy,
+              busy: chat.busy || commandRunning.value,
               highlight: draggingOver.value,
               enterToSend: enterToSend,
+              hasActiveConversation: chat.conversationId != null,
               onSend: handleSend,
               onStop: controller.stop,
+              onSlashCommand: handleSlashCommandSelect,
               onInputChanged: handleInputChanged,
               onAttach: attach,
               onEditAttachment: chat.busy ? null : editTextAttachment,
@@ -1217,6 +1437,7 @@ class _InsightThread extends StatelessWidget {
     this.conversationId,
     this.conversationUsage,
     this.onOpenContext,
+    this.onForkFromMessage,
   });
 
   final List<InsightBubble> bubbles;
@@ -1238,6 +1459,7 @@ class _InsightThread extends StatelessWidget {
   final SnConversationUsage? conversationUsage;
   final void Function(int index) onToggleTrace;
   final VoidCallback? onOpenContext;
+  final void Function(String messageId)? onForkFromMessage;
 
   static bool _isChatBubble(InsightBubble bubble) =>
       bubble.kind == InsightBubbleKind.user ||
@@ -1405,6 +1627,7 @@ class _InsightThread extends StatelessWidget {
                       ? conversationUsage
                       : null,
                   onOpenContext: onOpenContext,
+                  onForkFromMessage: onForkFromMessage,
                   startsGroup: startsGroup[bubbleIndex],
                   endsGroup: endsGroup[bubbleIndex],
                   onToggleTrace: () => onToggleTrace(bubbleIndex),
@@ -1592,6 +1815,7 @@ class _BubbleRow extends StatelessWidget {
     required this.onToggleTrace,
     this.conversationUsage,
     this.onOpenContext,
+    this.onForkFromMessage,
   });
 
   final InsightBubble bubble;
@@ -1601,6 +1825,7 @@ class _BubbleRow extends StatelessWidget {
   final bool showUsage;
   final SnConversationUsage? conversationUsage;
   final VoidCallback? onOpenContext;
+  final void Function(String messageId)? onForkFromMessage;
   final bool startsGroup;
   final bool endsGroup;
   final VoidCallback onToggleTrace;
@@ -1613,6 +1838,7 @@ class _BubbleRow extends StatelessWidget {
           bubble: bubble,
           startsGroup: startsGroup,
           endsGroup: endsGroup,
+          onForkFromMessage: onForkFromMessage,
         );
       case InsightBubbleKind.assistant:
         return _AssistantBubble(
@@ -1623,6 +1849,7 @@ class _BubbleRow extends StatelessWidget {
           showUsage: showUsage,
           conversationUsage: conversationUsage,
           onOpenContext: onOpenContext,
+          onForkFromMessage: onForkFromMessage,
           startsGroup: startsGroup,
           endsGroup: endsGroup,
         );
@@ -1721,6 +1948,7 @@ class _UserBubble extends ConsumerWidget {
     required this.bubble,
     required this.startsGroup,
     required this.endsGroup,
+    this.onForkFromMessage,
   });
 
   /// The square a sent image is shown in — the same one the composer's strip
@@ -1730,6 +1958,7 @@ class _UserBubble extends ConsumerWidget {
   final InsightBubble bubble;
   final bool startsGroup;
   final bool endsGroup;
+  final void Function(String messageId)? onForkFromMessage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1739,6 +1968,88 @@ class _UserBubble extends ConsumerWidget {
       connectsAbove: !startsGroup,
       connectsBelow: !endsGroup,
     );
+    final bubbleCard = Material(
+      color: scheme.primaryContainer.withValues(alpha: 0.72),
+      shape: RoundedRectangleBorder(borderRadius: shape.borderRadius),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: SolSpace.lg,
+          vertical: SolSpace.md,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (bubble.attachments.isNotEmpty)
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final attachment in bubble.attachments)
+                    if (attachment.isText)
+                      _TextAttachmentChip(attachment: attachment)
+                    else
+                      Tooltip(
+                        message: attachment.name,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _openAttachmentLightbox(
+                            context,
+                            ref,
+                            attachments: bubble.attachments,
+                            surface: _kBubbleSurface,
+                            attachmentId: attachment.id,
+                          ),
+                          child: SizedBox.square(
+                            dimension: _sentImageSize,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(SolRadius.sm),
+                              child: Hero(
+                                tag: '$_kBubbleSurface:${attachment.id}',
+                                child: _AttachmentPicture(
+                                  attachment: attachment,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            if (bubble.text.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.only(
+                  top: bubble.attachments.isEmpty ? 0 : SolSpace.sm,
+                ),
+                child: Text(
+                  bubble.text,
+                  style: TextStyle(
+                    color: scheme.onPrimaryContainer,
+                    fontSize: 14,
+                    height: 1.45,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    final messageId = bubble.messageId;
+    final interactiveCard =
+        messageId != null && messageId.isNotEmpty && onForkFromMessage != null
+        ? ContextMenuWidget(
+            menuProvider: (_) => Menu(
+              children: [
+                MenuAction(
+                  title: 'forkFromHere'.tr(),
+                  callback: () => onForkFromMessage!(messageId),
+                ),
+              ],
+            ),
+            child: bubbleCard,
+          )
+        : bubbleCard;
     return Padding(
       padding: EdgeInsets.only(
         top: startsGroup ? SolSpace.sm : 2,
@@ -1748,75 +2059,7 @@ class _UserBubble extends ConsumerWidget {
         alignment: Alignment.centerRight,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
-          child: Material(
-            color: scheme.primaryContainer.withValues(alpha: 0.72),
-            shape: RoundedRectangleBorder(borderRadius: shape.borderRadius),
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: SolSpace.lg,
-                vertical: SolSpace.md,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (bubble.attachments.isNotEmpty)
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final attachment in bubble.attachments)
-                          if (attachment.isText)
-                            _TextAttachmentChip(attachment: attachment)
-                          else
-                            Tooltip(
-                              message: attachment.name,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => _openAttachmentLightbox(
-                                  context,
-                                  ref,
-                                  attachments: bubble.attachments,
-                                  surface: _kBubbleSurface,
-                                  attachmentId: attachment.id,
-                                ),
-                                child: SizedBox.square(
-                                  dimension: _sentImageSize,
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(
-                                      SolRadius.sm,
-                                    ),
-                                    child: Hero(
-                                      tag: '$_kBubbleSurface:${attachment.id}',
-                                      child: _AttachmentPicture(
-                                        attachment: attachment,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                      ],
-                    ),
-                  if (bubble.text.isNotEmpty)
-                    Padding(
-                      padding: EdgeInsets.only(
-                        top: bubble.attachments.isEmpty ? 0 : SolSpace.sm,
-                      ),
-                      child: Text(
-                        bubble.text,
-                        style: TextStyle(
-                          color: scheme.onPrimaryContainer,
-                          fontSize: 14,
-                          height: 1.45,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
+          child: interactiveCard,
         ),
       ),
     );
@@ -1840,6 +2083,7 @@ class _AssistantBubble extends StatelessWidget {
     required this.endsGroup,
     this.conversationUsage,
     this.onOpenContext,
+    this.onForkFromMessage,
   });
 
   final InsightBubble bubble;
@@ -1849,6 +2093,7 @@ class _AssistantBubble extends StatelessWidget {
   final bool showUsage;
   final SnConversationUsage? conversationUsage;
   final VoidCallback? onOpenContext;
+  final void Function(String messageId)? onForkFromMessage;
   final bool startsGroup;
   final bool endsGroup;
 
@@ -1896,39 +2141,43 @@ class _AssistantBubble extends StatelessWidget {
               children: [
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 600),
-                  child: Material(
-                    color: scheme.surfaceContainerHigh,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: shape.borderRadius,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: AnimatedSize(
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 160),
-                      curve: Curves.easeOutCubic,
-                      alignment: Alignment.topLeft,
-                      child: Padding(
-                        // A reply is a document: a wider inset than the one a
-                        // sent message gets, so its first and last lines have
-                        // room off the bubble's edge.
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: SolSpace.lg,
-                          vertical: SolSpace.md,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            MessageMarkdown(text: bubble.text),
-                            _AnimatedSlot(
-                              visible: isStreamingActive,
-                              child: const Padding(
-                                padding: EdgeInsets.only(top: SolSpace.sm),
-                                child: _StreamingPulse(),
+                  child: _maybeForkContextMenu(
+                    messageId: !isStreamingActive ? bubble.messageId : null,
+                    onForkFromMessage: onForkFromMessage,
+                    child: Material(
+                      color: scheme.surfaceContainerHigh,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: shape.borderRadius,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: AnimatedSize(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 160),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topLeft,
+                        child: Padding(
+                          // A reply is a document: a wider inset than the one a
+                          // sent message gets, so its first and last lines have
+                          // room off the bubble's edge.
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: SolSpace.lg,
+                            vertical: SolSpace.md,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              MessageMarkdown(text: bubble.text),
+                              _AnimatedSlot(
+                                visible: isStreamingActive,
+                                child: const Padding(
+                                  padding: EdgeInsets.only(top: SolSpace.sm),
+                                  child: _StreamingPulse(),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1959,8 +2208,29 @@ class _AssistantBubble extends StatelessWidget {
   }
 }
 
-/// Quiet per-turn token and context readout shown beneath an assistant bubble
-/// when the advanced diagnostics setting is enabled.
+Widget _maybeForkContextMenu({
+  required String? messageId,
+  required void Function(String messageId)? onForkFromMessage,
+  required Widget child,
+}) {
+  if (messageId == null || messageId.isEmpty || onForkFromMessage == null) {
+    return child;
+  }
+  return ContextMenuWidget(
+    menuProvider: (_) => Menu(
+      children: [
+        MenuAction(
+          title: 'forkFromHere'.tr(),
+          callback: () => onForkFromMessage(messageId),
+        ),
+      ],
+    ),
+    child: child,
+  );
+}
+
+/// Quiet per-turn token, TTFT, cache, and cost readout shown beneath an
+/// assistant bubble when the advanced diagnostics setting is enabled.
 class _TurnUsageFooter extends StatelessWidget {
   const _TurnUsageFooter({required this.usage, this.onTap});
 
@@ -1989,7 +2259,79 @@ class _TurnUsageFooter extends StatelessWidget {
         'totalTokens'.tr(namedArgs: {'count': _formatTokens(usage.totalTokens)}),
       );
     }
+    final cacheHit = usage.effectiveCacheHitPercent;
+    if (cacheHit != null && cacheHit > 0) {
+      parts.add(
+        'turnCacheHit'.tr(namedArgs: {'percent': '${cacheHit.round()}%'}),
+      );
+    }
+    if (usage.ttftMs != null) {
+      parts.add(
+        'turnTtft'.tr(namedArgs: {'duration': _formatDurationMs(usage.ttftMs!)}),
+      );
+    }
+    if (usage.hasCost) {
+      parts.add(_formatTurnCost(usage.costAmount!, usage.costCurrency ?? ''));
+    }
     if (parts.isEmpty) return const SizedBox.shrink();
+
+    final tooltipLines = <String>[];
+    if (usage.inputTokens > 0 || usage.outputTokens > 0) {
+      final inParts = <String>[_formatTokens(usage.inputTokens)];
+      if (usage.cachedInputTokens > 0) {
+        inParts.add(
+          'cachedTokensShort'.tr(
+            namedArgs: {'count': _formatTokens(usage.cachedInputTokens)},
+          ),
+        );
+      }
+      if (usage.cacheWriteTokens > 0) {
+        inParts.add(
+          'cacheWriteTokensShort'.tr(
+            namedArgs: {'count': _formatTokens(usage.cacheWriteTokens)},
+          ),
+        );
+      }
+      final outParts = <String>[_formatTokens(usage.outputTokens)];
+      if (usage.reasoningTokens > 0) {
+        outParts.add(
+          'reasoningTokensShort'.tr(
+            namedArgs: {'count': _formatTokens(usage.reasoningTokens)},
+          ),
+        );
+      }
+      tooltipLines.add(
+        '${'inputLabel'.tr()}: ${inParts.join(' · ')} · ${'outputLabel'.tr()}: ${outParts.join(' · ')}',
+      );
+    }
+    if (usage.ttftMs != null || usage.durationMs != null) {
+      final timing = <String>[];
+      if (usage.ttftMs != null) {
+        timing.add(
+          'turnTtft'.tr(
+            namedArgs: {'duration': _formatDurationMs(usage.ttftMs!)},
+          ),
+        );
+      }
+      if (usage.durationMs != null) {
+        timing.add(
+          'turnDuration'.tr(
+            namedArgs: {'duration': _formatDurationMs(usage.durationMs!)},
+          ),
+        );
+      }
+      if (usage.rounds > 1) {
+        timing.add(
+          'turnRounds'.tr(namedArgs: {'count': '${usage.rounds}'}),
+        );
+      }
+      tooltipLines.add(timing.join(' · '));
+    }
+    if (usage.hasCost) {
+      tooltipLines.add(
+        '${'turnCostLabel'.tr()}: ${_formatTurnCost(usage.costAmount!, usage.costCurrency ?? '')}',
+      );
+    }
 
     final label = Text(
       parts.join(' · '),
@@ -2000,16 +2342,110 @@ class _TurnUsageFooter extends StatelessWidget {
         color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
       ),
     );
-    if (onTap == null) return label;
-    return InkWell(
-      borderRadius: BorderRadius.circular(SolRadius.xs),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: label,
-      ),
+    Widget child = onTap == null
+        ? label
+        : InkWell(
+            borderRadius: BorderRadius.circular(SolRadius.xs),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: label,
+            ),
+          );
+    if (tooltipLines.isNotEmpty) {
+      child = Tooltip(message: tooltipLines.join('\n'), child: child);
+    }
+    return child;
+  }
+}
+
+String _formatDurationMs(int ms) {
+  if (ms < 1000) return '${ms}ms';
+  final seconds = ms / 1000.0;
+  if (seconds < 10) return '${seconds.toStringAsFixed(2)}s';
+  if (seconds < 60) return '${seconds.toStringAsFixed(1)}s';
+  final mins = ms ~/ 60000;
+  final rem = ((ms % 60000) / 1000.0).toStringAsFixed(0);
+  return '${mins}m ${rem}s';
+}
+
+String _formatTurnCost(String rawAmount, String currency) {
+  final parsed = double.tryParse(rawAmount.trim());
+  String formatted;
+  if (parsed == null) {
+    formatted = rawAmount.trim();
+  } else if (parsed >= 1) {
+    formatted = _trimTrailingZeros(parsed.toStringAsFixed(2));
+  } else if (parsed >= 0.01) {
+    formatted = _trimTrailingZeros(parsed.toStringAsFixed(3));
+  } else {
+    formatted = _trimTrailingZeros(parsed.toStringAsFixed(4));
+  }
+  final unit = _localizeTurnCurrency(currency);
+  return unit.isEmpty ? formatted : '$formatted $unit';
+}
+
+String _trimTrailingZeros(String value) {
+  if (!value.contains('.')) return value;
+  var out = value;
+  while (out.endsWith('0')) {
+    out = out.substring(0, out.length - 1);
+  }
+  if (out.endsWith('.')) {
+    out = out.substring(0, out.length - 1);
+  }
+  return out;
+}
+
+String _localizeTurnCurrency(String currency) {
+  switch (currency.trim().toLowerCase()) {
+    case 'golds':
+      return 'currencyGolds'.tr();
+    case 'points':
+      return 'currencyPoints'.tr();
+    case '':
+      return 'currencyGolds'.tr();
+    default:
+      return currency.trim();
+  }
+}
+
+String _formatShakeSummary(SnShakeConversationResult result) {
+  if (result.shakenMessages <= 0) {
+    return 'contextShakeEmpty'.tr();
+  }
+  if (result.estimatedTokensSaved > 0) {
+    return 'contextShakenWithSavings'.tr(
+      namedArgs: {
+        'count': '${result.shakenMessages}',
+        'saved': _formatTokens(result.estimatedTokensSaved),
+        'before': _formatTokens(result.tokensBefore),
+        'after': _formatTokens(result.tokensAfter),
+      },
     );
   }
+  return 'contextShakenCount'.tr(
+    namedArgs: {'count': '${result.shakenMessages}'},
+  );
+}
+
+String _formatCompactSummary(SnCompactConversationResult result) {
+  if (result.compactedMessages <= 0) {
+    return 'contextCompactEmpty'.tr();
+  }
+  if (result.estimatedTokensSaved > 0) {
+    return 'contextCompactedWithSavings'.tr(
+      namedArgs: {
+        'count': '${result.compactedMessages}',
+        'saved': _formatTokens(result.estimatedTokensSaved),
+        'before': _formatTokens(result.tokensBefore),
+        'after': _formatTokens(result.tokensAfter),
+      },
+    );
+  }
+  return 'contextCompactedCount'.tr(
+    namedArgs: {'count': '${result.compactedMessages}'},
+  );
 }
 
 /// Reveals a newly added timeline bubble with a short rise and fade, matching
@@ -2997,6 +3433,85 @@ String _formatToolArgs(Map<String, dynamic> args) {
 }
 
 /// The composer: a clean floating pill holding the attachment strip, input
+/// Slash commands supported directly in the chat composer.
+class _ComposerSlashCommand {
+  const _ComposerSlashCommand({
+    required this.name,
+    required this.usageHint,
+    required this.descriptionKey,
+    required this.icon,
+  });
+
+  final String name;
+  final String usageHint;
+  final String descriptionKey;
+  final IconData icon;
+
+  static const all = <_ComposerSlashCommand>[
+    _ComposerSlashCommand(
+      name: '/compact',
+      usageHint: '/compact [instructions]',
+      descriptionKey: 'slashCompactDesc',
+      icon: Symbols.compress_rounded,
+    ),
+    _ComposerSlashCommand(
+      name: '/shake',
+      usageHint: '/shake',
+      descriptionKey: 'slashShakeDesc',
+      icon: Symbols.cleaning_services_rounded,
+    ),
+    _ComposerSlashCommand(
+      name: '/fork',
+      usageHint: '/fork [title]',
+      descriptionKey: 'slashForkDesc',
+      icon: Symbols.call_split_rounded,
+    ),
+    _ComposerSlashCommand(
+      name: '/context',
+      usageHint: '/context',
+      descriptionKey: 'slashContextDesc',
+      icon: Symbols.data_usage_rounded,
+    ),
+  ];
+
+  static List<_ComposerSlashCommand> matching(String rawText) {
+    final trimmedLeft = rawText.trimLeft();
+    if (!trimmedLeft.startsWith('/') || trimmedLeft.contains('\n')) {
+      return const [];
+    }
+    final lower = trimmedLeft.toLowerCase();
+    final spaceIdx = lower.indexOf(' ');
+    if (spaceIdx >= 0) {
+      final head = lower.substring(0, spaceIdx);
+      if (head == '/compact') {
+        return const [
+          _ComposerSlashCommand(
+            name: '/compact',
+            usageHint: '/compact [instructions]',
+            descriptionKey: 'slashCompactDesc',
+            icon: Symbols.compress_rounded,
+          ),
+        ];
+      }
+      if (head == '/fork') {
+        return const [
+          _ComposerSlashCommand(
+            name: '/fork',
+            usageHint: '/fork [title]',
+            descriptionKey: 'slashForkDesc',
+            icon: Symbols.call_split_rounded,
+          ),
+        ];
+      }
+      return const [];
+    }
+    return [
+      for (final cmd in all)
+        if (cmd.name.startsWith(lower)) cmd,
+    ];
+  }
+}
+
 /// field, and send/stop button. Model override and reasoning effort live in
 /// the chat header so the bottom stays uncluttered.
 class _Composer extends ConsumerWidget {
@@ -3007,8 +3522,10 @@ class _Composer extends ConsumerWidget {
     required this.busy,
     required this.highlight,
     required this.enterToSend,
+    required this.hasActiveConversation,
     required this.onSend,
     required this.onStop,
+    required this.onSlashCommand,
     required this.onInputChanged,
     required this.onAttach,
     required this.onEditAttachment,
@@ -3022,9 +3539,11 @@ class _Composer extends ConsumerWidget {
   final bool busy;
   final bool highlight;
   final bool enterToSend;
+  final bool hasActiveConversation;
 
   final VoidCallback onSend;
   final VoidCallback onStop;
+  final ValueChanged<_ComposerSlashCommand> onSlashCommand;
   final ValueChanged<String> onInputChanged;
 
   /// Opens the attach sheet: a file on this device to upload, or one the drive
@@ -3044,6 +3563,8 @@ class _Composer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         SolSpace.lg,
@@ -3054,17 +3575,99 @@ class _Composer extends ConsumerWidget {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
-          // Solian's PillSurface: floating rounded capsule with a perimeter
-          // spinner arc that laps its edge while a turn is streaming.
-          child: PillSurface(
-            radius: BorderRadius.circular(SolRadius.xxl),
-            loading: busy,
-            highlight: highlight,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: SolSpace.sm,
-              vertical: SolSpace.xs,
-            ),
-            child: Column(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: controller,
+                builder: (context, value, _) {
+                  final matches = busy || attachments.isNotEmpty
+                      ? const <_ComposerSlashCommand>[]
+                      : _ComposerSlashCommand.matching(value.text);
+                  if (matches.isEmpty) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: SolSpace.xs),
+                    child: Material(
+                      color: scheme.surfaceContainerHigh,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(SolRadius.lg),
+                        side: BorderSide(
+                          color: scheme.outlineVariant.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final cmd in matches)
+                            InkWell(
+                              onTap: hasActiveConversation
+                                  ? () => onSlashCommand(cmd)
+                                  : null,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: SolSpace.md,
+                                  vertical: SolSpace.sm,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      cmd.icon,
+                                      size: 18,
+                                      color: hasActiveConversation
+                                          ? scheme.primary
+                                          : scheme.onSurfaceVariant.withValues(
+                                              alpha: 0.45,
+                                            ),
+                                    ),
+                                    const Gap(SolSpace.sm),
+                                    Text(
+                                      cmd.usageHint,
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                            fontFamily: 'IBMPlexMono',
+                                            fontWeight: FontWeight.w600,
+                                            color: hasActiveConversation
+                                                ? scheme.onSurface
+                                                : scheme.onSurfaceVariant
+                                                      .withValues(alpha: 0.5),
+                                          ),
+                                    ),
+                                    const Gap(SolSpace.sm),
+                                    Expanded(
+                                      child: Text(
+                                        cmd.descriptionKey.tr(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: scheme.onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+              // Solian's PillSurface: floating rounded capsule with a perimeter
+              // spinner arc that laps its edge while a turn is streaming.
+              PillSurface(
+                radius: BorderRadius.circular(SolRadius.xxl),
+                loading: busy,
+                highlight: highlight,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: SolSpace.sm,
+                  vertical: SolSpace.xs,
+                ),
+                child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -3218,6 +3821,8 @@ class _Composer extends ConsumerWidget {
                 ),
               ],
             ),
+              ),
+            ],
           ),
         ),
       ),
@@ -3403,20 +4008,44 @@ class _ContextDiagnosticsSheet extends HookConsumerWidget {
     final scheme = theme.colorScheme;
     final contextAsync = ref.watch(conversationContextProvider(conversationId));
     final compacting = useState(false);
+    final shaking = useState(false);
+    final actionBusy = compacting.value || shaking.value;
+
+    Future<void> shake() async {
+      if (actionBusy) return;
+      shaking.value = true;
+      try {
+        final result = await ref
+            .read(personalityApiProvider)
+            .shakeConversation(conversationId);
+        ref.invalidate(conversationContextProvider(conversationId));
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(_formatShakeSummary(result))),
+          );
+        }
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(personalityErrorMessage(error))),
+          );
+        }
+      } finally {
+        if (context.mounted) shaking.value = false;
+      }
+    }
 
     Future<void> compact() async {
-      if (compacting.value) return;
+      if (actionBusy) return;
       compacting.value = true;
       try {
-        await ref
+        final result = await ref
             .read(personalityApiProvider)
             .compactConversation(conversationId);
         ref.invalidate(conversationContextProvider(conversationId));
         if (context.mounted) {
-          final messenger = ScaffoldMessenger.of(context);
-          Navigator.of(context).maybePop();
-          messenger.showSnackBar(
-            SnackBar(content: Text('contextCompacted'.tr())),
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(_formatCompactSummary(result))),
           );
         }
       } catch (error) {
@@ -3433,12 +4062,18 @@ class _ContextDiagnosticsSheet extends HookConsumerWidget {
     return SheetFormBody(
       actions: [
         TextButton(
-          onPressed: () =>
-              ref.invalidate(conversationContextProvider(conversationId)),
+          onPressed: actionBusy
+              ? null
+              : () =>
+                    ref.invalidate(conversationContextProvider(conversationId)),
           child: Text('refresh'.tr()),
         ),
         TextButton(
-          onPressed: compacting.value ? null : compact,
+          onPressed: actionBusy ? null : shake,
+          child: Text('shakeNow'.tr()),
+        ),
+        TextButton(
+          onPressed: actionBusy ? null : compact,
           child: Text('compactNow'.tr()),
         ),
         FilledButton(
@@ -3474,34 +4109,200 @@ class _ContextDiagnosticsSheet extends HookConsumerWidget {
               ],
             ),
           );
+
           final breakdown = view.breakdown;
+          final window = view.contextWindowTokens;
+          final ratio =
+              view.estimatedUsageRatio ??
+              (window > 0 ? breakdown.totalEstimated / window : null);
+
+          final segments = <_ContextBarSegment>[
+            _ContextBarSegment(
+              label: 'contextSliceSystem'.tr(),
+              tokens: breakdown.systemPrompt + breakdown.overlays,
+              color: scheme.primary,
+            ),
+            _ContextBarSegment(
+              label: 'contextSliceTools'.tr(),
+              tokens: breakdown.tools,
+              color: scheme.secondary,
+            ),
+            _ContextBarSegment(
+              label: 'contextSliceSummary'.tr(),
+              tokens: breakdown.summary,
+              color: scheme.tertiary,
+            ),
+            _ContextBarSegment(
+              label: 'contextSliceHistory'.tr(),
+              tokens: breakdown.messages,
+              color: Colors.amber.shade700,
+            ),
+          ];
+
+          final totalBarBase = window > 0
+              ? window
+              : (breakdown.totalEstimated > 0 ? breakdown.totalEstimated : 1);
+
+          final hist = breakdown.history;
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Visual segmented bar + legend
+              _ContextBreakdownBar(
+                segments: segments,
+                totalBase: totalBarBase,
+                reserveTokens: breakdown.reserve,
+                availableTokens: view.availableTokens,
+              ),
+              const Gap(SolSpace.md),
               if (view.model.isNotEmpty) row('modelLabel'.tr(), view.model),
               row(
                 'contextWindowLabel'.tr(),
-                view.contextWindowTokens > 0
-                    ? '${view.contextWindowTokens}'
-                    : 'unknown'.tr(),
+                window > 0
+                    ? '${_formatTokens(breakdown.totalEstimated)} / ${_formatTokens(window)}'
+                        '${ratio != null ? ' (${(ratio * 100).toStringAsFixed(1)}%)' : ''}'
+                    : _formatTokens(breakdown.totalEstimated),
               ),
+              if (view.availableTokens > 0)
+                row(
+                  'contextAvailableLabel'.tr(),
+                  '${_formatTokens(view.availableTokens)} tok'
+                  '${breakdown.reserve > 0 ? ' · ${'contextReserveShort'.tr(namedArgs: {'count': _formatTokens(breakdown.reserve)})}' : ''}',
+                ),
+              if (view.lastRunPromptTokens > 0)
+                row(
+                  'contextLastRunLabel'.tr(),
+                  '${_formatTokens(view.lastRunPromptTokens)} tok'
+                  '${view.lastRunCachedTokens > 0 ? ' (${'cachedTokensShort'.tr(namedArgs: {'count': _formatTokens(view.lastRunCachedTokens)})})' : ''}',
+                ),
               row(
                 'historyBudgetLabel'.tr(),
-                '${view.historyTokenBudget} tokens · '
-                '${view.maxHistoryMessages} messages',
+                '${_formatTokens(view.historyTokenBudget)} tok · '
+                '${view.maxHistoryMessages} msg',
               ),
-              row('pendingJobsLabel'.tr(), '${view.pendingJobs}'),
-              row(
-                'estimatedTokensLabel'.tr(),
-                '${breakdown.totalEstimated} '
-                '(prompt ${breakdown.systemPrompt}, '
-                'summary ${breakdown.summary}, '
-                'messages ${breakdown.messages}, '
-                'tools ${breakdown.toolResults})',
-              ),
+              if (view.pendingJobs > 0)
+                row('pendingJobsLabel'.tr(), '${view.pendingJobs}'),
+
+              // System prompt & overlays sections
+              if (breakdown.systemSections.isNotEmpty) ...[
+                const Gap(SolSpace.md),
+                _ContextBreakdownSection(
+                  title: 'contextSliceSystem'.tr(),
+                  trailing:
+                      '${_formatTokens(breakdown.systemPrompt + breakdown.overlays)} tok',
+                  children: [
+                    for (final sec in breakdown.systemSections)
+                      _ContextDetailRow(
+                        label: sec.label,
+                        value:
+                            '${_formatTokens(sec.tokens)} tok · ${_formatBytes(sec.bytes)}',
+                      ),
+                  ],
+                ),
+              ],
+
+              // Tools & skills breakdown
+              if (breakdown.skills.isNotEmpty) ...[
+                const Gap(SolSpace.sm),
+                _ContextBreakdownSection(
+                  title: 'contextSliceTools'.tr(),
+                  trailing: '${_formatTokens(breakdown.tools)} tok',
+                  children: [
+                    for (final skill in breakdown.skills)
+                      _ContextSkillRow(skill: skill),
+                  ],
+                ),
+              ],
+
+              // History breakdown
+              if (hist.totalMessages > 0 ||
+                  hist.compactedCount > 0 ||
+                  breakdown.messages > 0) ...[
+                const Gap(SolSpace.sm),
+                _ContextBreakdownSection(
+                  title: 'contextSliceHistory'.tr(),
+                  trailing:
+                      '${_formatTokens(breakdown.messages)} tok · ${hist.totalMessages} msg',
+                  initiallyExpanded: true,
+                  children: [
+                    if (hist.compactedCount > 0 || hist.omittedCount > 0)
+                      _ContextDetailRow(
+                        label: 'contextHistoryCompacted'.tr(),
+                        value: [
+                          if (hist.compactedCount > 0)
+                            '${hist.compactedCount} compacted',
+                          if (hist.omittedCount > 0)
+                            '${hist.omittedCount} omitted',
+                        ].join(' · '),
+                      ),
+                    if (hist.user.count > 0)
+                      _ContextDetailRow(
+                        label: 'contextRoleUser'.tr(),
+                        value:
+                            '${hist.user.count} · ${_formatTokens(hist.user.tokens)} tok',
+                      ),
+                    if (hist.attachments.count > 0)
+                      _ContextDetailRow(
+                        label: 'contextRoleAttachments'.tr(),
+                        value:
+                            '${hist.attachments.count} · ${_formatTokens(hist.attachments.tokens)} tok',
+                      ),
+                    if (hist.assistant.count > 0)
+                      _ContextDetailRow(
+                        label: 'contextRoleAssistant'.tr(),
+                        value:
+                            '${hist.assistant.count} · ${_formatTokens(hist.assistant.tokens)} tok',
+                      ),
+                    if (hist.toolCalls.count > 0)
+                      _ContextDetailRow(
+                        label: 'contextRoleToolCalls'.tr(),
+                        value:
+                            '${hist.toolCalls.count} · ${_formatTokens(hist.toolCalls.tokens)} tok',
+                      ),
+                    if (hist.toolResults.count > 0)
+                      _ContextDetailRow(
+                        label: 'contextRoleToolResults'.tr(),
+                        value:
+                            '${hist.toolResults.count} · ${_formatTokens(hist.toolResults.tokens)} tok',
+                      ),
+                    if (hist.reasoning.count > 0)
+                      _ContextDetailRow(
+                        label: 'contextRoleReasoning'.tr(),
+                        value:
+                            '${hist.reasoning.count} · ${_formatTokens(hist.reasoning.tokens)} tok',
+                      ),
+                    if (hist.system.count > 0)
+                      _ContextDetailRow(
+                        label: 'contextRoleSystem'.tr(),
+                        value:
+                            '${hist.system.count} · ${_formatTokens(hist.system.tokens)} tok',
+                      ),
+                    if (hist.toolResultsByName.isNotEmpty) ...[
+                      const Gap(4),
+                      Text(
+                        'contextTopToolResults'.tr(),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const Gap(2),
+                      for (final item in hist.toolResultsByName.take(8))
+                        _ContextDetailRow(
+                          label: item.toolName,
+                          monospaceLabel: true,
+                          value:
+                              '${item.count}× · ${_formatTokens(item.tokens)} tok',
+                        ),
+                    ],
+                  ],
+                ),
+              ],
+
               if (view.summary.isNotEmpty) ...[
-                const Gap(8),
+                const Gap(SolSpace.md),
                 Text(
                   'summaryCheckpoint'.tr(
                     namedArgs: {'seq': '${view.summarySeq}'},
@@ -3534,6 +4335,318 @@ class _ContextDiagnosticsSheet extends HookConsumerWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _ContextBarSegment {
+  const _ContextBarSegment({
+    required this.label,
+    required this.tokens,
+    required this.color,
+  });
+
+  final String label;
+  final int tokens;
+  final Color color;
+}
+
+class _ContextBreakdownBar extends StatelessWidget {
+  const _ContextBreakdownBar({
+    required this.segments,
+    required this.totalBase,
+    required this.reserveTokens,
+    required this.availableTokens,
+  });
+
+  final List<_ContextBarSegment> segments;
+  final int totalBase;
+  final int reserveTokens;
+  final int availableTokens;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final active = [
+      for (final seg in segments)
+        if (seg.tokens > 0) seg,
+    ];
+    final used = active.fold<int>(0, (sum, s) => sum + s.tokens);
+    final remaining = (totalBase - used).clamp(0, totalBase);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(SolRadius.pill),
+          child: Container(
+            height: 10,
+            color: scheme.surfaceContainerHighest,
+            child: Row(
+              children: [
+                for (final seg in active)
+                  Expanded(
+                    flex: seg.tokens,
+                    child: Container(color: seg.color),
+                  ),
+                if (remaining > 0)
+                  Expanded(flex: remaining, child: const SizedBox.shrink()),
+              ],
+            ),
+          ),
+        ),
+        const Gap(SolSpace.sm),
+        Wrap(
+          spacing: SolSpace.md,
+          runSpacing: SolSpace.xs,
+          children: [
+            for (final seg in active)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: seg.color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const Gap(4),
+                  Text(
+                    '${seg.label} ${_formatTokens(seg.tokens)}',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ContextBreakdownSection extends StatefulWidget {
+  const _ContextBreakdownSection({
+    required this.title,
+    required this.trailing,
+    required this.children,
+    this.initiallyExpanded = false,
+  });
+
+  final String title;
+  final String trailing;
+  final List<Widget> children;
+  final bool initiallyExpanded;
+
+  @override
+  State<_ContextBreakdownSection> createState() =>
+      _ContextBreakdownSectionState();
+}
+
+class _ContextBreakdownSectionState extends State<_ContextBreakdownSection> {
+  late bool _expanded = widget.initiallyExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(SolRadius.md),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: SolSpace.md,
+                vertical: SolSpace.sm,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _expanded
+                        ? Symbols.expand_less_rounded
+                        : Symbols.expand_more_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const Gap(SolSpace.xs),
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    widget.trailing,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SolSpace.md,
+                0,
+                SolSpace.md,
+                SolSpace.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: widget.children,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ContextDetailRow extends StatelessWidget {
+  const _ContextDetailRow({
+    required this.label,
+    required this.value,
+    this.monospaceLabel = false,
+  });
+
+  final String label;
+  final String value;
+  final bool monospaceLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontFamily: monospaceLabel ? 'IBMPlexMono' : null,
+                color: scheme.onSurface,
+              ),
+            ),
+          ),
+          const Gap(SolSpace.sm),
+          Text(
+            value,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ContextSkillRow extends StatefulWidget {
+  const _ContextSkillRow({required this.skill});
+
+  final SnContextSkillBreakdown skill;
+
+  @override
+  State<_ContextSkillRow> createState() => _ContextSkillRowState();
+}
+
+class _ContextSkillRowState extends State<_ContextSkillRow> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final skill = widget.skill;
+    final canExpand = skill.tools.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        InkWell(
+          onTap: canExpand ? () => setState(() => _expanded = !_expanded) : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              children: [
+                if (canExpand)
+                  Icon(
+                    _expanded
+                        ? Symbols.expand_less_rounded
+                        : Symbols.expand_more_rounded,
+                    size: 14,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                if (canExpand) const Gap(4),
+                Expanded(
+                  child: Text(
+                    skill.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (skill.source.isNotEmpty) ...[
+                  const Gap(4),
+                  Text(
+                    skill.source,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+                const Gap(SolSpace.sm),
+                Text(
+                  '${skill.toolCount} · ${_formatTokens(skill.tokens)} tok',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_expanded)
+          Padding(
+            padding: const EdgeInsets.only(left: SolSpace.lg, bottom: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final tool in skill.tools)
+                  _ContextDetailRow(
+                    label: tool.name,
+                    monospaceLabel: true,
+                    value: '${_formatTokens(tool.tokens)} tok',
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

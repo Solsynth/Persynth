@@ -810,11 +810,35 @@ class _DirectoryScrollBody extends HookConsumerWidget {
       }
     }
 
+    Future<void> forkConversationRow(
+      SnPersonalityConversation conversation,
+    ) async {
+      try {
+        final result = await ref
+            .read(personalityApiProvider)
+            .forkConversation(conversation.id);
+        if (!context.mounted) return;
+        refresh();
+        if (result.id.isNotEmpty) {
+          onSelectConversation(result.id);
+        }
+        showSnackBar(
+          'conversationForked'.tr(
+            namedArgs: {'count': '${result.copiedMessages}'},
+          ),
+        );
+      } catch (e) {
+        showSnackBar(personalityErrorMessage(e));
+      }
+    }
+
     Future<void> runRowAction(
       ConversationRowAction action,
       SnPersonalityConversation conversation,
     ) async {
       switch (action) {
+        case ConversationRowAction.fork:
+          await forkConversationRow(conversation);
         case ConversationRowAction.moveToGroup:
           await moveToGroup([conversation.id]);
         case ConversationRowAction.removeFromGroup:

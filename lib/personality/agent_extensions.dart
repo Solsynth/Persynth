@@ -375,30 +375,258 @@ class SnNotificationPreference {
       );
 }
 
+double? _extDouble(dynamic value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value.trim());
+  return null;
+}
+
+@immutable
+class SnContextSectionBreakdown {
+  const SnContextSectionBreakdown({
+    this.key = '',
+    this.label = '',
+    this.tokens = 0,
+    this.bytes = 0,
+  });
+
+  final String key;
+  final String label;
+  final int tokens;
+  final int bytes;
+
+  factory SnContextSectionBreakdown.fromJson(Map<String, dynamic> json) =>
+      SnContextSectionBreakdown(
+        key: _extString(json['key']),
+        label: _extString(json['label'], _extString(json['key'])),
+        tokens: _extInt(json['tokens']),
+        bytes: _extInt(json['bytes']),
+      );
+}
+
+@immutable
+class SnContextToolBreakdown {
+  const SnContextToolBreakdown({
+    this.name = '',
+    this.tokens = 0,
+    this.bytes = 0,
+    this.paramCount = 0,
+  });
+
+  final String name;
+  final int tokens;
+  final int bytes;
+  final int paramCount;
+
+  factory SnContextToolBreakdown.fromJson(Map<String, dynamic> json) =>
+      SnContextToolBreakdown(
+        name: _extString(json['name']),
+        tokens: _extInt(json['tokens']),
+        bytes: _extInt(json['bytes']),
+        paramCount: _extInt(json['param_count']),
+      );
+}
+
+@immutable
+class SnContextSkillBreakdown {
+  const SnContextSkillBreakdown({
+    this.name = '',
+    this.description = '',
+    this.source = '',
+    this.toolCount = 0,
+    this.tokens = 0,
+    this.bytes = 0,
+    this.tools = const [],
+  });
+
+  final String name;
+  final String description;
+  final String source;
+  final int toolCount;
+  final int tokens;
+  final int bytes;
+  final List<SnContextToolBreakdown> tools;
+
+  factory SnContextSkillBreakdown.fromJson(Map<String, dynamic> json) =>
+      SnContextSkillBreakdown(
+        name: _extString(json['name']),
+        description: _extString(json['description']),
+        source: _extString(json['source']),
+        toolCount: _extInt(json['tool_count']),
+        tokens: _extInt(json['tokens']),
+        bytes: _extInt(json['bytes']),
+        tools: [
+          for (final entry in _extList(json['tools']))
+            if (entry is Map)
+              SnContextToolBreakdown.fromJson(Map<String, dynamic>.from(entry)),
+        ],
+      );
+}
+
+@immutable
+class SnContextHistoryRoleBreakdown {
+  const SnContextHistoryRoleBreakdown({
+    this.count = 0,
+    this.tokens = 0,
+    this.bytes = 0,
+  });
+
+  final int count;
+  final int tokens;
+  final int bytes;
+
+  factory SnContextHistoryRoleBreakdown.fromJson(dynamic raw) {
+    final json = _extMap(raw) ?? const <String, dynamic>{};
+    return SnContextHistoryRoleBreakdown(
+      count: _extInt(json['count']),
+      tokens: _extInt(json['tokens']),
+      bytes: _extInt(json['bytes']),
+    );
+  }
+}
+
+@immutable
+class SnContextToolResultSummary {
+  const SnContextToolResultSummary({
+    this.toolName = '',
+    this.count = 0,
+    this.tokens = 0,
+    this.bytes = 0,
+  });
+
+  final String toolName;
+  final int count;
+  final int tokens;
+  final int bytes;
+
+  factory SnContextToolResultSummary.fromJson(Map<String, dynamic> json) =>
+      SnContextToolResultSummary(
+        toolName: _extString(json['tool_name']),
+        count: _extInt(json['count']),
+        tokens: _extInt(json['tokens']),
+        bytes: _extInt(json['bytes']),
+      );
+}
+
+@immutable
+class SnContextHistoryBreakdown {
+  const SnContextHistoryBreakdown({
+    this.totalMessages = 0,
+    this.compactedCount = 0,
+    this.omittedCount = 0,
+    this.user = const SnContextHistoryRoleBreakdown(),
+    this.assistant = const SnContextHistoryRoleBreakdown(),
+    this.toolCalls = const SnContextHistoryRoleBreakdown(),
+    this.toolResults = const SnContextHistoryRoleBreakdown(),
+    this.reasoning = const SnContextHistoryRoleBreakdown(),
+    this.system = const SnContextHistoryRoleBreakdown(),
+    this.attachments = const SnContextHistoryRoleBreakdown(),
+    this.toolResultsByName = const [],
+  });
+
+  final int totalMessages;
+  final int compactedCount;
+  final int omittedCount;
+  final SnContextHistoryRoleBreakdown user;
+  final SnContextHistoryRoleBreakdown assistant;
+  final SnContextHistoryRoleBreakdown toolCalls;
+  final SnContextHistoryRoleBreakdown toolResults;
+  final SnContextHistoryRoleBreakdown reasoning;
+  final SnContextHistoryRoleBreakdown system;
+  final SnContextHistoryRoleBreakdown attachments;
+  final List<SnContextToolResultSummary> toolResultsByName;
+
+  factory SnContextHistoryBreakdown.fromJson(dynamic raw) {
+    final json = _extMap(raw) ?? const <String, dynamic>{};
+    return SnContextHistoryBreakdown(
+      totalMessages: _extInt(json['total_messages']),
+      compactedCount: _extInt(json['compacted_count']),
+      omittedCount: _extInt(json['omitted_count']),
+      user: SnContextHistoryRoleBreakdown.fromJson(json['user']),
+      assistant: SnContextHistoryRoleBreakdown.fromJson(json['assistant']),
+      toolCalls: SnContextHistoryRoleBreakdown.fromJson(json['tool_calls']),
+      toolResults: SnContextHistoryRoleBreakdown.fromJson(json['tool_results']),
+      reasoning: SnContextHistoryRoleBreakdown.fromJson(json['reasoning']),
+      system: SnContextHistoryRoleBreakdown.fromJson(json['system']),
+      attachments: SnContextHistoryRoleBreakdown.fromJson(json['attachments']),
+      toolResultsByName: [
+        for (final entry in _extList(json['tool_results_by_name']))
+          if (entry is Map)
+            SnContextToolResultSummary.fromJson(
+              Map<String, dynamic>.from(entry),
+            ),
+      ],
+    );
+  }
+}
+
 @immutable
 class SnConversationContextBreakdown {
   const SnConversationContextBreakdown({
     this.systemPrompt = 0,
+    this.overlays = 0,
+    this.tools = 0,
     this.summary = 0,
     this.messages = 0,
+    this.userMessages = 0,
+    this.assistantMessages = 0,
+    this.toolCalls = 0,
     this.toolResults = 0,
+    this.reasoning = 0,
+    this.systemMessages = 0,
+    this.reserve = 0,
     this.totalEstimated = 0,
+    this.systemSections = const [],
+    this.skills = const [],
+    this.history = const SnContextHistoryBreakdown(),
   });
 
   final int systemPrompt;
+  final int overlays;
+  final int tools;
   final int summary;
   final int messages;
+  final int userMessages;
+  final int assistantMessages;
+  final int toolCalls;
   final int toolResults;
+  final int reasoning;
+  final int systemMessages;
+  final int reserve;
   final int totalEstimated;
+  final List<SnContextSectionBreakdown> systemSections;
+  final List<SnContextSkillBreakdown> skills;
+  final SnContextHistoryBreakdown history;
 
   factory SnConversationContextBreakdown.fromJson(dynamic raw) {
     final json = _extMap(raw) ?? const <String, dynamic>{};
     return SnConversationContextBreakdown(
       systemPrompt: _extInt(json['system_prompt']),
+      overlays: _extInt(json['overlays']),
+      tools: _extInt(json['tools']),
       summary: _extInt(json['summary']),
       messages: _extInt(json['messages']),
+      userMessages: _extInt(json['user_messages']),
+      assistantMessages: _extInt(json['assistant_messages']),
+      toolCalls: _extInt(json['tool_calls']),
       toolResults: _extInt(json['tool_results']),
+      reasoning: _extInt(json['reasoning']),
+      systemMessages: _extInt(json['system_messages']),
+      reserve: _extInt(json['reserve']),
       totalEstimated: _extInt(json['total_estimated']),
+      systemSections: [
+        for (final entry in _extList(json['system_sections']))
+          if (entry is Map)
+            SnContextSectionBreakdown.fromJson(
+              Map<String, dynamic>.from(entry),
+            ),
+      ],
+      skills: [
+        for (final entry in _extList(json['skills']))
+          if (entry is Map)
+            SnContextSkillBreakdown.fromJson(Map<String, dynamic>.from(entry)),
+      ],
+      history: SnContextHistoryBreakdown.fromJson(json['history']),
     );
   }
 }
@@ -411,6 +639,11 @@ class SnConversationContext {
     this.contextWindowTokens = 0,
     this.historyTokenBudget = 0,
     this.maxHistoryMessages = 0,
+    this.availableTokens = 0,
+    this.estimatedUsageRatio,
+    this.lastRunPromptTokens = 0,
+    this.lastRunCachedTokens = 0,
+    this.lastRunAt,
     this.summary = '',
     this.summarySeq = 0,
     this.summaryAt,
@@ -424,6 +657,11 @@ class SnConversationContext {
   final int contextWindowTokens;
   final int historyTokenBudget;
   final int maxHistoryMessages;
+  final int availableTokens;
+  final double? estimatedUsageRatio;
+  final int lastRunPromptTokens;
+  final int lastRunCachedTokens;
+  final DateTime? lastRunAt;
   final String summary;
   final int summarySeq;
   final DateTime? summaryAt;
@@ -438,6 +676,11 @@ class SnConversationContext {
         contextWindowTokens: _extInt(json['context_window_tokens']),
         historyTokenBudget: _extInt(json['history_token_budget']),
         maxHistoryMessages: _extInt(json['max_history_messages']),
+        availableTokens: _extInt(json['available_tokens']),
+        estimatedUsageRatio: _extDouble(json['estimated_usage_ratio']),
+        lastRunPromptTokens: _extInt(json['last_run_prompt_tokens']),
+        lastRunCachedTokens: _extInt(json['last_run_cached_tokens']),
+        lastRunAt: _extDate(json['last_run_at']),
         summary: _extString(json['summary']),
         summarySeq: _extInt(json['summary_seq']),
         summaryAt: _extDate(json['summary_at']),
@@ -445,6 +688,114 @@ class SnConversationContext {
         breakdown: SnConversationContextBreakdown.fromJson(json['breakdown']),
         pendingJobs: _extInt(json['pending_jobs']),
       );
+}
+
+@immutable
+class SnShakeConversationResult {
+  const SnShakeConversationResult({
+    this.threadId = '',
+    this.shakenMessages = 0,
+    this.shakenToolResults = 0,
+    this.shakenAttachments = 0,
+    this.shakenReasoning = 0,
+    this.tokensBefore = 0,
+    this.tokensAfter = 0,
+    this.estimatedTokensSaved = 0,
+    this.context,
+  });
+
+  final String threadId;
+  final int shakenMessages;
+  final int shakenToolResults;
+  final int shakenAttachments;
+  final int shakenReasoning;
+  final int tokensBefore;
+  final int tokensAfter;
+  final int estimatedTokensSaved;
+  final SnConversationContext? context;
+
+  factory SnShakeConversationResult.fromJson(Map<String, dynamic> json) {
+    final rawCtx = _extMap(json['context']);
+    return SnShakeConversationResult(
+      threadId: _extString(json['thread_id']),
+      shakenMessages: _extInt(json['shaken_messages']),
+      shakenToolResults: _extInt(json['shaken_tool_results']),
+      shakenAttachments: _extInt(json['shaken_attachments']),
+      shakenReasoning: _extInt(json['shaken_reasoning']),
+      tokensBefore: _extInt(json['tokens_before']),
+      tokensAfter: _extInt(json['tokens_after']),
+      estimatedTokensSaved: _extInt(json['estimated_tokens_saved']),
+      context: rawCtx == null ? null : SnConversationContext.fromJson(rawCtx),
+    );
+  }
+}
+
+@immutable
+class SnCompactConversationResult {
+  const SnCompactConversationResult({
+    this.compactedMessages = 0,
+    this.previousSummarySeq = 0,
+    this.tokensBefore = 0,
+    this.tokensAfter = 0,
+    this.estimatedTokensSaved = 0,
+    this.context,
+  });
+
+  final int compactedMessages;
+  final int previousSummarySeq;
+  final int tokensBefore;
+  final int tokensAfter;
+  final int estimatedTokensSaved;
+  final SnConversationContext? context;
+
+  factory SnCompactConversationResult.fromJson(Map<String, dynamic> json) {
+    final rawCtx = _extMap(json['context']);
+    return SnCompactConversationResult(
+      compactedMessages: _extInt(json['compacted_messages']),
+      previousSummarySeq: _extInt(json['previous_summary_seq']),
+      tokensBefore: _extInt(json['tokens_before']),
+      tokensAfter: _extInt(json['tokens_after']),
+      estimatedTokensSaved: _extInt(json['estimated_tokens_saved']),
+      context: rawCtx == null ? null : SnConversationContext.fromJson(rawCtx),
+    );
+  }
+}
+
+@immutable
+class SnForkConversationResult {
+  const SnForkConversationResult({
+    required this.id,
+    this.agentId = '',
+    this.title = '',
+    this.groupId,
+    this.sourceThreadId = '',
+    this.copiedMessages = 0,
+    this.forkedAtSequence = 0,
+    this.copiedSummary = false,
+  });
+
+  final String id;
+  final String agentId;
+  final String title;
+  final String? groupId;
+  final String sourceThreadId;
+  final int copiedMessages;
+  final int forkedAtSequence;
+  final bool copiedSummary;
+
+  factory SnForkConversationResult.fromJson(Map<String, dynamic> json) {
+    final group = _extString(json['group_id']);
+    return SnForkConversationResult(
+      id: _extString(json['id']),
+      agentId: _extString(json['agent_id']),
+      title: _extString(json['title']),
+      groupId: group.isEmpty ? null : group,
+      sourceThreadId: _extString(json['source_thread_id']),
+      copiedMessages: _extInt(json['copied_messages']),
+      forkedAtSequence: _extInt(json['forked_at_sequence']),
+      copiedSummary: json['copied_summary'] == true,
+    );
+  }
 }
 
 /// The accepted async run returned by `POST /persona/conversations/:id/runs`.

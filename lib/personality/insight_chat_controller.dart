@@ -195,6 +195,12 @@ class InsightBubble {
   /// Only the assistant row of a turn carries it.
   final SnRunUsage? usage;
 
+  /// Durable server run id that produced this assistant reply, when known.
+  final String? runId;
+
+  /// Persisted server message id, used for actions like "Fork from here".
+  final String? messageId;
+
   /// When this message was written, when the server or the clock knew. Used
   /// for the timeline's time dividers; traces carry none.
   final DateTime? time;
@@ -212,6 +218,8 @@ class InsightBubble {
     this.toolResult,
     this.toolRunning = false,
     this.usage,
+    this.runId,
+    this.messageId,
     this.time,
   });
 
@@ -225,6 +233,8 @@ class InsightBubble {
     String? toolResult,
     bool? toolRunning,
     SnRunUsage? usage,
+    String? runId,
+    String? messageId,
   }) => InsightBubble(
     kind: kind,
     text: text ?? this.text,
@@ -238,6 +248,8 @@ class InsightBubble {
     toolResult: toolResult ?? this.toolResult,
     toolRunning: toolRunning ?? this.toolRunning,
     usage: usage ?? this.usage,
+    runId: runId ?? this.runId,
+    messageId: messageId ?? this.messageId,
     time: time,
   );
 }
@@ -573,6 +585,7 @@ class InsightChatController extends _$InsightChatController {
         ),
       );
       unawaited(_refreshUsage());
+      unawaited(_hydrateConversationCosts(conversationId));
     } catch (e) {
       _set(state.copyWith(loadingConversation: false));
       _fail(e);
@@ -1265,10 +1278,13 @@ class InsightChatController extends _$InsightChatController {
             state.pendingContinue!.runId == runId) {
           _set(state.copyWith(clearPendingContinue: true));
         }
-      case PersonalityRunCompleted(:final content):
-        _completeTurn(content, turnId);
-      case PersonalityUsageReported(:final usage):
-        _applyUsage(usage, turnId);
+      case PersonalityRunCompleted(:final content, :final messageId):
+        _completeTurn(content, turnId, messageId: messageId);
+      case PersonalityUsageReported(:final usage, :final runId):
+        final effectiveRunId = runId.isNotEmpty
+            ? runId
+            : (_currentRunId ?? '');
+        _applyUsage(usage, turnId, runId: effectiveRunId);
       case PersonalityRunFailed(:final error):
         // The run is over; surface it as a failed turn.
         _set(
@@ -1409,16 +1425,171 @@ class InsightChatController extends _$InsightChatController {
   /// adjusted locally, so it stays the number every other client sees. A turn
   /// that produced no assistant row (a chat agent that only called tools) has
   /// nothing to attach to; its tokens still land in that total.
-  void _applyUsage(SnRunUsage usage, int turnId) {
+  void _applyUsage(SnRunUsage usage, int turnId, {String runId = ''}) {
     final bubbles = List.of(state.bubbles);
     final index = bubbles.lastIndexWhere(
       (b) => b.turnId == turnId && b.kind == InsightBubbleKind.assistant,
     );
     if (index >= 0) {
-      bubbles[index] = bubbles[index].copyWith(usage: usage);
+      bubbles[index] = bubbles[index].copyWith(
+        usage: usage,
+        runId: runId.isNotEmpty ? runId : null,
+      );
       _set(state.copyWith(bubbles: bubbles));
+      if (runId.isNotEmpty) {
+        unawaited(_fetchRunCost(runId, turnId: turnId));
+      }
     }
     unawaited(_refreshUsage());
+  }
+
+  /// Fetches the billed Golds cost for a completed run and stamps it onto the
+  /// matching assistant bubble. Because the server writes the billing row right
+  /// after committing `run.completed`, this retries once briefly if the ledger
+  /// entry has not yet landed.
+  Future<void> _fetchRunCost(String runId, {int? turnId}) async {
+    final conversationId = state.conversationId;
+    if (conversationId == null || runId.isEmpty) return;
+    SnRunCost? cost;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      if (attempt > 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+      }
+      if (_disposed || state.conversationId != conversationId) return;
+      try {
+        final found = await _api.runBillingCost(runId);
+        if (found != null && found.currency.isNotEmpty) {
+          cost = found;
+          if (found.hasNonZeroAmount) break;
+        }
+      } catch (_) {
+        return;
+      }
+    }
+    if (cost == null || _disposed || state.conversationId != conversationId) {
+      return;
+    }
+    final bubbles = List.of(state.bubbles);
+    final index = bubbles.lastIndexWhere(
+      (b) =>
+          b.kind == InsightBubbleKind.assistant &&
+          ((b.runId != null && b.runId == runId) ||
+              (turnId != null && b.turnId == turnId)),
+    );
+    if (index < 0) return;
+    final currentUsage = bubbles[index].usage;
+    if (currentUsage == null) return;
+    bubbles[index] = bubbles[index].copyWith(
+      usage: currentUsage.copyWith(
+        costAmount: cost.amount,
+        costCurrency: cost.currency,
+      ),
+    );
+    _set(state.copyWith(bubbles: bubbles));
+  }
+
+  /// Hydrates persisted assistant bubbles with their billed cost from the
+  /// account's recent billing ledger. Best-effort and informational only.
+  Future<void> _hydrateConversationCosts(String conversationId) async {
+    final hasRunIds = state.bubbles.any(
+      (b) =>
+          b.kind == InsightBubbleKind.assistant &&
+          b.runId != null &&
+          b.runId!.isNotEmpty &&
+          b.usage != null &&
+          !b.usage!.hasCost,
+    );
+    if (!hasRunIds) return;
+    try {
+      final costs = await _api.recentRunBillingCosts(take: 50);
+      if (_disposed ||
+          state.conversationId != conversationId ||
+          costs.isEmpty) {
+        return;
+      }
+      var changed = false;
+      final bubbles = List.of(state.bubbles);
+      for (var i = 0; i < bubbles.length; i++) {
+        final b = bubbles[i];
+        if (b.kind != InsightBubbleKind.assistant) continue;
+        final runId = b.runId;
+        final usage = b.usage;
+        if (runId == null || runId.isEmpty || usage == null) continue;
+        final cost = costs[runId];
+        if (cost == null || cost.currency.isEmpty) continue;
+        bubbles[i] = b.copyWith(
+          usage: usage.copyWith(
+            costAmount: cost.amount,
+            costCurrency: cost.currency,
+          ),
+        );
+        changed = true;
+      }
+      if (changed) {
+        _set(state.copyWith(bubbles: bubbles));
+      }
+    } catch (_) {
+      // Informational only.
+    }
+  }
+
+  /// Non-destructively shakes heavy payloads from the active conversation's
+  /// model replay context.
+  Future<SnShakeConversationResult> shakeConversation() async {
+    final conversationId = state.conversationId;
+    if (conversationId == null) {
+      throw const PersonalityException('No active conversation to shake.');
+    }
+    final result = await _api.shakeConversation(conversationId);
+    if (!_disposed && state.conversationId == conversationId) {
+      unawaited(_refreshUsage());
+    }
+    return result;
+  }
+
+  /// Manually compacts the active conversation's context, optionally guided by
+  /// user [instructions].
+  Future<SnCompactConversationResult> compactConversation({
+    int? keepRecent,
+    String? instructions,
+  }) async {
+    final conversationId = state.conversationId;
+    if (conversationId == null) {
+      throw const PersonalityException('No active conversation to compact.');
+    }
+    final result = await _api.compactConversation(
+      conversationId,
+      keepRecent: keepRecent,
+      instructions: instructions,
+    );
+    if (!_disposed && state.conversationId == conversationId) {
+      unawaited(_refreshUsage());
+    }
+    return result;
+  }
+
+  /// Forks a conversation (defaulting to the active one) into a new independent
+  /// thread, optionally up to [upToMessageId], and opens the forked thread.
+  Future<SnForkConversationResult> forkConversation({
+    String? conversationId,
+    String? upToMessageId,
+    String? title,
+    bool openFork = true,
+  }) async {
+    final targetId = conversationId ?? state.conversationId;
+    if (targetId == null || targetId.isEmpty) {
+      throw const PersonalityException('No active conversation to fork.');
+    }
+    final result = await _api.forkConversation(
+      targetId,
+      upToMessageId: upToMessageId,
+      title: title,
+    );
+    ref.invalidate(personalityConversationsProvider);
+    if (openFork && !_disposed && result.id.isNotEmpty) {
+      await openConversation(result.id);
+    }
+    return result;
   }
 
   /// Reads the conversation's running token total. Failures are swallowed:
@@ -1577,7 +1748,7 @@ class InsightChatController extends _$InsightChatController {
   /// message, and the stream already rendered it. So the rows this replaces
   /// are the trailing assistant rows of [turnId] — the ones the final call
   /// streamed — and the chunks before them stand as they were written.
-  void _completeTurn(String content, int turnId) {
+  void _completeTurn(String content, int turnId, {String messageId = ''}) {
     final bubbles = List.of(state.bubbles);
     var start = bubbles.length;
     while (start > 0 &&
@@ -1592,6 +1763,7 @@ class InsightChatController extends _$InsightChatController {
           kind: InsightBubbleKind.assistant,
           text: trimmed,
           turnId: turnId,
+          messageId: messageId.trim().isEmpty ? null : messageId.trim(),
           time: start < bubbles.length ? bubbles[start].time : DateTime.now(),
         ),
     ]);
@@ -1682,6 +1854,9 @@ List<InsightBubble> _bubblesFromMessage(SnPersonalityMessage message) {
           InsightBubble(
             kind: InsightBubbleKind.assistant,
             text: content,
+            runId: message.runId,
+            messageId: message.id,
+            usage: message.usage,
             time: message.createdAt,
           ),
         );
@@ -1695,6 +1870,7 @@ List<InsightBubble> _bubblesFromMessage(SnPersonalityMessage message) {
         InsightBubble(
           kind: InsightBubbleKind.user,
           text: content,
+          messageId: message.id,
           attachments: attachments,
           time: message.createdAt,
         ),

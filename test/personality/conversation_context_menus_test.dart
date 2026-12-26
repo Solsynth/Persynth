@@ -49,14 +49,16 @@ void _press(Menu menu, String title) {
 void main() {
   setUpAll(initializeLocalization);
 
-  testWidgets('a row menu files, unfiles and deletes', (tester) async {
+  testWidgets('a row menu forks, files, unfiles and deletes', (tester) async {
     await loadLocalizedCopy(tester);
     final row = _rowMenu(grouped: false);
-    expect(_titles(row.menu), ['Move to group…', 'Delete']);
+    expect(_titles(row.menu), ['Fork conversation', 'Move to group…', 'Delete']);
 
+    _press(row.menu, 'Fork conversation');
     _press(row.menu, 'Move to group…');
     _press(row.menu, 'Delete');
     expect(row.picks, [
+      ConversationRowAction.fork,
       ConversationRowAction.moveToGroup,
       ConversationRowAction.delete,
     ]);
@@ -66,6 +68,7 @@ void main() {
     await loadLocalizedCopy(tester);
     final row = _rowMenu(grouped: true);
     expect(_titles(row.menu), [
+      'Fork conversation',
       'Move to group…',
       'Remove from group',
       'Delete',

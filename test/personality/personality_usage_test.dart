@@ -18,13 +18,17 @@ Stream<List<int>> _bytes(List<String> chunks) =>
 /// Streams one finished turn and answers the conversation total, recording
 /// what the controller asked of it.
 class _UsageApi extends PersonalityApi {
-  _UsageApi({this.usage, this.reportedUsage}) : super(Dio());
+  _UsageApi({this.usage, this.reportedUsage, this.runId = '', this.runCost})
+    : super(Dio());
 
   /// What the run reports on `run.completed`.
   final SnRunUsage? usage;
 
   /// What the conversation usage endpoint answers with.
   final SnConversationUsage? reportedUsage;
+
+  final String runId;
+  final SnRunCost? runCost;
 
   int usageRequests = 0;
   String? usageConversationId;
@@ -54,9 +58,12 @@ class _UsageApi extends PersonalityApi {
     yield const PersonalityRunCompleted('Paris.');
     final reported = usage;
     if (reported != null) {
-      yield PersonalityUsageReported(reported);
+      yield PersonalityUsageReported(reported, runId: runId);
     }
   }
+
+  @override
+  Future<SnRunCost?> runBillingCost(String runId) async => runCost;
 
   @override
   Future<SnConversationUsage> conversationUsage(String conversationId) async {
@@ -252,5 +259,179 @@ void main() {
       (b) => b.kind == InsightBubbleKind.assistant,
     );
     expect(assistant.usage, isNull);
+  });
+
+  test('parses TTFT, duration, cache hit, and reasoning tokens', () {
+    final usage = SnRunUsage.fromJson({
+      'input_tokens': 2000,
+      'cached_input_tokens': 1500,
+      'cache_write_tokens': 100,
+      'cache_hit_percent': 75.0,
+      'output_tokens': 400,
+      'reasoning_tokens': 150,
+      'total_tokens': 2400,
+      'rounds': 2,
+      'ttft_ms': 420,
+      'duration_ms': 2850,
+    });
+
+    expect(usage, isNotNull);
+    expect(usage!.cachedInputTokens, 1500);
+    expect(usage.cacheWriteTokens, 100);
+    expect(usage.effectiveCacheHitPercent, 75.0);
+    expect(usage.reasoningTokens, 150);
+    expect(usage.ttftMs, 420);
+    expect(usage.durationMs, 2850);
+
+    final msg = SnPersonalityMessage.fromJson({
+      'role': 'assistant',
+      'content': 'Done.',
+      'run_id': 'run_123',
+      'metadata': {
+        'ttft_ms': 310,
+        'duration_ms': 1200,
+        'cache_hit_percent': 60.0,
+        'usage': {
+          'input_tokens': 1000,
+          'cached_input_tokens': 600,
+          'output_tokens': 200,
+          'total_tokens': 1200,
+        },
+      },
+    });
+    expect(msg.runId, 'run_123');
+    expect(msg.usage, isNotNull);
+    expect(msg.usage!.ttftMs, 310);
+    expect(msg.usage!.effectiveCacheHitPercent, 60.0);
+  });
+
+  test('hydrates billed Golds cost onto assistant bubble after run', () async {
+    const turnUsage = SnRunUsage(
+      inputTokens: 1000,
+      cachedInputTokens: 700,
+      cacheHitPercent: 70.0,
+      outputTokens: 200,
+      totalTokens: 1200,
+      rounds: 1,
+      ttftMs: 350,
+    );
+    final api = _UsageApi(
+      usage: turnUsage,
+      runId: 'run_gold_1',
+      runCost: const SnRunCost(
+        runId: 'run_gold_1',
+        amount: '0.42000000',
+        currency: 'golds',
+      ),
+    );
+    final (container, controller) = await _launch(api);
+    final sub = container.listen(insightChatControllerProvider, (_, _) {});
+    addTearDown(sub.close);
+
+    await controller.send('hi');
+    await Future<void>.delayed(Duration.zero);
+
+    final chat = container.read(insightChatControllerProvider);
+    final assistant = chat.bubbles.lastWhere(
+      (b) => b.kind == InsightBubbleKind.assistant,
+    );
+    expect(assistant.runId, 'run_gold_1');
+    expect(assistant.usage?.hasCost, isTrue);
+    expect(assistant.usage?.costAmount, '0.42000000');
+    expect(assistant.usage?.costCurrency, 'golds');
+  });
+
+  test('parses detailed context breakdown, shake, and compact results', () {
+    final ctx = SnConversationContext.fromJson({
+      'thread_id': 't1',
+      'model': 'anthropic/claude-sonnet-4',
+      'context_window_tokens': 200000,
+      'history_token_budget': 160000,
+      'max_history_messages': 40,
+      'available_tokens': 150000,
+      'estimated_usage_ratio': 0.25,
+      'last_run_prompt_tokens': 48000,
+      'last_run_cached_tokens': 36000,
+      'breakdown': {
+        'system_prompt': 1200,
+        'overlays': 300,
+        'tools': 4500,
+        'summary': 500,
+        'messages': 43500,
+        'reserve': 8000,
+        'total_estimated': 50000,
+        'system_sections': [
+          {'key': 'identity', 'label': 'Identity', 'tokens': 1200, 'bytes': 4800},
+        ],
+        'skills': [
+          {
+            'name': 'core',
+            'source': 'core',
+            'tool_count': 1,
+            'tokens': 4500,
+            'bytes': 18000,
+            'tools': [
+              {'name': 'web_search', 'tokens': 4500, 'bytes': 18000, 'param_count': 2},
+            ],
+          },
+        ],
+        'history': {
+          'total_messages': 10,
+          'compacted_count': 4,
+          'omitted_count': 0,
+          'user': {'count': 4, 'tokens': 2000, 'bytes': 8000},
+          'assistant': {'count': 4, 'tokens': 6500, 'bytes': 26000},
+          'tool_results': {'count': 2, 'tokens': 35000, 'bytes': 140000},
+          'tool_results_by_name': [
+            {'tool_name': 'web_search', 'count': 2, 'tokens': 35000, 'bytes': 140000},
+          ],
+        },
+      },
+    });
+
+    expect(ctx.availableTokens, 150000);
+    expect(ctx.estimatedUsageRatio, 0.25);
+    expect(ctx.lastRunPromptTokens, 48000);
+    expect(ctx.lastRunCachedTokens, 36000);
+    expect(ctx.breakdown.systemSections, hasLength(1));
+    expect(ctx.breakdown.skills, hasLength(1));
+    expect(ctx.breakdown.skills.first.tools.first.name, 'web_search');
+    expect(ctx.breakdown.history.toolResultsByName.first.toolName, 'web_search');
+
+    final shake = SnShakeConversationResult.fromJson({
+      'thread_id': 't1',
+      'shaken_messages': 3,
+      'shaken_tool_results': 2,
+      'shaken_reasoning': 1,
+      'tokens_before': 50000,
+      'tokens_after': 18000,
+      'estimated_tokens_saved': 32000,
+    });
+    expect(shake.shakenMessages, 3);
+    expect(shake.estimatedTokensSaved, 32000);
+
+    final compact = SnCompactConversationResult.fromJson({
+      'compacted_messages': 6,
+      'previous_summary_seq': 0,
+      'tokens_before': 18000,
+      'tokens_after': 6000,
+      'estimated_tokens_saved': 12000,
+    });
+    expect(compact.compactedMessages, 6);
+    expect(compact.estimatedTokensSaved, 12000);
+
+    final fork = SnForkConversationResult.fromJson({
+      'id': 'thread-fork-1',
+      'agent_id': 'a1',
+      'title': 'Plan (Fork)',
+      'source_thread_id': 't1',
+      'copied_messages': 4,
+      'forked_at_sequence': 4,
+      'copied_summary': true,
+    });
+    expect(fork.id, 'thread-fork-1');
+    expect(fork.sourceThreadId, 't1');
+    expect(fork.copiedMessages, 4);
+    expect(fork.copiedSummary, isTrue);
   });
 }
