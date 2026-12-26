@@ -1008,6 +1008,76 @@ void main() {
     expect(find.text('1k / 128k · 1.5k tok'), findsOneWidget);
   });
 
+  testWidgets('hides conversation context info during streaming and tool calls', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      kShowAdvancedDiagnosticsStoreKey: true,
+    });
+    final stream = StreamController<PersonalityRunEvent>();
+    final subscribed = Completer<void>();
+    final api = _StreamControlledApi(
+      onRun: () {
+        if (!subscribed.isCompleted) subscribed.complete();
+        return stream.stream;
+      },
+      history: const [
+        SnPersonalityMessage(role: 'user', content: 'hi'),
+        SnPersonalityMessage(role: 'assistant', content: 'hello'),
+      ],
+      usageTotal: const SnConversationUsage(
+        runs: 1,
+        inputTokens: 7000,
+        outputTokens: 204,
+        totalTokens: 7204,
+        peakContextUsedTokens: 7204,
+        contextWindowTokens: 128000,
+      ),
+    );
+    await _pumpConversationPage(tester, api);
+
+    // At rest, context info sits beneath the last assistant bubble.
+    expect(find.textContaining('7.2k / 128k'), findsOneWidget);
+
+    // Start streaming a new turn: context info hides immediately.
+    await tester.enterText(_composerField(), 'check weather');
+    await tester.pump();
+    await tester.tap(find.byIcon(Symbols.send_rounded));
+    await tester.pump();
+    await subscribed.future;
+    expect(find.textContaining('7.2k / 128k'), findsNothing);
+
+    // Intermediate assistant text followed by a tool call: still hidden.
+    stream.add(const PersonalityMessageDelta('Let me check.'));
+    await tester.pump();
+    stream.add(
+      const PersonalityToolCallStarted(
+        id: 'tc-1',
+        name: 'weather',
+        arguments: {'city': 'Tokyo'},
+      ),
+    );
+    await tester.pump();
+    expect(find.textContaining('7.2k / 128k'), findsNothing);
+
+    // Finish the turn: context info returns below the final assistant bubble.
+    stream.add(
+      const PersonalityToolCallCompleted(
+        id: 'tc-1',
+        name: 'weather',
+        arguments: {'city': 'Tokyo'},
+        result: 'Sunny',
+      ),
+    );
+    stream.add(const PersonalityMessageDelta('It is sunny.'));
+    stream.add(const PersonalityRunCompleted('It is sunny.'));
+    unawaited(stream.close());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.textContaining('7.2k / 128k'), findsOneWidget);
+  });
+
   testWidgets('sets the reasoning effort from the header sheet and remembers it', (
     tester,
   ) async {
@@ -1876,6 +1946,32 @@ void main() {
 /// Matches a plain [Text] by its data, ignoring selectable trace detail.
 Finder _plainText(String data) =>
     find.byWidgetPredicate((widget) => widget is Text && widget.data == data);
+
+class _StreamControlledApi extends _FakePersonalityApi {
+  _StreamControlledApi({
+    required this.onRun,
+    super.history,
+    super.usageTotal,
+  });
+
+  final Stream<PersonalityRunEvent> Function() onRun;
+
+  @override
+  Stream<PersonalityRunEvent> runConversation({
+    required String conversationId,
+    required String message,
+    List<String> attachmentIds = const [],
+    List<SnRunInputPart> inputParts = const [],
+    List<SnLocalTool> clientTools = const [],
+    List<SnClientSkill> clientSkills = const [],
+    List<String> overrides = const [],
+    List<String> context = const [],
+    String? reasoningEffort,
+    bool? disableReasoning,
+    String? model,
+    CancelToken? cancelToken,
+  }) => onRun();
+}
 
 /// WCAG contrast between two opaque colours, so a test can ask whether text
 /// reads off a surface instead of only that it was given a colour.

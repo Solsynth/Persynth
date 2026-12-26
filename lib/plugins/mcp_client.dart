@@ -162,9 +162,9 @@ class HttpMcpGateway implements McpGateway {
 
   @override
   Future<List<McpServerTool>> listTools() async {
-    final client = await _ensureClient();
     try {
-      final tools = await client.listTools();
+      final client = await _ensureClient().timeout(requestTimeout);
+      final tools = await client.listTools().timeout(requestTimeout);
       return [
         for (final tool in tools)
           McpServerTool(
@@ -187,9 +187,11 @@ class HttpMcpGateway implements McpGateway {
     String name,
     Map<String, dynamic> arguments,
   ) async {
-    final client = await _ensureClient();
     try {
-      final result = await client.callTool(name, arguments);
+      final client = await _ensureClient().timeout(requestTimeout);
+      final result = await client
+          .callTool(name, arguments)
+          .timeout(requestTimeout);
       return McpToolAnswer(
         text: _textOf(result),
         isError: result.isError == true,

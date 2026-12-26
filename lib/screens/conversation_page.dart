@@ -1533,11 +1533,16 @@ class _InsightThread extends StatelessWidget {
     flushActivity();
 
     var lastAssistantIndex = -1;
+    var lastChatBubbleIndex = -1;
     for (var i = bubbles.length - 1; i >= 0; i--) {
-      if (bubbles[i].kind == InsightBubbleKind.assistant) {
-        lastAssistantIndex = i;
-        break;
+      if (lastChatBubbleIndex < 0 && _isChatBubble(bubbles[i])) {
+        lastChatBubbleIndex = i;
       }
+      if (lastAssistantIndex < 0 &&
+          bubbles[i].kind == InsightBubbleKind.assistant) {
+        lastAssistantIndex = i;
+      }
+      if (lastChatBubbleIndex >= 0 && lastAssistantIndex >= 0) break;
     }
 
     // Only show the standalone waiting bubble when we are busy and not already
@@ -1623,7 +1628,10 @@ class _InsightThread extends StatelessWidget {
                   surfaceColor: surfaceColor,
                   isStreamingActive: isStreamingActive,
                   showUsage: showUsage,
-                  conversationUsage: bubbleIndex == lastAssistantIndex
+                  conversationUsage:
+                      !busy &&
+                          bubbleIndex == lastAssistantIndex &&
+                          lastAssistantIndex == lastChatBubbleIndex
                       ? conversationUsage
                       : null,
                   onOpenContext: onOpenContext,
@@ -2114,7 +2122,10 @@ class _AssistantBubble extends StatelessWidget {
             convUsage.runs > 0 ||
             convUsage.peakContextUsedTokens != null);
     final showFooter =
-        showUsage && !isStreamingActive && (runUsage != null || hasConvUsage);
+        showUsage &&
+        !isStreamingActive &&
+        !bubble.streaming &&
+        (runUsage != null || hasConvUsage);
 
     return Padding(
       padding: EdgeInsets.only(

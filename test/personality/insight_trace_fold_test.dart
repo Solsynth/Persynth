@@ -160,4 +160,21 @@ void main() {
     expect(streamed.last.collapsed, isFalse);
     expect(streamed.last.touched, isTrue);
   });
+
+  test('reasoning deltas are not dropped after an initial message delta', () async {
+    final notifier = container.read(insightChatControllerProvider.notifier);
+    notifier.selectAgent('a1');
+
+    final turn = notifier.send('think');
+    api.events.add(const PersonalityMessageDelta('\n'));
+    api.events.add(const PersonalityReasoningDelta('working it out'));
+    api.events.add(const PersonalityMessageDelta('Final answer.'));
+    api.events.add(const PersonalityRunCompleted('Final answer.'));
+    api.events.close();
+    await turn;
+
+    final streamed = thoughts();
+    expect(streamed, hasLength(1));
+    expect(streamed.single.text, 'working it out');
+  });
 }

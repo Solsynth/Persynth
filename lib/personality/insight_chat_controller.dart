@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:dio/dio.dart' show CancelToken, DioException, DioExceptionType;
 import 'package:flutter/foundation.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:persynth/personality/model_settings.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
@@ -19,6 +20,20 @@ part 'insight_chat_controller.g.dart';
 const String kPersonalityToolResultInterrupted = 'interrupted';
 const String kPersonalityToolResultEarlierTurn = 'earlier turn';
 const String kPersonalityToolResultUnknownTool = 'unknown tool';
+
+/// Maximum time one client-owned tool call may run before it is timed out and
+/// reported back to the server as an error, preventing a stalled plugin or
+/// transport from hanging the turn indefinitely.
+const Duration kClientToolExecutionTimeout = Duration(seconds: 60);
+
+/// Overridable deadline for client tool execution (used by tests).
+final clientToolExecutionTimeoutProvider = Provider<Duration>(
+  (ref) => kClientToolExecutionTimeout,
+);
+
+class _ClientToolCanceledException implements Exception {
+  const _ClientToolCanceledException();
+}
 
 enum InsightBubbleKind { user, assistant, thinking, tool }
 
@@ -988,11 +1003,13 @@ class InsightChatController extends _$InsightChatController {
       )) {
         if (_disposed) return;
         if (event is PersonalityToolCallClient) {
+          _handleEvent(event, turnId);
           await _runClientTool(
             event,
             conversationId,
             offeredTools,
             offeredOverrides,
+            cancelToken,
           );
         } else {
           _handleEvent(event, turnId);
@@ -1110,6 +1127,7 @@ class InsightChatController extends _$InsightChatController {
     String conversationId,
     Set<String> offeredTools,
     Set<String> offeredOverrides,
+    CancelToken cancelToken,
   ) async {
     // The model calls a client-owned tool under the server's namespace; the
     // registry holds it under the name the app gave it.
@@ -1119,16 +1137,29 @@ class InsightChatController extends _$InsightChatController {
         ? null
         : tools.where((t) => t.name == called).firstOrNull;
 
+    final timeout = ref.read(clientToolExecutionTimeoutProvider);
     String result;
     if (tool == null) {
       result = 'Error: unknown tool "${event.name}"';
     } else {
       try {
-        result = await tool.execute(event.arguments);
+        result = await _executeWithDeadline(
+          tool.execute(event.arguments),
+          timeout: timeout,
+          cancelToken: cancelToken,
+        );
+      } on _ClientToolCanceledException {
+        return;
+      } on TimeoutException {
+        result =
+            'Error: tool "${event.name}" timed out after '
+            '${timeout.inSeconds}s';
       } catch (error) {
         result = 'Error: $error';
       }
     }
+
+    if (_disposed || cancelToken.isCancelled) return;
 
     final additions = [
       for (final candidate in ref.read(pluginToolsProvider))
@@ -1157,6 +1188,42 @@ class InsightChatController extends _$InsightChatController {
       // rather than leaving the trace spinning.
       if (!_disposed) _fail(error);
     }
+  }
+
+  /// Races a client tool's execution future against [timeout] and
+  /// [cancelToken], so neither a hung tool nor a user stop can wedge the turn.
+  Future<String> _executeWithDeadline(
+    Future<String> execution, {
+    required Duration timeout,
+    required CancelToken cancelToken,
+  }) {
+    if (cancelToken.isCancelled) {
+      return Future<String>.error(const _ClientToolCanceledException());
+    }
+    final completer = Completer<String>();
+    final timer = Timer(timeout, () {
+      if (!completer.isCompleted) {
+        completer.completeError(
+          TimeoutException('Client tool execution timed out', timeout),
+        );
+      }
+    });
+    cancelToken.whenCancel.then((_) {
+      if (!completer.isCompleted) {
+        completer.completeError(const _ClientToolCanceledException());
+      }
+    });
+    execution.then(
+      (value) {
+        if (!completer.isCompleted) completer.complete(value);
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!completer.isCompleted) {
+          completer.completeError(error, stackTrace);
+        }
+      },
+    );
+    return completer.future.whenComplete(timer.cancel);
   }
 
   /// Stops the running turn. The stream is aborted locally and, once the server
@@ -1656,8 +1723,6 @@ class InsightChatController extends _$InsightChatController {
   void _appendReasoningDelta(String delta) {
     final bubbles = List.of(state.bubbles);
     final last = bubbles.lastOrNull;
-    // Reasoning that arrives after the reply started belongs to no trace.
-    if (last != null && last.kind == InsightBubbleKind.assistant) return;
     if (last != null &&
         last.kind == InsightBubbleKind.thinking &&
         last.streaming) {

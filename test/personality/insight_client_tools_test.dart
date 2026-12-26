@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -389,5 +391,83 @@ void main() {
 
     expect(api.resumed, hasLength(1));
     expect(api.resumed.single.$4, contains('unknown tool'));
+  });
+
+  test('times out a hung client tool and submits an error result', () async {
+    final neverCompletes = Completer<String>();
+    final hangingTool = SnLocalTool(
+      name: 'web_search',
+      description: 'Hangs forever.',
+      parameters: const {'type': 'object', 'properties': {}},
+      execute: (_) => neverCompletes.future,
+    );
+    final api = _HandoffApi();
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        personalityApiProvider.overrideWithValue(api),
+        personalityAgentsProvider.overrideWith((ref) async => [_agent]),
+        pluginToolsProvider.overrideWithValue([hangingTool]),
+        clientToolExecutionTimeoutProvider.overrideWithValue(
+          const Duration(milliseconds: 25),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final sub = container.listen(insightChatControllerProvider, (_, _) {});
+    addTearDown(sub.close);
+    final controller = container.read(insightChatControllerProvider.notifier);
+    controller.selectAgent('a1');
+
+    await controller.send('hang please');
+
+    expect(api.resumed, hasLength(1));
+    expect(api.resumed.single.$4, contains('timed out'));
+    final state = container.read(insightChatControllerProvider);
+    expect(state.busy, isFalse);
+  });
+
+  test('stop() unblocks an in-flight client tool without submitting a result', () async {
+    final toolStarted = Completer<void>();
+    final neverCompletes = Completer<String>();
+    final hangingTool = SnLocalTool(
+      name: 'web_search',
+      description: 'Hangs forever.',
+      parameters: const {'type': 'object', 'properties': {}},
+      execute: (_) {
+        if (!toolStarted.isCompleted) toolStarted.complete();
+        return neverCompletes.future;
+      },
+    );
+    final api = _HandoffApi();
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        personalityApiProvider.overrideWithValue(api),
+        personalityAgentsProvider.overrideWith((ref) async => [_agent]),
+        pluginToolsProvider.overrideWithValue([hangingTool]),
+        clientToolExecutionTimeoutProvider.overrideWithValue(
+          const Duration(seconds: 30),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final sub = container.listen(insightChatControllerProvider, (_, _) {});
+    addTearDown(sub.close);
+    final controller = container.read(insightChatControllerProvider.notifier);
+    controller.selectAgent('a1');
+
+    final sendFuture = controller.send('hang and cancel');
+    await toolStarted.future;
+    controller.stop();
+    await sendFuture;
+
+    expect(api.resumed, isEmpty);
+    final state = container.read(insightChatControllerProvider);
+    expect(state.busy, isFalse);
   });
 }
