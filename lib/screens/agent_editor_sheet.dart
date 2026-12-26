@@ -27,8 +27,8 @@ const _userAbilities = <String>[
 /// sending a rejected value back to the server.
 const _adminManagedAbilities = <String>{'chat', 'solar_network'};
 
-/// Server skills an account can preset on an agent. Admin-managed solar
-/// integration skills stay out; the server still filters by abilities/perks.
+/// Server skills an account can preset on an agent. The server still filters
+/// by abilities/perks at run time.
 const _configurableSkills = <String>[
   'memory',
   'tasks',
@@ -36,7 +36,18 @@ const _configurableSkills = <String>[
   'compute',
   'knowledge',
   'web_fetch',
+  'solar_network',
+  'image',
+  'github',
+];
+
+/// Legacy per-feature Solar Network skills folded into `solar_network`.
+const _legacySolarSkillAliases = <String>{
   'social',
+  'pulsar',
+  'drive',
+  'relationships',
+  'workspaces',
   'user_chat',
   'notifications',
   'agenda',
@@ -45,7 +56,13 @@ const _configurableSkills = <String>[
   'wallet',
   'mail',
   'boards',
-];
+};
+
+String _canonicalSkillName(String raw) {
+  final value = raw.trim().toLowerCase();
+  if (_legacySolarSkillAliases.contains(value)) return 'solar_network';
+  return value;
+}
 
 /// Opens the agent editor as a bottom sheet and returns whether the server
 /// accepted the change.
@@ -88,10 +105,12 @@ class AgentEditorSheet extends HookConsumerWidget {
         if (_userAbilities.contains(ability)) ability,
     });
     final defaultSkills = useState<Set<String>>({
-      ...existing?.defaultSkills ?? const <String>[],
+      for (final skill in existing?.defaultSkills ?? const <String>[])
+        if (_canonicalSkillName(skill).isNotEmpty) _canonicalSkillName(skill),
     });
     final alwaysSkills = useState<Set<String>>({
-      ...existing?.alwaysSkills ?? const <String>[],
+      for (final skill in existing?.alwaysSkills ?? const <String>[])
+        if (_canonicalSkillName(skill).isNotEmpty) _canonicalSkillName(skill),
     });
     final defaultKBs = useState<Set<String>>({
       ...existing?.defaultKnowledgeBases ?? const <String>[],
@@ -122,7 +141,10 @@ class AgentEditorSheet extends HookConsumerWidget {
     ) {
       final out = <String>[];
       for (final raw in existingOrder) {
-        if (selected.contains(raw) && !out.contains(raw)) out.add(raw);
+        final canonical = _canonicalSkillName(raw);
+        if (selected.contains(canonical) && !out.contains(canonical)) {
+          out.add(canonical);
+        }
       }
       for (final raw in _configurableSkills) {
         if (selected.contains(raw) && !out.contains(raw)) out.add(raw);

@@ -152,9 +152,9 @@ class ConversationPage extends HookConsumerWidget {
         final result = await controller.shakeConversation();
         ref.invalidate(conversationContextProvider(conversationId));
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(_formatShakeSummary(result))),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(_formatShakeSummary(result))));
         }
       } catch (error) {
         if (context.mounted) {
@@ -198,10 +198,7 @@ class ConversationPage extends HookConsumerWidget {
       }
     }
 
-    Future<void> runForkCommand({
-      String? upToMessageId,
-      String? title,
-    }) async {
+    Future<void> runForkCommand({String? upToMessageId, String? title}) async {
       final conversationId = chat.conversationId;
       if (conversationId == null) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1877,16 +1874,12 @@ class _BubbleRow extends StatelessWidget {
         );
       case InsightBubbleKind.thinking:
         return Padding(
-          padding: const EdgeInsets.only(
-            left: _kBotAvatarSize + _kBotAvatarGap,
-          ),
+          padding: const EdgeInsets.only(left: _kBotAvatarGap),
           child: _TraceRow(bubble: bubble, onToggle: onToggleTrace),
         );
       case InsightBubbleKind.tool:
         return Padding(
-          padding: const EdgeInsets.only(
-            left: _kBotAvatarSize + _kBotAvatarGap,
-          ),
+          padding: const EdgeInsets.only(left: _kBotAvatarGap),
           child: _ToolTraceRow(bubble: bubble, onToggle: onToggleTrace),
         );
     }
@@ -2145,15 +2138,6 @@ class _AssistantBubble extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (startsGroup)
-            AgentAvatar(
-              size: _kBotAvatarSize,
-              agentId: agentId,
-              busy: isStreamingActive,
-              ringColor: surfaceColor,
-            )
-          else
-            const SizedBox(width: _kBotAvatarSize),
           const Gap(_kBotAvatarGap),
           Flexible(
             child: Column(
@@ -2191,7 +2175,6 @@ class _AssistantBubble extends StatelessWidget {
                 if (showFooter)
                   Padding(
                     padding: const EdgeInsets.only(
-                      left: SolSpace.sm,
                       top: SolSpace.xs,
                     ),
                     child: runUsage != null
@@ -2261,7 +2244,9 @@ class _TurnUsageFooter extends StatelessWidget {
     }
     if (usage.totalTokens > 0) {
       parts.add(
-        'totalTokens'.tr(namedArgs: {'count': _formatTokens(usage.totalTokens)}),
+        'totalTokens'.tr(
+          namedArgs: {'count': _formatTokens(usage.totalTokens)},
+        ),
       );
     }
     final cacheHit = usage.effectiveCacheHitPercent;
@@ -2272,7 +2257,9 @@ class _TurnUsageFooter extends StatelessWidget {
     }
     if (usage.ttftMs != null) {
       parts.add(
-        'turnTtft'.tr(namedArgs: {'duration': _formatDurationMs(usage.ttftMs!)}),
+        'turnTtft'.tr(
+          namedArgs: {'duration': _formatDurationMs(usage.ttftMs!)},
+        ),
       );
     }
     if (usage.hasCost) {
@@ -2326,9 +2313,7 @@ class _TurnUsageFooter extends StatelessWidget {
         );
       }
       if (usage.rounds > 1) {
-        timing.add(
-          'turnRounds'.tr(namedArgs: {'count': '${usage.rounds}'}),
-        );
+        timing.add('turnRounds'.tr(namedArgs: {'count': '${usage.rounds}'}));
       }
       tooltipLines.add(timing.join(' · '));
     }
@@ -2353,7 +2338,7 @@ class _TurnUsageFooter extends StatelessWidget {
             borderRadius: BorderRadius.circular(SolRadius.xs),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              padding: const EdgeInsets.symmetric(vertical: 2),
               child: label,
             ),
           );
@@ -3700,159 +3685,167 @@ class _Composer extends ConsumerWidget {
                   vertical: SolSpace.xs,
                 ),
                 child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (attachments.isNotEmpty)
-                  _BubbleReveal(
-                    key: const ValueKey('composer-attachments'),
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: SizedBox(
-                        height: 64,
-                        child: ScrollEdgeFade(
-                          axis: Axis.horizontal,
-                          builder: (context, scrollController) =>
-                              ListView.separated(
-                                controller: scrollController,
-                                scrollDirection: Axis.horizontal,
-                                itemCount: attachments.length,
-                                separatorBuilder: (_, _) => const Gap(8),
-                                itemBuilder: (context, index) =>
-                                    _BubbleReveal(
-                                      key: ValueKey(
-                                        'att-${attachments[index].id}',
-                                      ),
-                                      child: _PendingAttachment(
-                                        attachment: attachments[index],
-                                        onOpen: () => _openAttachmentLightbox(
-                                          context,
-                                          ref,
-                                          attachments: attachments,
-                                          surface: _kStripSurface,
-                                          attachmentId: attachments[index].id,
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (attachments.isNotEmpty)
+                      _BubbleReveal(
+                        key: const ValueKey('composer-attachments'),
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: SizedBox(
+                            height: 64,
+                            child: ScrollEdgeFade(
+                              axis: Axis.horizontal,
+                              builder: (context, scrollController) =>
+                                  ListView.separated(
+                                    controller: scrollController,
+                                    scrollDirection: Axis.horizontal,
+                                    itemCount: attachments.length,
+                                    separatorBuilder: (_, _) => const Gap(8),
+                                    itemBuilder: (context, index) =>
+                                        _BubbleReveal(
+                                          key: ValueKey(
+                                            'att-${attachments[index].id}',
+                                          ),
+                                          child: _PendingAttachment(
+                                            attachment: attachments[index],
+                                            onOpen: () =>
+                                                _openAttachmentLightbox(
+                                                  context,
+                                                  ref,
+                                                  attachments: attachments,
+                                                  surface: _kStripSurface,
+                                                  attachmentId:
+                                                      attachments[index].id,
+                                                ),
+                                            onRemove: onRemoveAttachment == null
+                                                ? null
+                                                : () => onRemoveAttachment!(
+                                                    index,
+                                                  ),
+                                            onEdit: onEditAttachment == null
+                                                ? null
+                                                : () =>
+                                                      onEditAttachment!(index),
+                                            onRetry: onRetryAttachment == null
+                                                ? null
+                                                : () =>
+                                                      onRetryAttachment!(index),
+                                          ),
                                         ),
-                                        onRemove: onRemoveAttachment == null
-                                            ? null
-                                            : () => onRemoveAttachment!(index),
-                                        onEdit: onEditAttachment == null
-                                            ? null
-                                            : () => onEditAttachment!(index),
-                                        onRetry: onRetryAttachment == null
-                                            ? null
-                                            : () => onRetryAttachment!(index),
-                                      ),
-                                    ),
-                              ),
-                        ),
-                      ),
-                    ),
-                  ),
-                AnimatedSize(
-                  duration: reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 160),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.bottomCenter,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: IconButton(
-                          tooltip: 'attach'.tr(),
-                          onPressed: busy || onAttach == null ? null : onAttach,
-                          icon: const Icon(Symbols.attach_file_rounded),
-                        ),
-                      ),
-                      Expanded(
-                        child: TextField(
-                          controller: controller,
-                          focusNode: focusNode,
-                          maxLines: 5,
-                          minLines: 1,
-                          textCapitalization: TextCapitalization.sentences,
-                          textInputAction: enterToSend
-                              ? TextInputAction.send
-                              : TextInputAction.newline,
-                          onChanged: onInputChanged,
-                          onSubmitted: enterToSend ? (_) => onSend() : null,
-                          onTapOutside: (_) =>
-                              FocusManager.instance.primaryFocus?.unfocus(),
-                          decoration: InputDecoration(
-                            hintText: 'messageCompanion'.tr(),
-                            border: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            isDense: true,
-                            // The composer is the field's surface; a second
-                            // fill would paint a box inside it.
-                            filled: false,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 12,
+                                  ),
                             ),
                           ),
                         ),
                       ),
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: controller,
-                        builder: (context, value, _) {
-                          // A file still going up, or one that failed, keeps
-                          // the turn here: what was written and what would be
-                          // sent have to be the same thing.
-                          final uploading = attachments
-                              .where((attachment) => attachment.isUploading)
-                              .length;
-                          final failed = attachments.any(
-                            (attachment) => attachment.hasFailed,
-                          );
-                          final canSend =
-                              !failed &&
-                              uploading == 0 &&
-                              (value.text.trim().isNotEmpty ||
-                                  attachments.any(
-                                    (attachment) => attachment.isSendable,
-                                  ));
-                          return IconButton.filled(
-                            tooltip: busy
-                                ? 'stop'.tr()
-                                : uploading > 0
-                                ? 'waitingForAttachments'.plural(uploading)
-                                : failed
-                                ? 'attachmentFailedToUpload'.tr()
-                                : 'send'.tr(),
-                            onPressed: busy
-                                ? onStop
-                                : (canSend ? onSend : null),
-                            icon: AnimatedSwitcher(
-                              duration: reduceMotion
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 160),
-                              transitionBuilder: (child, animation) =>
-                                  ScaleTransition(
-                                    scale: animation,
-                                    child: FadeTransition(
-                                      opacity: animation,
-                                      child: child,
-                                    ),
-                                  ),
-                              child: Icon(
-                                busy
-                                    ? Symbols.stop_circle_rounded
-                                    : Symbols.send_rounded,
-                                key: ValueKey(
-                                  busy ? 'composer-stop' : 'composer-send',
+                    AnimatedSize(
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 160),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.bottomCenter,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: IconButton(
+                              tooltip: 'attach'.tr(),
+                              onPressed: busy || onAttach == null
+                                  ? null
+                                  : onAttach,
+                              icon: const Icon(Symbols.attach_file_rounded),
+                            ),
+                          ),
+                          Expanded(
+                            child: TextField(
+                              controller: controller,
+                              focusNode: focusNode,
+                              maxLines: 5,
+                              minLines: 1,
+                              textCapitalization: TextCapitalization.sentences,
+                              textInputAction: enterToSend
+                                  ? TextInputAction.send
+                                  : TextInputAction.newline,
+                              onChanged: onInputChanged,
+                              onSubmitted: enterToSend ? (_) => onSend() : null,
+                              onTapOutside: (_) =>
+                                  FocusManager.instance.primaryFocus?.unfocus(),
+                              decoration: InputDecoration(
+                                hintText: 'messageCompanion'.tr(),
+                                border: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                isDense: true,
+                                // The composer is the field's surface; a second
+                                // fill would paint a box inside it.
+                                filled: false,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 12,
                                 ),
                               ),
                             ),
-                          );
-                        },
+                          ),
+                          ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: controller,
+                            builder: (context, value, _) {
+                              // A file still going up, or one that failed, keeps
+                              // the turn here: what was written and what would be
+                              // sent have to be the same thing.
+                              final uploading = attachments
+                                  .where((attachment) => attachment.isUploading)
+                                  .length;
+                              final failed = attachments.any(
+                                (attachment) => attachment.hasFailed,
+                              );
+                              final canSend =
+                                  !failed &&
+                                  uploading == 0 &&
+                                  (value.text.trim().isNotEmpty ||
+                                      attachments.any(
+                                        (attachment) => attachment.isSendable,
+                                      ));
+                              return IconButton.filled(
+                                tooltip: busy
+                                    ? 'stop'.tr()
+                                    : uploading > 0
+                                    ? 'waitingForAttachments'.plural(uploading)
+                                    : failed
+                                    ? 'attachmentFailedToUpload'.tr()
+                                    : 'send'.tr(),
+                                onPressed: busy
+                                    ? onStop
+                                    : (canSend ? onSend : null),
+                                icon: AnimatedSwitcher(
+                                  duration: reduceMotion
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 160),
+                                  transitionBuilder: (child, animation) =>
+                                      ScaleTransition(
+                                        scale: animation,
+                                        child: FadeTransition(
+                                          opacity: animation,
+                                          child: child,
+                                        ),
+                                      ),
+                                  child: Icon(
+                                    busy
+                                        ? Symbols.stop_circle_rounded
+                                        : Symbols.send_rounded,
+                                    key: ValueKey(
+                                      busy ? 'composer-stop' : 'composer-send',
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
               ),
             ],
           ),
@@ -3863,7 +3856,7 @@ class _Composer extends ConsumerWidget {
 }
 
 /// Unified sheet for overriding the conversation's reasoning effort and model.
-class _RunSettingsSheet extends ConsumerWidget {
+class _RunSettingsSheet extends HookConsumerWidget {
   const _RunSettingsSheet();
 
   @override
@@ -3872,7 +3865,18 @@ class _RunSettingsSheet extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final modelsAsync = ref.watch(personalityModelsProvider);
     final selected = ref.watch(modelSettingProvider);
-    final models = modelsAsync.value ?? const <SnPersonalityModel>[];
+    final searchController = useTextEditingController();
+    final filterQuery = useValueListenable(searchController).text.trim().toLowerCase();
+    final allModels = modelsAsync.value ?? const <SnPersonalityModel>[];
+    final models = filterQuery.isEmpty
+        ? allModels
+        : [
+            for (final m in allModels)
+              if (m.name.toLowerCase().contains(filterQuery) ||
+                  m.id.toLowerCase().contains(filterQuery) ||
+                  m.provider.toLowerCase().contains(filterQuery))
+                m,
+          ];
 
     void choose(String value) {
       ref.read(modelSettingProvider.notifier).set(value);
@@ -3944,6 +3948,30 @@ class _RunSettingsSheet extends ConsumerWidget {
               ),
             ),
           ),
+          if (allModels.length > 8)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SolSpace.xl,
+                SolSpace.xs,
+                SolSpace.xl,
+                SolSpace.xs,
+              ),
+              child: TextField(
+                controller: searchController,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Symbols.search_rounded, size: 18),
+                  hintText: 'searchModelsHint'.tr(),
+                  isDense: true,
+                  suffixIcon: filterQuery.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'clear'.tr(),
+                          icon: const Icon(Symbols.close_rounded, size: 16),
+                          onPressed: searchController.clear,
+                        ),
+                ),
+              ),
+            ),
           Expanded(
             child: ScrollEdgeFade(
               builder: (context, scrollController) => ListView(
@@ -4052,9 +4080,9 @@ class _ContextDiagnosticsSheet extends HookConsumerWidget {
             .shakeConversation(conversationId);
         ref.invalidate(conversationContextProvider(conversationId));
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(_formatShakeSummary(result))),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(_formatShakeSummary(result))));
         }
       } catch (error) {
         if (context.mounted) {
@@ -4194,7 +4222,7 @@ class _ContextDiagnosticsSheet extends HookConsumerWidget {
                 'contextWindowLabel'.tr(),
                 window > 0
                     ? '${_formatTokens(breakdown.totalEstimated)} / ${_formatTokens(window)}'
-                        '${ratio != null ? ' (${(ratio * 100).toStringAsFixed(1)}%)' : ''}'
+                          '${ratio != null ? ' (${(ratio * 100).toStringAsFixed(1)}%)' : ''}'
                     : _formatTokens(breakdown.totalEstimated),
               ),
               if (view.availableTokens > 0)
@@ -4617,7 +4645,9 @@ class _ContextSkillRowState extends State<_ContextSkillRow> {
       mainAxisSize: MainAxisSize.min,
       children: [
         InkWell(
-          onTap: canExpand ? () => setState(() => _expanded = !_expanded) : null,
+          onTap: canExpand
+              ? () => setState(() => _expanded = !_expanded)
+              : null,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
             child: Row(

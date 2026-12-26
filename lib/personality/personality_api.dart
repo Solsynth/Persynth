@@ -2075,6 +2075,80 @@ class PersonalityApi {
     await _client.delete('/persona/auth/oauth');
   }
 
+  /// Lists all configured external service connectors and their connection
+  /// status for the signed-in account.
+  Future<List<SnConnectorStatus>> listConnectorStatuses() async {
+    final resp = await _client.get('/persona/connectors');
+    final data = resp.data;
+    final raw = data is Map ? data['connectors'] : data;
+    if (raw is! List) return const [];
+    return [
+      for (final entry in raw.whereType<Map>())
+        SnConnectorStatus.fromJson(Map<String, dynamic>.from(entry)),
+    ];
+  }
+
+  /// Reads the connection status for one external service connector.
+  Future<SnConnectorStatus> connectorStatus(String provider) async {
+    final resp = await _client.get(
+      '/persona/connectors/${Uri.encodeComponent(provider.trim())}/status',
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      return SnConnectorStatus(provider: provider.trim());
+    }
+    return SnConnectorStatus.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Starts an OAuth authorization flow for one external service connector.
+  Future<SnConnectorOAuthStart> startConnectorOAuth(
+    String provider, {
+    String? redirectUri,
+    List<String>? scopes,
+  }) async {
+    final resp = await _client.post(
+      '/persona/connectors/${Uri.encodeComponent(provider.trim())}/start',
+      data: {
+        if (redirectUri != null && redirectUri.trim().isNotEmpty)
+          'redirect_uri': redirectUri.trim(),
+        if (scopes != null && scopes.isNotEmpty) 'scopes': scopes,
+      },
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Invalid connector OAuth start response.');
+    }
+    return SnConnectorOAuthStart.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Connects an external service connector using a personal access token.
+  Future<SnConnectorStatus> connectConnectorWithToken(
+    String provider, {
+    required String token,
+  }) async {
+    final resp = await _client.post(
+      '/persona/connectors/${Uri.encodeComponent(provider.trim())}/token',
+      data: {'token': token.trim()},
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      return SnConnectorStatus(provider: provider.trim(), connected: true);
+    }
+    return SnConnectorStatus.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Disconnects a locally stored credential for one external connector.
+  Future<SnConnectorStatus> disconnectConnector(String provider) async {
+    final resp = await _client.delete(
+      '/persona/connectors/${Uri.encodeComponent(provider.trim())}',
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      return SnConnectorStatus(provider: provider.trim());
+    }
+    return SnConnectorStatus.fromJson(Map<String, dynamic>.from(data));
+  }
+
   /// Reads the account's write-tool approval policy (`always_ask`,
   /// `auto_review`, or `always_allow`) and per-skill overrides.
   Future<SnToolApprovalPreference> toolApprovalPreference() async {
@@ -2183,6 +2257,24 @@ class PersonalityApi {
   /// Deletes a user-owned custom provider.
   Future<void> deleteAiProvider(String id) async {
     await _client.delete('/persona/providers/${Uri.encodeComponent(id)}');
+  }
+
+  /// Probes a provider's `/models` endpoint and persists the discovered models.
+  Future<SnAiProvider> discoverAiProviderModels(
+    String id, {
+    bool refreshPricing = false,
+  }) async {
+    final resp = await _client.post(
+      '/persona/providers/${Uri.encodeComponent(id)}/discover',
+      queryParameters: {if (refreshPricing) 'refresh_pricing': 'true'},
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException(
+        'Provider model discovery returned no provider.',
+      );
+    }
+    return SnAiProvider.fromJson(Map<String, dynamic>.from(data));
   }
 
   /// The fixed-endpoint providers that accept bring-your-own-key keys.

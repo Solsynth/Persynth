@@ -25,7 +25,7 @@ void main() {
             (ref) async => const SnToolApprovalPreference(
               accountId: 'acct-1',
               mode: 'auto_review',
-              skillModes: {'mail': 'always_ask'},
+              skillModes: {'solar_network': 'always_ask'},
             ),
           ),
         ],
@@ -45,8 +45,10 @@ void main() {
     // Expand per-skill overrides and verify write skills are listed.
     await tester.tap(find.text('toolApprovalPerSkill'));
     await tester.pumpAndSettle();
-    expect(find.text('serverSkillMail'), findsOneWidget);
-    expect(find.text('serverSkillBoards'), findsOneWidget);
+    expect(find.text('serverSkillSolarNetwork'), findsOneWidget);
+    expect(find.text('serverSkillImage'), findsOneWidget);
+    expect(find.text('serverSkillGithub'), findsOneWidget);
+    expect(find.text('serverSkillCompute'), findsOneWidget);
   });
 
   testWidgets('ServerToolsCard renders reconnect when OAuth needs reauth', (

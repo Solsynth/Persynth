@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:snya/personality/personality_network.dart';
 import 'package:snya/screens/ai_console_tabs.dart';
-import 'package:snya/screens/settings_page.dart';
 import 'package:snya/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -202,19 +201,12 @@ void main() {
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: context.localizationDelegates,
-            home: const SettingsPage(),
+            home: const Scaffold(body: AiConsoleBillingTab()),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Usage').first);
-    await tester.pumpAndSettle();
-
-    // The engine choice, with what each engine costs.
-    expect(find.text('tavily'), findsOneWidget);
-    expect(find.textContaining('0.50 golds a search'), findsOneWidget);
-    expect(find.textContaining('free'), findsOneWidget);
 
     // The window total, and the breakdown it is made of.
     expect(find.textContaining('12.50 Golds'), findsWidgets);
@@ -282,22 +274,19 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(preferences),
           personalityApiClientProvider.overrideWithValue(dio),
         ],
-        child: localizedApp(
-          (context) => MaterialApp(
-            theme: buildSnyaTheme(Brightness.light),
-            locale: context.locale,
-            supportedLocales: context.supportedLocales,
-            localizationsDelegates: context.localizationDelegates,
-            home: const SettingsPage(),
-          ),
+        child: MaterialApp(
+          theme: buildSnyaTheme(Brightness.light),
+          home: const Scaffold(body: SearchProviderCard()),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Usage').first);
-    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('duckduckgo'));
+    expect(find.textContaining('tavily'), findsOneWidget);
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('duckduckgo').last);
     await tester.pumpAndSettle();
 
     final put = adapter
@@ -341,7 +330,7 @@ void main() {
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: context.localizationDelegates,
-            home: const Scaffold(body: AiConsoleUsageTab()),
+            home: const Scaffold(body: AiConsoleBillingTab()),
           ),
         ),
       ),

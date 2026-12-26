@@ -64,7 +64,6 @@ void main() {
       'Catalog',
       'Knowledge',
       'Billing',
-      'Usage',
       'Credentials',
       'Providers',
     ]) {

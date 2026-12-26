@@ -2,23 +2,14 @@ import 'package:auto_route/auto_route.dart';
 
 import 'package:snya/gate/gate_page.dart';
 import 'package:snya/screens/conversation_page.dart';
-import 'package:snya/screens/pet_page.dart';
 import 'package:snya/screens/settings_page.dart';
 
 part 'router.gr.dart';
 
 @AutoRouterConfig()
 class AppRouter extends RootStackRouter {
-  AppRouter({this.isPet = false});
-
-  final bool isPet;
-
   @override
   List<AutoRoute> get routes {
-    if (isPet) {
-      return [AutoRoute(page: PetRoute.page, path: '/', initial: true)];
-    }
-
     return [
       // The gate is the front door: it hands the user to the conversation as
       // soon as the stored session answers, so the chat is only ever reached

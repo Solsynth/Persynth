@@ -1,7 +1,5 @@
-import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
@@ -17,7 +15,6 @@ import 'package:snya/plugins/script_tools_api.dart';
 import 'package:snya/router.dart';
 import 'package:snya/shared/overlay.dart';
 import 'package:snya/shared/app_update.dart';
-import 'package:snya/shared/desktop_window_service.dart';
 import 'package:snya/shared/user_agent.dart';
 import 'package:snya/theme/app_theme.dart';
 
@@ -42,28 +39,15 @@ Future<void> main(List<String> args) async {
     isEnabled: (id) => preferences.getBool(pluginStoreKey(id)) ?? false,
   );
 
-  var isPetWindow = false;
   if (DesktopWindowFrame.isPlatformDesktop) {
     await windowManager.ensureInitialized();
-    final currentWindow = await WindowController.fromCurrentEngine();
-    isPetWindow = currentWindow.arguments == DesktopWindowService.petArgument;
-    if (isPetWindow) {
-      await currentWindow.setWindowMethodHandler((call) async {
-        if (call.method != 'set_always_on_top') {
-          throw MissingPluginException();
-        }
-        await windowManager.setAlwaysOnTop(call.arguments as bool? ?? true);
-      });
-    }
 
     final windowOptions = WindowOptions(
-      size: isPetWindow ? const Size(340, 420) : const Size(960, 640),
-      minimumSize: isPetWindow ? const Size(280, 340) : const Size(720, 500),
+      size: const Size(960, 640),
+      minimumSize: const Size(320, 500),
       center: true,
       backgroundColor: Colors.transparent,
-      skipTaskbar: isPetWindow,
-      alwaysOnTop: isPetWindow,
-      title: isPetWindow ? 'Mochi' : 'Snya',
+      title: 'Snya',
       titleBarStyle: TitleBarStyle.hidden,
       windowButtonVisibility: true,
     );
@@ -106,7 +90,7 @@ Future<void> main(List<String> args) async {
       useFallbackTranslations: true,
       child: UncontrolledProviderScope(
         container: scope,
-        child: MyApp(isPetWindow: isPetWindow),
+        child: SnyaApp(),
       ),
     ),
   );
@@ -122,16 +106,14 @@ Future<void> main(List<String> args) async {
   }
 }
 
-class MyApp extends StatelessWidget {
-  MyApp({
+class SnyaApp extends StatelessWidget {
+  SnyaApp({
     super.key,
-    this.isPetWindow = false,
     this.useDesktopFrame = true,
     this.mediaQueryData,
     AppRouter? router,
-  }) : _router = router ?? AppRouter(isPet: isPetWindow);
+  }) : _router = router ?? AppRouter();
 
-  final bool isPetWindow;
   final bool useDesktopFrame;
   final MediaQueryData? mediaQueryData;
   final AppRouter _router;
@@ -141,7 +123,7 @@ class MyApp extends StatelessWidget {
     IslandUIFoundation.configureOverlay(globalOverlay);
 
     return MaterialApp.router(
-      title: isPetWindow ? 'appNameMochi'.tr() : 'appNameSnya'.tr(),
+      title: 'appNameSnya'.tr(),
       theme: buildSnyaTheme(Brightness.light),
       darkTheme: buildSnyaTheme(Brightness.dark),
       themeMode: ThemeMode.system,
@@ -172,10 +154,6 @@ class MyApp extends StatelessWidget {
         );
         if (!useDesktopFrame) return content;
 
-        // The pet window draws itself as a floating island, so it needs no
-        // chrome. Everything else gets the quiet desktop frame.
-        if (isPetWindow && DesktopWindowFrame.isPlatformDesktop) return content;
-
         // DesktopWindowFrame paints its title bar with
         // `colorScheme.surfaceContainer`. Match it to the page's outer
         // `surface` so the title bar and window frame read as one seamless
@@ -191,7 +169,7 @@ class MyApp extends StatelessWidget {
             child: DesktopWindowFrame(
               isDesktopPlatform: DesktopWindowFrame.isPlatformDesktop,
               title: Text(
-                isPetWindow ? 'appNameMochi'.tr() : 'appNameSnya'.tr(),
+                'appNameSnya'.tr(),
                 style: TextStyle(
                   fontFamily: SnyaFonts.sans,
                   fontSize: 11,

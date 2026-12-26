@@ -78,9 +78,7 @@ final packageInfoProvider = FutureProvider<PackageInfo?>((ref) async {
 ///
 /// The sheet is pushed onto the root navigator and names its release in the
 /// app's locale, so the check waits for a frame rather than racing the first
-/// build. Wrapped around the main window only: the pet window is a second
-/// engine of the same app, and one check per launch is what the preference
-/// offers.
+/// build.
 class UpdateCheckOnLaunch extends ConsumerStatefulWidget {
   const UpdateCheckOnLaunch({super.key, required this.child});
 

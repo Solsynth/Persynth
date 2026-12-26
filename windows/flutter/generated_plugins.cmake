@@ -4,7 +4,6 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   desktop_drop
-  desktop_multi_window
   desktop_webview_window
   file_saver
   flutter_js
@@ -13,7 +12,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   irondash_engine_context
   pasteboard
   screen_retriever_windows
-  speech_to_text_windows
   super_native_extensions
   url_launcher_windows
   window_manager

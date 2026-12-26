@@ -16,13 +16,10 @@ const List<String> _kApprovalModes = [
 ];
 
 const List<String> _kWriteServerSkills = [
-  'social',
-  'user_chat',
-  'notifications',
-  'agenda',
-  'ritual',
-  'mail',
-  'boards',
+  'solar_network',
+  'image',
+  'github',
+  'compute',
 ];
 
 /// Controls for server-side Solar Network tools: OAuth account authorization
@@ -280,12 +277,9 @@ String _approvalModeDescription(String mode) => switch (mode) {
 };
 
 String _skillLabel(String skill) => switch (skill) {
-  'social' => 'serverSkillSocial'.tr(),
-  'user_chat' => 'serverSkillChat'.tr(),
-  'notifications' => 'serverSkillNotifications'.tr(),
-  'agenda' => 'serverSkillAgenda'.tr(),
-  'ritual' => 'serverSkillRitual'.tr(),
-  'mail' => 'serverSkillMail'.tr(),
-  'boards' => 'serverSkillBoards'.tr(),
+  'solar_network' => 'serverSkillSolarNetwork'.tr(),
+  'image' => 'serverSkillImage'.tr(),
+  'github' => 'serverSkillGithub'.tr(),
+  'compute' => 'serverSkillCompute'.tr(),
   _ => skill,
 };

@@ -43,10 +43,6 @@
 	<string>Snya adds the images and videos you save from your Solsynth drive to your photo library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Snya keeps the images and videos you save from your Solsynth drive in a Solar Network album, which needs your photo library to find or create that album.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Snya uses the microphone when you ask Mochi by voice.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Snya converts your voice into messages for Mochi.</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSHumanReadableCopyright</key>

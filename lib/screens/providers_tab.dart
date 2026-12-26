@@ -91,8 +91,29 @@ class _SectionLabel extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Bring-your-own-key credentials
+// Built-in, server-offered, and bring-your-own-key providers
 // ---------------------------------------------------------------------------
+
+String _normalizeUrl(String raw) =>
+    raw.trim().toLowerCase().replaceFirst(RegExp(r'/+$'), '');
+
+bool _providerMatchesPreset(SnAiProvider provider, SnByokPreset preset) {
+  final id = provider.id.trim().toLowerCase();
+  if (id.isNotEmpty) {
+    if (id == preset.id.trim().toLowerCase()) return true;
+    for (final alias in preset.aliases) {
+      if (id == alias.trim().toLowerCase()) return true;
+    }
+  }
+  final providerUrl = _normalizeUrl(provider.baseUrl);
+  final presetUrl = _normalizeUrl(preset.baseUrl);
+  if (providerUrl.isNotEmpty &&
+      presetUrl.isNotEmpty &&
+      providerUrl == presetUrl) {
+    return true;
+  }
+  return false;
+}
 
 class _ByokCard extends ConsumerWidget {
   const _ByokCard();
@@ -102,6 +123,7 @@ class _ByokCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final presetsAsync = ref.watch(byokPresetsProvider);
     final credentialsAsync = ref.watch(byokCredentialsProvider);
+    final providersAsync = ref.watch(aiProvidersProvider);
 
     Widget body() {
       if (presetsAsync.isLoading || credentialsAsync.isLoading) {
@@ -122,6 +144,7 @@ class _ByokCard extends ConsumerWidget {
           onRetry: () {
             ref.invalidate(byokPresetsProvider);
             ref.invalidate(byokCredentialsProvider);
+            ref.invalidate(aiProvidersProvider);
           },
         );
       }
@@ -131,7 +154,41 @@ class _ByokCard extends ConsumerWidget {
             in credentialsAsync.value ?? const <SnByokCredential>[])
           credential.provider: credential,
       };
-      if (presets.isEmpty) {
+      final serverProviders = [
+        for (final provider
+            in providersAsync.value ?? const <SnAiProvider>[])
+          if (!provider.isUserOwned) provider,
+      ];
+      final matchedServerIds = <String>{};
+      final presetEntries =
+          <({SnByokPreset preset, SnAiProvider? serverProvider})>[];
+      for (final preset in presets) {
+        SnAiProvider? match;
+        for (final serverProvider in serverProviders) {
+          if (_providerMatchesPreset(serverProvider, preset)) {
+            match = serverProvider;
+            matchedServerIds.add(serverProvider.id);
+            break;
+          }
+        }
+        presetEntries.add((preset: preset, serverProvider: match));
+      }
+      // Show server-offered or BYOK-connected providers first, keeping preset
+      // order within each group.
+      presetEntries.sort((a, b) {
+        final aActive =
+            credentials.containsKey(a.preset.id) || a.serverProvider != null;
+        final bActive =
+            credentials.containsKey(b.preset.id) || b.serverProvider != null;
+        if (aActive == bActive) return 0;
+        return aActive ? -1 : 1;
+      });
+      final extraServerProviders = [
+        for (final provider in serverProviders)
+          if (!matchedServerIds.contains(provider.id)) provider,
+      ];
+
+      if (presetEntries.isEmpty && extraServerProviders.isEmpty) {
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: SolSpace.lg),
           child: Text(
@@ -146,8 +203,14 @@ class _ByokCard extends ConsumerWidget {
       return Column(
         spacing: SolSpace.xs,
         children: [
-          for (final preset in presets)
-            _ByokRow(preset: preset, credential: credentials[preset.id]),
+          for (final entry in presetEntries)
+            _ByokRow(
+              preset: entry.preset,
+              credential: credentials[entry.preset.id],
+              serverProvider: entry.serverProvider,
+            ),
+          for (final serverProvider in extraServerProviders)
+            _ServerOnlyProviderRow(provider: serverProvider),
         ],
       );
     }
@@ -176,20 +239,129 @@ class _ByokCard extends ConsumerWidget {
   }
 }
 
+class _ServerOfferedBadge extends StatelessWidget {
+  const _ServerOfferedBadge({this.disabled = false});
+
+  final bool disabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: SolSpace.sm,
+        vertical: 2,
+      ),
+      decoration: BoxDecoration(
+        color: disabled
+            ? scheme.surfaceContainerHighest
+            : scheme.secondaryContainer,
+        borderRadius: SolRadius.pillRadius,
+      ),
+      child: Text(
+        disabled ? 'providerDisabled'.tr() : 'providerServerOffered'.tr(),
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: disabled
+              ? scheme.onSurfaceVariant
+              : scheme.onSecondaryContainer,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _ServerOnlyProviderRow extends StatelessWidget {
+  const _ServerOnlyProviderRow({required this.provider});
+
+  final SnAiProvider provider;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final detailParts = <String>[
+      if (provider.type.isNotEmpty) provider.type,
+      if (provider.models.isNotEmpty)
+        'byokModels'.tr(namedArgs: {'count': '${provider.models.length}'}),
+    ];
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(SolRadius.md),
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: SolSpace.md,
+        vertical: SolSpace.sm + 2,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Symbols.cloud_done_rounded,
+            size: 18,
+            color: provider.enabled ? scheme.primary : scheme.onSurfaceVariant,
+          ),
+          const Gap(10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: SolSpace.xs,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      provider.id,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    _ServerOfferedBadge(disabled: !provider.enabled),
+                  ],
+                ),
+                if (detailParts.isNotEmpty)
+                  Text(
+                    detailParts.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ByokRow extends ConsumerWidget {
-  const _ByokRow({required this.preset, this.credential});
+  const _ByokRow({
+    required this.preset,
+    this.credential,
+    this.serverProvider,
+  });
 
   final SnByokPreset preset;
   final SnByokCredential? credential;
+  final SnAiProvider? serverProvider;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final connected = credential != null;
+    final offered = serverProvider != null;
+    final modelCount = (serverProvider?.models.isNotEmpty ?? false)
+        ? serverProvider!.models.length
+        : preset.models.length;
     final detail = connected
         ? '${credential!.name} · ${credential!.apiKeyPrefix}'
-        : '${preset.id} · ${'byokModels'.tr(namedArgs: {'count': '${preset.models.length}'})}';
+        : '${preset.id} · ${'byokModels'.tr(namedArgs: {'count': '$modelCount'})}';
     return Container(
       decoration: BoxDecoration(
         color: scheme.surfaceContainer,
@@ -204,20 +376,33 @@ class _ByokRow extends ConsumerWidget {
       child: Row(
         children: [
           Icon(
-            Symbols.key,
+            connected
+                ? Symbols.key
+                : (offered ? Symbols.cloud_done_rounded : Symbols.key),
             size: 18,
-            color: connected ? scheme.primary : scheme.onSurfaceVariant,
+            color: (connected || (offered && serverProvider!.enabled))
+                ? scheme.primary
+                : scheme.onSurfaceVariant,
           ),
           const Gap(10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  preset.label.isEmpty ? preset.id : preset.label,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                Wrap(
+                  spacing: SolSpace.xs,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      preset.label.isEmpty ? preset.id : preset.label,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (offered)
+                      _ServerOfferedBadge(disabled: !serverProvider!.enabled),
+                  ],
                 ),
                 Text(
                   detail,
@@ -255,7 +440,10 @@ class _ByokRow extends ConsumerWidget {
       scrollable: false,
       builder: (_) => _ByokKeySheet(preset: preset, existing: credential),
     );
-    if (saved == true) ref.invalidate(byokCredentialsProvider);
+    if (saved == true) {
+      ref.invalidate(byokCredentialsProvider);
+      ref.invalidate(personalityModelsProvider);
+    }
   }
 
   Future<void> _disconnect(BuildContext context, WidgetRef ref) async {
@@ -272,6 +460,7 @@ class _ByokRow extends ConsumerWidget {
     try {
       await ref.read(personalityApiProvider).deleteByokCredential(preset.id);
       ref.invalidate(byokCredentialsProvider);
+      ref.invalidate(personalityModelsProvider);
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
@@ -410,7 +599,11 @@ class _ProvidersList extends ConsumerWidget {
         ),
       ),
       data: (list) {
-        if (list.isEmpty) {
+        final customProviders = [
+          for (final provider in list)
+            if (provider.isUserOwned) provider,
+        ];
+        if (customProviders.isEmpty) {
           return Card(
             margin: EdgeInsets.zero,
             child: Padding(
@@ -428,7 +621,8 @@ class _ProvidersList extends ConsumerWidget {
         return Column(
           spacing: SolSpace.md,
           children: [
-            for (final provider in list) _ProviderCard(provider: provider),
+            for (final provider in customProviders)
+              _ProviderCard(provider: provider),
           ],
         );
       },
@@ -436,7 +630,7 @@ class _ProvidersList extends ConsumerWidget {
   }
 }
 
-class _ProviderCard extends ConsumerWidget {
+class _ProviderCard extends HookConsumerWidget {
   const _ProviderCard({required this.provider});
 
   final SnAiProvider provider;
@@ -445,7 +639,40 @@ class _ProviderCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final discovering = useState(false);
     final modelNames = [for (final model in provider.models) model.name];
+
+    Future<void> discover() async {
+      if (discovering.value) return;
+      discovering.value = true;
+      try {
+        final updated = await ref
+            .read(personalityApiProvider)
+            .discoverAiProviderModels(provider.id);
+        ref.invalidate(aiProvidersProvider);
+        ref.invalidate(personalityModelsProvider);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'providerModelsDiscovered'.tr(
+                  namedArgs: {'count': '${updated.models.length}'},
+                ),
+              ),
+            ),
+          );
+        }
+      } catch (error) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(personalityErrorMessage(error))),
+          );
+        }
+      } finally {
+        if (context.mounted) discovering.value = false;
+      }
+    }
+
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -474,6 +701,17 @@ class _ProviderCard extends ConsumerWidget {
                 ),
                 _SourceBadge(provider: provider),
                 if (provider.isUserOwned) ...[
+                  IconButton(
+                    tooltip: 'discoverProviderModels'.tr(),
+                    onPressed: discovering.value ? null : discover,
+                    icon: discovering.value
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Symbols.sync_rounded, size: 18),
+                    visualDensity: VisualDensity.compact,
+                  ),
                   IconButton(
                     tooltip: 'editProvider'.tr(),
                     onPressed: () => _edit(context, ref),
@@ -720,10 +958,6 @@ class _ProviderEditorSheet extends HookConsumerWidget {
         for (final item in models.text.split(RegExp(r'[\n,]')))
           if (item.trim().isNotEmpty) item.trim(),
       ];
-      if (names.isEmpty) {
-        error.value = 'providerModelsRequired'.tr();
-        return;
-      }
       int? parseNonNegative(TextEditingController controller) {
         final raw = controller.text.trim();
         if (raw.isEmpty) return null;
@@ -742,9 +976,10 @@ class _ProviderEditorSheet extends HookConsumerWidget {
       final input = <String, dynamic>{
         'type': type.value,
         'base_url': base,
-        'models': [
-          for (final name in names) {'name': name},
-        ],
+        if (names.isNotEmpty)
+          'models': [
+            for (final name in names) {'name': name},
+          ],
         'supports_vision': supportsVision.value,
         'enabled': enabled.value,
         'context_window': ?window,

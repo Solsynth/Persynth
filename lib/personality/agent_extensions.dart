@@ -955,6 +955,110 @@ class SnSolarOAuthStart {
   }
 }
 
+/// Connection state of one external service connector (e.g. GitHub)
+/// (`GET /persona/connectors` or `GET /persona/connectors/:provider/status`).
+@immutable
+class SnConnectorStatus {
+  const SnConnectorStatus({
+    required this.provider,
+    this.name = '',
+    this.broker = '',
+    this.configured = false,
+    this.oauthAvailable = false,
+    this.connected = false,
+    this.scopes = const [],
+    this.externalAccountId = '',
+    this.username = '',
+    this.expiresAt,
+    this.revokedAt,
+    this.needsReauth = false,
+    this.hasRefresh = false,
+    this.updatedAt,
+  });
+
+  final String provider;
+  final String name;
+  final String broker;
+  final bool configured;
+  final bool oauthAvailable;
+  final bool connected;
+  final List<String> scopes;
+  final String externalAccountId;
+  final String username;
+  final DateTime? expiresAt;
+  final DateTime? revokedAt;
+  final bool needsReauth;
+  final bool hasRefresh;
+  final DateTime? updatedAt;
+
+  String get displayName => name.isNotEmpty ? name : provider;
+
+  factory SnConnectorStatus.fromJson(Map<String, dynamic> json) {
+    final rawScopes = json['scopes'];
+    final scopes = rawScopes is List
+        ? [
+            for (final item in rawScopes)
+              if (item is String && item.trim().isNotEmpty) item.trim(),
+          ]
+        : const <String>[];
+    return SnConnectorStatus(
+      provider: _extString(json['provider']),
+      name: _extString(json['name']),
+      broker: _extString(json['broker']),
+      configured: json['configured'] == true,
+      oauthAvailable: json['oauth_available'] == true,
+      connected: json['connected'] == true,
+      scopes: scopes,
+      externalAccountId: _extString(json['external_account_id']),
+      username: _extString(json['username']),
+      expiresAt: _extDate(json['expires_at']),
+      revokedAt: _extDate(json['revoked_at']),
+      needsReauth: json['needs_reauth'] == true,
+      hasRefresh: json['has_refresh'] == true,
+      updatedAt: _extDate(json['updated_at']),
+    );
+  }
+}
+
+/// Result of starting an external connector OAuth flow
+/// (`POST /persona/connectors/:provider/start`).
+@immutable
+class SnConnectorOAuthStart {
+  const SnConnectorOAuthStart({
+    required this.provider,
+    this.broker = '',
+    required this.authorizationUrl,
+    this.state = '',
+    this.scopes = const [],
+    this.expiresAt,
+  });
+
+  final String provider;
+  final String broker;
+  final String authorizationUrl;
+  final String state;
+  final List<String> scopes;
+  final DateTime? expiresAt;
+
+  factory SnConnectorOAuthStart.fromJson(Map<String, dynamic> json) {
+    final rawScopes = json['scopes'];
+    final scopes = rawScopes is List
+        ? [
+            for (final item in rawScopes)
+              if (item is String && item.trim().isNotEmpty) item.trim(),
+          ]
+        : const <String>[];
+    return SnConnectorOAuthStart(
+      provider: _extString(json['provider']),
+      broker: _extString(json['broker']),
+      authorizationUrl: _extString(json['authorization_url']),
+      state: _extString(json['state']),
+      scopes: scopes,
+      expiresAt: _extDate(json['expires_at']),
+    );
+  }
+}
+
 /// Account-level approval policy for server-side write tools
 /// (`GET/PUT /persona/tools/approval-preference`).
 @immutable

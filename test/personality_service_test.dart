@@ -10,45 +10,6 @@ import 'package:http/testing.dart';
 import 'package:snya/personality/personality_service.dart';
 
 void main() {
-  test('sends an OpenAI-compatible Personality Core chat request', () async {
-    late Request request;
-    final service = PersonalityCoreService(
-      tokenResolver: () async => 'token-123',
-      userAgent: () async => 'Snya/test',
-      client: MockClient((incoming) async {
-        request = incoming;
-        return Response(
-          jsonEncode({
-            'choices': [
-              {
-                'message': {'content': 'Stay soft, little sheep.'},
-              },
-            ],
-          }),
-          200,
-        );
-      }),
-    );
-
-    final reply = await service.chat(agentId: 'mochi', prompt: 'Say hello.');
-
-    expect(
-      request.url.toString(),
-      endsWith('/persona/v1/chat/completions'),
-    );
-    expect(request.headers['authorization'], 'Bearer token-123');
-    expect(request.headers['User-Agent'], 'Snya/test');
-    expect(jsonDecode(request.body), {
-      'model': 'mochi',
-      'stream': false,
-      'server_tools': true,
-      'messages': [
-        {'role': 'user', 'content': 'Say hello.'},
-      ],
-    });
-    expect(reply, 'Stay soft, little sheep.');
-  });
-
   test('uploads a local file and returns the drive id', () async {
     late BaseRequest captured;
     final service = PersonalityCoreService(

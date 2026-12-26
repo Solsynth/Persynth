@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -25,7 +26,7 @@ part 'ai_console_tabs.g.dart';
 // part of the typed solar_network_sdk surface.
 //
 // Agents and their provider live in `lib/personality/personality_api.dart`
-// alongside the conversation/run client the pet page uses.
+// alongside the conversation/run client.
 // ---------------------------------------------------------------------------
 
 class SnPersonalityRunUsage {
@@ -110,6 +111,8 @@ class SnPersonalityModel {
   final String name;
   final String? type;
   final List<String> modalities;
+  final int? contextWindow;
+  final int? maxCompletionTokens;
   final SnPersonalityModelPricing? pricing;
 
   const SnPersonalityModel({
@@ -118,22 +121,87 @@ class SnPersonalityModel {
     required this.name,
     this.type,
     this.modalities = const [],
+    this.contextWindow,
+    this.maxCompletionTokens,
     this.pricing,
   });
 
-  factory SnPersonalityModel.fromJson(Map<String, dynamic> json) =>
-      SnPersonalityModel(
-        id: json['id'] as String,
-        provider: json['provider'] as String,
-        name: json['name'] as String,
-        type: json['type']?.toString(),
-        modalities:
-            (json['modalities'] as List?)?.map((e) => e.toString()).toList() ??
-            const [],
-        pricing: json['pricing'] is Map
-            ? SnPersonalityModelPricing.fromJson(json['pricing'])
-            : null,
-      );
+  factory SnPersonalityModel.fromJson(Map<String, dynamic> json) {
+    int? positiveInt(dynamic raw) {
+      if (raw is int) return raw > 0 ? raw : null;
+      if (raw is num) {
+        final v = raw.toInt();
+        return v > 0 ? v : null;
+      }
+      final parsed = int.tryParse(raw?.toString() ?? '');
+      return parsed != null && parsed > 0 ? parsed : null;
+    }
+
+    return SnPersonalityModel(
+      id: json['id'] as String,
+      provider: json['provider'] as String,
+      name: json['name'] as String,
+      type: json['type']?.toString(),
+      modalities:
+          (json['modalities'] as List?)?.map((e) => e.toString()).toList() ??
+          const [],
+      contextWindow: positiveInt(json['context_window']),
+      maxCompletionTokens: positiveInt(json['max_completion_tokens']),
+      pricing: json['pricing'] is Map
+          ? SnPersonalityModelPricing.fromJson(json['pricing'])
+          : null,
+    );
+  }
+}
+
+/// One page of models returned by `GET /persona/models`, paired with the
+/// server's `X-Total` count.
+class SnModelCatalogPage {
+  const SnModelCatalogPage({required this.items, required this.total});
+
+  final List<SnPersonalityModel> items;
+  final int total;
+
+  bool get hasMore => items.length < total;
+}
+
+/// Fetches a single page from `GET /persona/models` with optional search and
+/// filters.
+Future<SnModelCatalogPage> fetchPersonalityModelsPage(
+  dynamic dio, {
+  String? query,
+  String? provider,
+  String? type,
+  String? modality,
+  int take = 50,
+  int offset = 0,
+}) async {
+  final q = query?.trim() ?? '';
+  final prov = provider?.trim() ?? '';
+  final t = type?.trim() ?? '';
+  final mod = modality?.trim() ?? '';
+  final resp = await dio.get(
+    '/persona/models',
+    queryParameters: <String, dynamic>{
+      'take': take,
+      'offset': offset,
+      if (q.isNotEmpty) 'q': q,
+      if (prov.isNotEmpty) 'provider': prov,
+      if (t.isNotEmpty) 'type': t,
+      if (mod.isNotEmpty) 'modality': mod,
+    },
+  );
+  final data = resp.data;
+  final items = data is List
+      ? [
+          for (final e in data)
+            if (e is Map)
+              SnPersonalityModel.fromJson(Map<String, dynamic>.from(e)),
+        ]
+      : const <SnPersonalityModel>[];
+  final rawTotal = resp.headers.value('x-total');
+  final total = int.tryParse(rawTotal ?? '') ?? (offset + items.length);
+  return SnModelCatalogPage(items: items, total: total);
 }
 
 class SnPersonalityCredential {
@@ -542,15 +610,21 @@ String _ledgerDimensionLabel(String key) {
 @riverpod
 Future<List<SnPersonalityModel>> personalityModels(Ref ref) async {
   final dio = ref.read(personalityApiClientProvider);
-  final resp = await dio.get('/persona/models');
-  final data = resp.data;
-  if (data is List) {
-    return [
-      for (final e in data)
-        SnPersonalityModel.fromJson(e as Map<String, dynamic>),
-    ];
+  const pageSize = 200;
+  const maxPages = 10;
+  final all = <SnPersonalityModel>[];
+  for (var page = 0; page < maxPages; page++) {
+    final result = await fetchPersonalityModelsPage(
+      dio,
+      take: pageSize,
+      offset: page * pageSize,
+    );
+    all.addAll(result.items);
+    if (result.items.length < pageSize || all.length >= result.total) {
+      break;
+    }
   }
-  return const [];
+  return all;
 }
 
 @riverpod
@@ -750,7 +824,7 @@ class AiConsoleCatalogTab extends ConsumerWidget {
             agents.when(
               data: (list) {
                 return Column(
-                  spacing: SolSpace.md,
+                  spacing: SolSpace.sm,
                   children: [
                     for (final a in list) _AgentCard(agent: a),
                     if (list.isEmpty) _EmptyNote(),
@@ -764,23 +838,174 @@ class AiConsoleCatalogTab extends ConsumerWidget {
               loading: () => const _ResponseLoading(),
             ),
             _SectionTitle('models'.tr()),
-            models.when(
-              data: (list) => Column(
-                spacing: SolSpace.md,
-                children: [
-                  for (final m in list) _ModelCard(model: m),
-                  if (list.isEmpty) _EmptyNote(),
-                ],
-              ),
-              error: (e, _) => _ResponseError(
-                error: e,
-                onRetry: () => ref.invalidate(personalityModelsProvider),
-              ),
-              loading: () => const _ResponseLoading(),
-            ),
+            const _ModelCatalogSection(),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ModelCatalogSection extends HookConsumerWidget {
+  const _ModelCatalogSection();
+
+  static const int _pageSize = 50;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final searchController = useTextEditingController();
+    final searchText = useValueListenable(searchController).text;
+    final query = useState('');
+    final selectedType = useState('');
+    final items = useState<List<SnPersonalityModel>>(const []);
+    final total = useState<int>(0);
+    final loading = useState<bool>(true);
+    final loadingMore = useState<bool>(false);
+    final error = useState<Object?>(null);
+    final requestSeq = useRef<int>(0);
+
+    Future<void> loadPage({required bool reset}) async {
+      final seq = ++requestSeq.value;
+      if (reset) {
+        loading.value = true;
+        error.value = null;
+      } else {
+        loadingMore.value = true;
+      }
+      try {
+        final dio = ref.read(personalityApiClientProvider);
+        final offset = reset ? 0 : items.value.length;
+        final page = await fetchPersonalityModelsPage(
+          dio,
+          query: query.value,
+          type: selectedType.value,
+          take: _pageSize,
+          offset: offset,
+        );
+        if (requestSeq.value != seq || !context.mounted) return;
+        items.value = reset ? page.items : [...items.value, ...page.items];
+        total.value = page.total;
+        error.value = null;
+      } catch (e) {
+        if (requestSeq.value != seq || !context.mounted) return;
+        error.value = e;
+      } finally {
+        if (requestSeq.value == seq && context.mounted) {
+          loading.value = false;
+          loadingMore.value = false;
+        }
+      }
+    }
+
+    // Reload when the global model catalog refreshes (e.g. provider/BYOK changes).
+    ref.listen(personalityModelsProvider, (prev, next) {
+      if (prev != null && next.hasValue && !next.isLoading) {
+        loadPage(reset: true);
+      }
+    });
+
+    useEffect(() {
+      loadPage(reset: true);
+      return null;
+    }, [query.value, selectedType.value]);
+
+    const typeFilters = <(String, String)>[
+      ('', 'modelFilterAll'),
+      ('chat', 'modelFilterChat'),
+      ('embedding', 'modelFilterEmbedding'),
+      ('image', 'modelFilterImage'),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: SolSpace.md,
+      children: [
+        TextField(
+          controller: searchController,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Symbols.search_rounded, size: 20),
+            hintText: 'searchModelsHint'.tr(),
+            suffixIcon: searchText.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'clear'.tr(),
+                    icon: const Icon(Symbols.close_rounded, size: 18),
+                    onPressed: () {
+                      searchController.clear();
+                      query.value = '';
+                    },
+                  ),
+            isDense: true,
+          ),
+          textInputAction: TextInputAction.search,
+          onSubmitted: (value) => query.value = value.trim(),
+          onChanged: (value) {
+            if (value.trim().isEmpty && query.value.isNotEmpty) {
+              query.value = '';
+            }
+          },
+        ),
+        Wrap(
+          spacing: SolSpace.xs,
+          runSpacing: SolSpace.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final (value, labelKey) in typeFilters)
+              ChoiceChip(
+                label: Text(labelKey.tr()),
+                selected: selectedType.value == value,
+                onSelected: (_) => selectedType.value = value,
+              ),
+            if (!loading.value && error.value == null)
+              Padding(
+                padding: const EdgeInsets.only(left: SolSpace.xs),
+                child: Text(
+                  'modelsCount'.tr(
+                    namedArgs: {
+                      'shown': '${items.value.length}',
+                      'total': '${total.value}',
+                    },
+                  ),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (loading.value)
+          const _ResponseLoading()
+        else if (error.value != null && items.value.isEmpty)
+          _ResponseError(
+            error: error.value!,
+            onRetry: () => loadPage(reset: true),
+          )
+        else if (items.value.isEmpty)
+          _EmptyNote()
+        else ...[
+          Column(
+            spacing: SolSpace.sm,
+            children: [
+              for (final m in items.value) _ModelCard(model: m),
+            ],
+          ),
+          if (items.value.length < total.value)
+            Center(
+              child: FilledButton.tonal(
+                onPressed: loadingMore.value
+                    ? null
+                    : () => loadPage(reset: false),
+                child: loadingMore.value
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text('loadMore'.tr()),
+              ),
+            ),
+        ],
+      ],
     );
   }
 }
@@ -839,86 +1064,127 @@ class _AgentCard extends ConsumerWidget {
       }
     }
 
+    final subtitleParts = <String>[
+      if (agent.resolvedDefaultModel != null) agent.resolvedDefaultModel!,
+      if (agent.description != null && agent.description!.isNotEmpty)
+        agent.description!,
+    ];
+
     return Card(
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(SolSpace.card),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: SolSpace.md,
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        initiallyExpanded: false,
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: const EdgeInsets.symmetric(
+          horizontal: SolSpace.md,
+          vertical: SolSpace.xxs,
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(
+          SolSpace.md,
+          0,
+          SolSpace.md,
+          SolSpace.md,
+        ),
+        leading: Icon(
+          agent.enabled ? Symbols.check_circle : Symbols.cancel,
+          size: 18,
+          color: agent.enabled
+              ? theme.colorScheme.primary
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+        title: Row(
           children: [
-            Row(
-              children: [
-                Icon(
-                  agent.enabled ? Symbols.check_circle : Symbols.cancel,
-                  color: agent.enabled
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
+            Expanded(
+              child: Text(
+                agent.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
                 ),
-                const Gap(8),
-                Expanded(
-                  child: Text(agent.name, style: theme.textTheme.titleMedium),
-                ),
-                if (agent.isUserOwned) ...[
-                  IconButton(
-                    tooltip: 'editAgent'.tr(),
-                    onPressed: edit,
-                    icon: const Icon(Symbols.edit_rounded, size: 18),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  IconButton(
-                    tooltip: 'delete'.tr(),
-                    onPressed: remove,
-                    icon: const Icon(Symbols.delete_outline_rounded, size: 18),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: SolSpace.sm + SolSpace.xxs,
-                    vertical: SolSpace.xxs + 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: agent.enabled
-                        ? theme.colorScheme.primaryContainer
-                        : theme.colorScheme.secondaryContainer,
-                    borderRadius: SolRadius.pillRadius,
-                  ),
-                  child: Text(
-                    agent.enabled ? 'enabled'.tr() : 'disabled'.tr(),
-                    style: theme.textTheme.labelSmall,
-                  ),
-                ),
-              ],
-            ),
-            if (agent.description != null && agent.description!.isNotEmpty)
-              Text(agent.description!, style: theme.textTheme.bodySmall),
-            if (agent.resolvedDefaultModel != null)
-              _KeyValue('modelLabel'.tr(), agent.resolvedDefaultModel!),
-            if (agent.abilities.isNotEmpty)
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final ab in agent.abilities)
-                    Chip(
-                      visualDensity: VisualDensity.compact,
-                      label: Text(ab),
-                      labelStyle: theme.textTheme.labelSmall,
-                    ),
-                ],
               ),
-            Row(
-              children: [
-                TextButton.icon(
-                  onPressed: openMemories,
-                  icon: const Icon(Symbols.psychology_rounded, size: 18),
-                  label: Text('memories'.tr()),
-                ),
-              ],
+            ),
+            const Gap(SolSpace.xs),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: SolSpace.sm,
+                vertical: 2,
+              ),
+              decoration: BoxDecoration(
+                color: agent.enabled
+                    ? theme.colorScheme.primaryContainer
+                    : theme.colorScheme.secondaryContainer,
+                borderRadius: SolRadius.pillRadius,
+              ),
+              child: Text(
+                agent.enabled ? 'enabled'.tr() : 'disabled'.tr(),
+                style: theme.textTheme.labelSmall,
+              ),
             ),
           ],
         ),
+        subtitle: subtitleParts.isEmpty
+            ? null
+            : Text(
+                subtitleParts.join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: SolSpace.sm,
+            children: [
+              if (agent.description != null && agent.description!.isNotEmpty)
+                Text(agent.description!, style: theme.textTheme.bodySmall),
+              if (agent.resolvedDefaultModel != null)
+                _KeyValue('modelLabel'.tr(), agent.resolvedDefaultModel!),
+              if (agent.abilities.isNotEmpty)
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final ab in agent.abilities)
+                      Chip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(ab),
+                        labelStyle: theme.textTheme.labelSmall,
+                      ),
+                  ],
+                ),
+              Wrap(
+                spacing: SolSpace.xs,
+                runSpacing: SolSpace.xs,
+                children: [
+                  TextButton.icon(
+                    onPressed: openMemories,
+                    icon: const Icon(Symbols.psychology_rounded, size: 18),
+                    label: Text('memories'.tr()),
+                  ),
+                  if (agent.isUserOwned) ...[
+                    TextButton.icon(
+                      onPressed: edit,
+                      icon: const Icon(Symbols.edit_rounded, size: 18),
+                      label: Text('editAgent'.tr()),
+                    ),
+                    TextButton.icon(
+                      onPressed: remove,
+                      icon: const Icon(Symbols.delete_outline_rounded, size: 18),
+                      label: Text('delete'.tr()),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -928,35 +1194,94 @@ class _ModelCard extends StatelessWidget {
   final SnPersonalityModel model;
   const _ModelCard({required this.model});
 
+  static String _formatContext(int tokens) {
+    if (tokens >= 1000000) {
+      final m = tokens / 1000000;
+      return '${m == m.roundToDouble() ? m.toInt() : m.toStringAsFixed(1)}M ctx';
+    }
+    if (tokens >= 1000) {
+      final k = tokens / 1000;
+      return '${k == k.roundToDouble() ? k.toInt() : k.toStringAsFixed(0)}K ctx';
+    }
+    return '$tokens ctx';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pricing = model.pricing;
+    final summaryParts = <String>[
+      model.provider,
+      if (model.type != null && model.type!.isNotEmpty) model.type!,
+      if (model.contextWindow != null) _formatContext(model.contextWindow!),
+    ];
     return Card(
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(SolSpace.card),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: SolSpace.sm,
-          children: [
-            Text(model.name, style: theme.textTheme.titleMedium),
-            _KeyValue('provider'.tr(), model.provider),
-            if (model.type != null) _KeyValue('type'.tr(), model.type!),
-            if (model.modalities.isNotEmpty)
-              _KeyValue('modalities'.tr(), model.modalities.join(', ')),
-            if (pricing != null)
-              _KeyValue(
-                'pricing'.tr(),
-                '${pricing.input ?? '?'} / ${pricing.output ?? '?'}'
-                ' (${_localizeCurrency(pricing.currency ?? 'USD')})',
-                trailing: Text(
-                  'per1kTokens'.tr(),
-                  style: theme.textTheme.labelSmall,
-                ),
-              ),
-          ],
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        initiallyExpanded: false,
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: const EdgeInsets.symmetric(
+          horizontal: SolSpace.md,
+          vertical: SolSpace.xxs,
         ),
+        childrenPadding: const EdgeInsets.fromLTRB(
+          SolSpace.md,
+          0,
+          SolSpace.md,
+          SolSpace.md,
+        ),
+        title: Text(
+          model.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          summaryParts.join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: SolSpace.xs,
+            children: [
+              _KeyValue('provider'.tr(), model.provider),
+              if (model.type != null) _KeyValue('type'.tr(), model.type!),
+              if (model.modalities.isNotEmpty)
+                _KeyValue('modalities'.tr(), model.modalities.join(', ')),
+              if (model.contextWindow != null)
+                _KeyValue(
+                  'providerContextWindow'.tr(),
+                  '${model.contextWindow}',
+                ),
+              if (model.maxCompletionTokens != null)
+                _KeyValue(
+                  'providerMaxTokens'.tr(),
+                  '${model.maxCompletionTokens}',
+                ),
+              if (pricing != null)
+                _KeyValue(
+                  'pricing'.tr(),
+                  '${pricing.input ?? '?'} / ${pricing.output ?? '?'}'
+                  ' (${_localizeCurrency(pricing.currency ?? 'USD')})',
+                  trailing: Text(
+                    'per1kTokens'.tr(),
+                    style: theme.textTheme.labelSmall,
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -981,46 +1306,125 @@ class AiConsoleBillingTab extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final billing = ref.watch(personalityBillingProvider);
     final quotaController = useTextEditingController();
-    final quotaInitialized = useState(false);
+    final quotaInitialized = useRef(false);
     // Rebuilds on every keystroke, so the Save button follows what is typed
     // without a second listener.
     final quotaText = useValueListenable(quotaController).text.trim();
+    final loadedBilling = billing.value;
+    useEffect(() {
+      if (loadedBilling != null && !quotaInitialized.value) {
+        quotaInitialized.value = true;
+        quotaController.text = loadedBilling.spendingQuota ?? '0';
+      }
+      return null;
+    }, [loadedBilling]);
 
-    return billing.when(
-      data: (b) {
-        if (!quotaInitialized.value) {
-          quotaController.text = b.spendingQuota ?? '0';
-          quotaInitialized.value = true;
-        }
-        final savedQuota = (b.spendingQuota ?? '0').trim();
-        return ScrollEdgeFade(
-          builder: (context, controller) => SingleChildScrollView(
-            controller: controller,
-            padding: const EdgeInsets.all(SolSpace.xl),
-            child: Column(
-              spacing: SolSpace.xl,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _BillingStandingCard(
-                  blacklisted: b.blacklisted,
-                  onSettle: () => _settle(context, ref),
-                ),
-                _SpendingQuotaCard(
-                  controller: quotaController,
-                  canSave: quotaText.isNotEmpty && quotaText != savedQuota,
-                  onSave: () => _saveQuota(context, ref, quotaText),
-                ),
-                _MeteredUsageCard(usage: b.usage),
-              ],
+    final days = useState<int>(7);
+    final granularity = useState<String>('day');
+    final filterKey = useState<String?>(null);
+    final filterValue = useState<String?>(null);
+    final windowQuery = SnLedgerQuery(days: days.value);
+    final listQuery = SnLedgerQuery(
+      days: days.value,
+      key: filterKey.value,
+      value: filterValue.value,
+    );
+    final timeseriesQuery = SnBillingTimeseriesQuery(
+      days: days.value,
+      granularity: granularity.value,
+      key: filterKey.value,
+      value: filterValue.value,
+    );
+    final summary = ref.watch(personalityLedgerSummaryProvider(windowQuery));
+    final timeseries = ref.watch(billingTimeseriesProvider(timeseriesQuery));
+    final ledger = ref.watch(personalityBillingLedgerProvider(listQuery));
+
+    return ScrollEdgeFade(
+      builder: (context, controller) => SingleChildScrollView(
+        controller: controller,
+        padding: const EdgeInsets.all(SolSpace.xl),
+        child: Column(
+          spacing: SolSpace.xl,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            billing.when(
+              data: (b) {
+                final savedQuota = (b.spendingQuota ?? '0').trim();
+                return Column(
+                  spacing: SolSpace.xl,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _BillingStandingCard(
+                      blacklisted: b.blacklisted,
+                      onSettle: () => _settle(context, ref),
+                    ),
+                    _SpendingQuotaCard(
+                      controller: quotaController,
+                      canSave: quotaText.isNotEmpty && quotaText != savedQuota,
+                      onSave: () => _saveQuota(context, ref, quotaText),
+                    ),
+                    _MeteredUsageCard(usage: b.usage),
+                  ],
+                );
+              },
+              error: (e, _) => _ResponseError(
+                error: e,
+                onRetry: () => ref.invalidate(personalityBillingProvider),
+              ),
+              loading: () => const _ResponseLoading(),
             ),
-          ),
-        );
-      },
-      error: (e, _) => _ResponseError(
-        error: e,
-        onRetry: () => ref.invalidate(personalityBillingProvider),
+            _SectionTitle('spend'.tr()),
+            _SpendControls(
+              query: listQuery,
+              onWindow: (value) => days.value = value,
+              onClear: () {
+                filterKey.value = null;
+                filterValue.value = null;
+              },
+            ),
+            summary.when(
+              data: (value) => _SpendBreakdown(
+                summary: value,
+                onFilter: (key, value) {
+                  filterKey.value = key;
+                  filterValue.value = value;
+                },
+              ),
+              error: (e, _) => _ResponseError(
+                error: e,
+                onRetry: () => ref.invalidate(
+                  personalityLedgerSummaryProvider(windowQuery),
+                ),
+              ),
+              loading: () => const _ResponseLoading(),
+            ),
+            _SectionTitle('spendTrend'.tr()),
+            timeseries.when(
+              data: (series) => _SpendTrendCard(
+                series: series,
+                granularity: granularity.value,
+                onGranularity: (value) => granularity.value = value,
+              ),
+              error: (e, _) => _ResponseError(
+                error: e,
+                onRetry: () =>
+                    ref.invalidate(billingTimeseriesProvider(timeseriesQuery)),
+              ),
+              loading: () => const _ResponseLoading(),
+            ),
+            _SectionTitle('recentCharges'.tr()),
+            ledger.when(
+              data: (entries) => _LedgerCard(entries: entries),
+              error: (e, _) => _ResponseError(
+                error: e,
+                onRetry: () =>
+                    ref.invalidate(personalityBillingLedgerProvider(listQuery)),
+              ),
+              loading: () => const _ResponseLoading(),
+            ),
+          ],
+        ),
       ),
-      loading: () => const _ResponseLoading(),
     );
   }
 
@@ -1300,107 +1704,10 @@ class _UsageRow extends StatelessWidget {
   }
 }
 
-/// The account's spending, as a receipt: what the companion consumed, which
-/// call consumed it, and where that call came from.
-///
-/// The breakdown rows are the filter. Tapping a device, an endpoint or an
-/// action narrows the charge list to it, so finding "what spent my golds" never
-/// means filling in a form — and because the breakdown is not narrowed with the
-/// list, the overview stays whole while the reader drills down.
-class AiConsoleUsageTab extends HookConsumerWidget {
-  const AiConsoleUsageTab({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final days = useState<int>(7);
-    final granularity = useState<String>('day');
-    final filterKey = useState<String?>(null);
-    final filterValue = useState<String?>(null);
-    final windowQuery = SnLedgerQuery(days: days.value);
-    final listQuery = SnLedgerQuery(
-      days: days.value,
-      key: filterKey.value,
-      value: filterValue.value,
-    );
-    final timeseriesQuery = SnBillingTimeseriesQuery(
-      days: days.value,
-      granularity: granularity.value,
-      key: filterKey.value,
-      value: filterValue.value,
-    );
-    final summary = ref.watch(personalityLedgerSummaryProvider(windowQuery));
-    final timeseries = ref.watch(billingTimeseriesProvider(timeseriesQuery));
-    final ledger = ref.watch(personalityBillingLedgerProvider(listQuery));
-
-    return ScrollEdgeFade(
-      builder: (context, controller) => SingleChildScrollView(
-        controller: controller,
-        padding: const EdgeInsets.all(SolSpace.xl),
-        child: Column(
-          spacing: SolSpace.xl,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _SectionTitle('searchProvider'.tr()),
-            const _SearchProviderCard(),
-            _SectionTitle('spend'.tr()),
-            _SpendControls(
-              query: listQuery,
-              onWindow: (value) => days.value = value,
-              onClear: () {
-                filterKey.value = null;
-                filterValue.value = null;
-              },
-            ),
-            summary.when(
-              data: (value) => _SpendBreakdown(
-                summary: value,
-                onFilter: (key, value) {
-                  filterKey.value = key;
-                  filterValue.value = value;
-                },
-              ),
-              error: (e, _) => _ResponseError(
-                error: e,
-                onRetry: () => ref.invalidate(
-                  personalityLedgerSummaryProvider(windowQuery),
-                ),
-              ),
-              loading: () => const _ResponseLoading(),
-            ),
-            _SectionTitle('spendTrend'.tr()),
-            timeseries.when(
-              data: (series) => _SpendTrendCard(
-                series: series,
-                granularity: granularity.value,
-                onGranularity: (value) => granularity.value = value,
-              ),
-              error: (e, _) => _ResponseError(
-                error: e,
-                onRetry: () =>
-                    ref.invalidate(billingTimeseriesProvider(timeseriesQuery)),
-              ),
-              loading: () => const _ResponseLoading(),
-            ),
-            _SectionTitle('recentCharges'.tr()),
-            ledger.when(
-              data: (entries) => _LedgerCard(entries: entries),
-              error: (e, _) => _ResponseError(
-                error: e,
-                onRetry: () =>
-                    ref.invalidate(personalityBillingLedgerProvider(listQuery)),
-              ),
-              loading: () => const _ResponseLoading(),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Where the companion's searches run, and what each choice costs.
-class _SearchProviderCard extends ConsumerWidget {
-  const _SearchProviderCard();
+/// Where the companion's searches run, and what each choice costs — rendered as
+/// a compact dropdown in Settings → General.
+class SearchProviderCard extends ConsumerWidget {
+  const SearchProviderCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1413,33 +1720,53 @@ class _SearchProviderCard extends ConsumerWidget {
         padding: const EdgeInsets.all(SolSpace.card),
         child: Column(
           spacing: SolSpace.sm,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('whereSearchesRun'.tr(), style: theme.textTheme.titleSmall),
             Text(
               'onlyChosenEngineQueried'.tr(),
-              style: theme.textTheme.labelSmall,
-            ),
-            const Gap(4),
-            choice.when(
-              data: (value) => Column(
-                spacing: SolSpace.sm,
-                children: [
-                  _EngineRow(
-                    label: 'serverDefault'.tr(),
-                    detail: 'whicheverEngineFirst'.tr(),
-                    selected: value.preference.engine.isEmpty,
-                    onTap: () => _chooseEngine(context, ref, ''),
-                  ),
-                  for (final engine in value.catalog.engines)
-                    _EngineRow(
-                      label: engine.id,
-                      detail: _engineCost(engine, value.catalog.currency),
-                      selected: value.preference.engine == engine.id,
-                      onTap: () => _chooseEngine(context, ref, engine.id),
-                    ),
-                ],
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
+            ),
+            const Gap(2),
+            choice.when(
+              data: (value) {
+                final engineIds = [
+                  '',
+                  for (final engine in value.catalog.engines) engine.id,
+                ];
+                final selected = engineIds.contains(value.preference.engine)
+                    ? value.preference.engine
+                    : '';
+                return DropdownButtonFormField<String>(
+                  initialValue: selected,
+                  isExpanded: true,
+                  decoration: const InputDecoration(isDense: true),
+                  items: [
+                    DropdownMenuItem(
+                      value: '',
+                      child: Text(
+                        '${'serverDefault'.tr()} · ${'whicheverEngineFirst'.tr()}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    for (final engine in value.catalog.engines)
+                      DropdownMenuItem(
+                        value: engine.id,
+                        child: Text(
+                          _engineDropdownLabel(engine, value.catalog.currency),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (next) {
+                    if (next != null && next != selected) {
+                      _chooseEngine(context, ref, next);
+                    }
+                  },
+                );
+              },
               error: (e, _) => _ResponseError(
                 error: e,
                 onRetry: () => ref.invalidate(personalitySearchChoiceProvider),
@@ -1450,6 +1777,12 @@ class _SearchProviderCard extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  static String _engineDropdownLabel(SnWebSearchEngine engine, String currency) {
+    final cost = _engineCost(engine, currency);
+    if (cost.isEmpty) return engine.id;
+    return '${engine.id} · $cost';
   }
 
   Future<void> _chooseEngine(
@@ -1477,81 +1810,8 @@ class _SearchProviderCard extends ConsumerWidget {
   }
 }
 
-/// One engine, as a row of the choice. The radio is the whole row's target.
-class _EngineRow extends StatelessWidget {
-  const _EngineRow({
-    required this.label,
-    required this.detail,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final String detail;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
-    final muted = selected
-        ? scheme.onPrimaryContainer.withValues(alpha: 0.78)
-        : scheme.onSurfaceVariant;
-    return Material(
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainer,
-      borderRadius: BorderRadius.circular(SolRadius.md),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: SolSpace.md,
-            vertical: SolSpace.sm + SolSpace.xxs,
-          ),
-          child: Row(
-            children: [
-              Icon(
-                selected
-                    ? Symbols.radio_button_checked
-                    : Symbols.radio_button_unchecked,
-                size: 18,
-                color: selected ? scheme.onPrimaryContainer : muted,
-              ),
-              const Gap(10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontFamily: SnyaFonts.mono,
-                        color: foreground,
-                      ),
-                    ),
-                    if (detail.isNotEmpty)
-                      Text(
-                        detail,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: muted,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Cost over time for the selected window and filters, as bars over the
-/// server's chronological buckets. The granularity chips pick the bucket width
-/// the server aggregates by.
+/// Cost over time for the selected window and filters, rendered with `fl_chart`.
+/// The granularity chips pick the bucket width the server aggregates by.
 class _SpendTrendCard extends StatelessWidget {
   const _SpendTrendCard({
     required this.series,
@@ -1589,6 +1849,13 @@ class _SpendTrendCard extends StatelessWidget {
       if (index == 1) return scheme.secondary;
       return scheme.tertiary;
     }
+
+    final labelStep = buckets.length <= 6
+        ? 1
+        : (buckets.length / 6).ceil();
+    final rodWidth = buckets.length <= 8
+        ? 18.0
+        : (buckets.length <= 16 ? 12.0 : 8.0);
 
     return Card(
       margin: EdgeInsets.zero,
@@ -1656,23 +1923,119 @@ class _SpendTrendCard extends StatelessWidget {
               )
             else
               SizedBox(
-                height: 140,
-                child: ScrollEdgeFade(
-                  axis: Axis.horizontal,
-                  extent: SolSpace.lg,
-                  builder: (context, controller) => SingleChildScrollView(
-                    controller: controller,
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      spacing: SolSpace.sm,
-                      children: [
-                        for (final bucket in buckets)
-                          _TrendBar(
-                            bucket: bucket,
-                            granularity: series.granularity,
-                            maxValue: maxValue,
-                            color: barColor(bucket.currency),
+                height: 180,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: SolSpace.sm, right: SolSpace.xs),
+                  child: BarChart(
+                    BarChartData(
+                      maxY: maxValue <= 0 ? 1 : maxValue * 1.18,
+                      alignment: BarChartAlignment.spaceAround,
+                      gridData: FlGridData(
+                        show: true,
+                        drawVerticalLine: false,
+                        getDrawingHorizontalLine: (_) => FlLine(
+                          color: scheme.outlineVariant.withValues(alpha: 0.35),
+                          strokeWidth: 1,
+                          dashArray: const [4, 4],
+                        ),
+                      ),
+                      borderData: FlBorderData(show: false),
+                      barTouchData: BarTouchData(
+                        enabled: true,
+                        touchTooltipData: BarTouchTooltipData(
+                          getTooltipColor: (_) => scheme.inverseSurface,
+                          tooltipPadding: const EdgeInsets.symmetric(
+                            horizontal: SolSpace.sm,
+                            vertical: SolSpace.xs,
+                          ),
+                          getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                            final bucket = buckets[group.x];
+                            final label = bucket.key.isEmpty
+                                ? _shortBucketLabel(
+                                    bucket.key,
+                                    series.granularity,
+                                  )
+                                : bucket.key;
+                            final amount =
+                                '${_formatAmount(bucket.amount)} ${_localizeCurrency(bucket.currency)}';
+                            return BarTooltipItem(
+                              '$label\n$amount',
+                              theme.textTheme.labelSmall!.copyWith(
+                                color: scheme.onInverseSurface,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      titlesData: FlTitlesData(
+                        topTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        rightTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false),
+                        ),
+                        leftTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 44,
+                            getTitlesWidget: (value, meta) {
+                              if (value == meta.max) {
+                                return const SizedBox.shrink();
+                              }
+                              return SideTitleWidget(
+                                meta: meta,
+                                child: Text(
+                                  _formatAmount(value.toStringAsFixed(2)),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 28,
+                            getTitlesWidget: (value, meta) {
+                              final idx = value.toInt();
+                              if (idx < 0 ||
+                                  idx >= buckets.length ||
+                                  (idx % labelStep != 0 &&
+                                      idx != buckets.length - 1)) {
+                                return const SizedBox.shrink();
+                              }
+                              return SideTitleWidget(
+                                meta: meta,
+                                child: Text(
+                                  _shortBucketLabel(
+                                    buckets[idx].key,
+                                    series.granularity,
+                                  ),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      barGroups: [
+                        for (var i = 0; i < buckets.length; i++)
+                          BarChartGroupData(
+                            x: i,
+                            barRods: [
+                              BarChartRodData(
+                                toY: double.tryParse(buckets[i].amount) ?? 0,
+                                color: barColor(buckets[i].currency),
+                                width: rodWidth,
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(SolRadius.xs),
+                                ),
+                              ),
+                            ],
                           ),
                       ],
                     ),
@@ -1681,57 +2044,6 @@ class _SpendTrendCard extends StatelessWidget {
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _TrendBar extends StatelessWidget {
-  const _TrendBar({
-    required this.bucket,
-    required this.granularity,
-    required this.maxValue,
-    required this.color,
-  });
-
-  final SnBillingTimeseriesBucket bucket;
-  final String granularity;
-  final double maxValue;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final value = double.tryParse(bucket.amount) ?? 0;
-    final barHeight = maxValue <= 0
-        ? 4.0
-        : ((value / maxValue) * 96).clamp(4.0, 96.0);
-    final label = _shortBucketLabel(bucket.key, granularity);
-    final amount =
-        '${_formatAmount(bucket.amount)} ${_localizeCurrency(bucket.currency)}';
-    return Tooltip(
-      message: '${bucket.key.isEmpty ? label : bucket.key}\n$amount',
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          Text(
-            _formatAmount(bucket.amount),
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const Gap(4),
-          Container(
-            width: 18,
-            height: barHeight,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(SolRadius.xs),
-            ),
-          ),
-          const Gap(4),
-          Text(label, style: theme.textTheme.labelSmall),
-        ],
       ),
     );
   }

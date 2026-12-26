@@ -186,49 +186,6 @@ class PersonalityCoreService {
     return '$base/files/${Uri.encodeComponent(fileId)}';
   }
 
-  /// Calls the OpenAI-compatible endpoint for one short pet reply.
-  Future<String> chat({
-    required String agentId,
-    required String prompt,
-    String baseUrl = productionBaseUrl,
-  }) async {
-    final requestClient = _decorate(client ?? http.Client());
-    try {
-      final response = await requestClient.post(
-        Uri.parse('${_root(baseUrl)}/v1/chat/completions'),
-        headers: {
-          ..._headers(await _requireToken()),
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({
-          'model': agentId,
-          'stream': false,
-          'server_tools': true,
-          'messages': [
-            {'role': 'user', 'content': prompt},
-          ],
-        }),
-      );
-      final body = _decode(response.body, 'chat');
-      _checkResponse(response.statusCode, body);
-      if (body is! Map) {
-        throw const PersonalityCoreException('Invalid chat response.');
-      }
-      final choices = body['choices'];
-      if (choices is! List || choices.isEmpty || choices.first is! Map) {
-        throw const PersonalityCoreException('Chat response has no choices.');
-      }
-      final message = (choices.first as Map)['message'];
-      final content = message is Map ? message['content'] : null;
-      if (content is! String || content.trim().isEmpty) {
-        throw const PersonalityCoreException('Chat response has no content.');
-      }
-      return content.trim();
-    } finally {
-      if (client == null) requestClient.close();
-    }
-  }
-
   Map<String, String> _headers(String accessToken) {
     return {'Authorization': 'Bearer ${accessToken.trim()}'};
   }
@@ -368,17 +325,3 @@ class _ProgressMultipartRequest extends http.MultipartRequest
   }
 }
 
-class PersonalityCoreConfig {
-  const PersonalityCoreConfig({required this.agentId});
-
-  factory PersonalityCoreConfig.fromEnvironment() {
-    return const PersonalityCoreConfig(
-      agentId: String.fromEnvironment(
-        'PERSONALITY_CORE_AGENT',
-        defaultValue: 'michan',
-      ),
-    );
-  }
-
-  final String agentId;
-}

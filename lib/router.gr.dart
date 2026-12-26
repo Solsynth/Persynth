@@ -43,22 +43,6 @@ class GateRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
-/// [PetPage]
-class PetRoute extends PageRouteInfo<void> {
-  const PetRoute({List<PageRouteInfo>? children})
-    : super(PetRoute.name, initialChildren: children);
-
-  static const String name = 'PetRoute';
-
-  static PageInfo page = PageInfo(
-    name,
-    builder: (data) {
-      return const PetPage();
-    },
-  );
-}
-
-/// generated route for
 /// [SettingsPage]
 class SettingsRoute extends PageRouteInfo<void> {
   const SettingsRoute({List<PageRouteInfo>? children})

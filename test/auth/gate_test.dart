@@ -111,7 +111,7 @@ Future<void> _pumpFrames(WidgetTester tester, [int frames = 10]) async {
   }
 }
 
-/// Pumps the app as it ships: [MyApp] with the real router, so the initial
+/// Pumps the app as it ships: [SnyaApp] with the real router, so the initial
 /// route and the hand-over off it are the ones under test. [storedAuth] is the
 /// session the launch finds; the test router cases below replace it instead.
 Future<void> _pumpRealApp(
@@ -136,7 +136,7 @@ Future<void> _pumpRealApp(
           path: 'assets/i18n',
           fallbackLocale: const Locale('en', 'US'),
           useFallbackTranslations: true,
-          child: MyApp(useDesktopFrame: false),
+          child: SnyaApp(useDesktopFrame: false),
         ),
       ),
     );

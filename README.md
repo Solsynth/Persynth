@@ -5,9 +5,7 @@ An Island-style Flutter desktop pet companion.
 ## Current scaffold
 
 - Material 3 configuration dashboard with responsive desktop rail and mobile navigation.
-- AutoRoute-powered home and floating-pet routes.
-- Configurable ASCII face parts (`0.0`, `0-0`, `0^0`, `0.o`, and similar combinations), persisted locally.
-- Personality Core chat integration using the OpenAI-compatible `/v1/chat/completions` endpoint.
+- AutoRoute-powered gate, conversation and settings routes.
 - Reasoning effort lives in the chat composer as a pill: `Low`, `Medium` or
   `High`, sent with every run as `reasoning_effort` and remembered across
   launches. No level lit is the model's own default — the run goes out without
@@ -17,9 +15,7 @@ An Island-style Flutter desktop pet companion.
   default; the untouched state leaves that field out and lets the agent
   decide. A level an older build stored under its own token still reads back
   as itself.
-- AI behavior harness lets Personality Core change mood, face, status, and animation through a validated JSON directive.
-- Programmatic simulation owns energy, affection, idle decay, and feed/play/rest reactions.
-- Pet chat accepts typed messages on every target and speech-to-text on Android, iOS, and web when available. A block pasted into the composer at least 1000 characters long becomes a text attachment instead of message text: it can be opened and edited in place until the turn is sent, and then travels with the run as a named text part — the companion reads it as a document, and nothing is uploaded to Solar Network drive.
+- Chat accepts typed messages on every target. A block pasted into the composer at least 1000 characters long becomes a text attachment instead of message text: it can be opened and edited in place until the turn is sent, and then travels with the run as a named text part — the companion reads it as a document, and nothing is uploaded to Solar Network drive.
 - A picked image becomes a tile on the composer immediately, showing the picture from this device while it goes up to Solar Network drive on a pool of three uploads of its own; the tile wears how far it has got, and the turn waits until every file has landed. A file whose upload failed stays on the strip with its reason: tap the tile to send it again, or remove it — removing aborts the upload mid-flight. Nothing is ever dropped from a message silently, and a turn carrying only an image needs no text at all.
 - The composer's attach button offers the account's own drive as well as the device: a file uploaded for an earlier message is linked by the id it already has, searched by name in a sheet that lists the drive's images newest first, or pasted as an id when the listing does not show it. Nothing is uploaded again, so a file from months ago costs one tap and no traffic.
 - A sent image keeps its picture: the turn draws the file on this device while it is still there, and the drive's own copy — fetched with the account token — for a linked file or a thread replayed from the server, so a preview never falls back to a placeholder as the message leaves the composer.
@@ -27,13 +23,10 @@ An Island-style Flutter desktop pet companion.
 - Whether the companion can read an image is the model's to say, not the app's: `GET /persona/models` lists which models take image input. The agent here runs DeepSeek's Flash line, which reads images natively, so a picked picture reaches the model itself rather than a description of one — as long as the server knows that (Personality Core resolves it from the model's declared modalities, a provider flag, or its built-in knowledge of well-known multimodal models).
 - Solar Network OAuth with PKCE, secure token storage, refresh, and sign-out,
   behind a sign-in gate the app opens on.
-- Desktop-only multi-window support through `desktop_multi_window`.
 - MCP servers the user connects from settings, each an on-demand plugin whose
   tools the companion can load; tokens stay in the keychain, desktop and mobile
   only.
 - Desktop window chrome from `island_ui_foundation` and `window_manager`.
-
-Mobile builds use the regular single-window Flutter app shell.
 
 The app opens on its gate (`lib/gate/gate_page.dart`): the Solar Network
 sign-in is the front door, and the conversation is only reachable from it, so a
@@ -167,13 +160,11 @@ with the OAuth **device flow** instead. It shows a code, opens
 also means a web sign-in works from any origin, including a dev server on a
 random port.
 
-If the registered OAuth client or Personality Core agent differs from the
-defaults, configure them at build/run time:
+If the registered OAuth client differs from the default, configure it at
+build/run time:
 
 ```sh
-flutter run \
-  --dart-define=SOLAR_OAUTH_CLIENT_ID=persona \
-  --dart-define=PERSONALITY_CORE_AGENT=agent
+flutter run --dart-define=SOLAR_OAUTH_CLIENT_ID=persona
 ```
 
 ## Plugins

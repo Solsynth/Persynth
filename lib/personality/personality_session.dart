@@ -17,4 +17,5 @@ void invalidatePersonalitySession(WidgetRef ref) {
   ref.invalidate(insightChatControllerProvider);
   ref.invalidate(solarOAuthStatusProvider);
   ref.invalidate(toolApprovalPreferenceProvider);
+  ref.invalidate(connectorStatusesProvider);
 }

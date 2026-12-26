@@ -37,3 +37,9 @@ final toolApprovalPreferenceProvider =
     FutureProvider.autoDispose<SnToolApprovalPreference>((ref) {
       return ref.watch(personalityApiProvider).toolApprovalPreference();
     });
+
+/// Connection status of external service connectors (e.g. GitHub).
+final connectorStatusesProvider =
+    FutureProvider.autoDispose<List<SnConnectorStatus>>((ref) {
+      return ref.watch(personalityApiProvider).listConnectorStatuses();
+    });

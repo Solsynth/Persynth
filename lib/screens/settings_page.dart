@@ -17,6 +17,7 @@ import 'package:snya/plugins/mcp_servers_section.dart';
 import 'package:snya/plugins/plugin.dart';
 import 'package:snya/plugins/plugin_registry.dart';
 import 'package:snya/screens/ai_console_tabs.dart';
+import 'package:snya/screens/connectors_card.dart';
 import 'package:snya/screens/knowledge_tab.dart';
 import 'package:snya/screens/notification_preferences_card.dart';
 import 'package:snya/screens/personalization_card.dart';
@@ -53,7 +54,7 @@ class SettingsPage extends HookConsumerWidget {
     final tabBarScroll = useMemoized(() => TabBarScrollController());
     useEffect(() => tabBarScroll.dispose, [tabBarScroll]);
     return DefaultTabController(
-      length: 7,
+      length: 6,
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
@@ -108,7 +109,6 @@ class SettingsPage extends HookConsumerWidget {
                             'knowledge'.tr(),
                           ),
                           _SettingsTab(Symbols.receipt_long, 'billing'.tr()),
-                          _SettingsTab(Symbols.query_stats, 'usage'.tr()),
                           _SettingsTab(Symbols.key, 'credentials'.tr()),
                           _SettingsTab(Symbols.hub_rounded, 'providers'.tr()),
                         ],
@@ -129,7 +129,6 @@ class SettingsPage extends HookConsumerWidget {
                 AiConsoleCatalogTab(),
                 KnowledgeTab(),
                 AiConsoleBillingTab(),
-                AiConsoleUsageTab(),
                 AiConsoleCredentialsTab(),
                 AiConsoleProvidersTab(),
               ],
@@ -323,6 +322,14 @@ class _GeneralSettingsTab extends HookConsumerWidget {
             const SizedBox(height: SolSpace.section),
             _SectionHeader('serverTools'.tr()),
             const ServerToolsCard(),
+            if (authState.user != null) ...[
+              const SizedBox(height: SolSpace.section),
+              _SectionHeader('externalConnectors'.tr()),
+              const ConnectorsCard(),
+              const SizedBox(height: SolSpace.section),
+              _SectionHeader('searchProvider'.tr()),
+              const SearchProviderCard(),
+            ],
             const SizedBox(height: SolSpace.section),
             _SectionHeader('language'.tr()),
             const _LanguageSection(),

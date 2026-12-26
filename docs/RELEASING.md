@@ -97,7 +97,6 @@ so both plists declare the keys:
 | Referenced API | Compiling plugin | Keys in both plists |
 | --- | --- | --- |
 | Photos | `gal`, reached through `solar_network_foundation`'s drive Save to Gallery (album save, iOS-only at runtime) | `NSPhotoLibraryUsageDescription`, `NSPhotoLibraryAddUsageDescription` |
-| Microphone, speech recognition | `speech_to_text`, whose voice input is iOS and Android only | `NSMicrophoneUsageDescription`, `NSSpeechRecognitionUsageDescription` |
 
 A Socommon bump can pull a new plugin in underneath the app and reintroduce the
 rejection — `gal` arrived with the `solar_network_foundation` ref this document
