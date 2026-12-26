@@ -594,7 +594,12 @@ void main() {
                     agent: const SnPersonalityAgent(
                       id: 'usr_1',
                       name: 'Mochi',
-                      abilities: ['humanizer', 'autonomous', 'notify'],
+                      abilities: [
+                        'humanizer',
+                        'auto_chat',
+                        'knowledge',
+                        'notify',
+                      ],
                       enabled: true,
                       ownerAccountId: 'acct-1',
                       source: 'user',
@@ -616,7 +621,7 @@ void main() {
     expect(find.text('notify'), findsOneWidget);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(api.patch?['abilities'], ['autonomous', 'humanizer', 'notify']);
+    expect(api.patch?['abilities'], ['humanizer', 'notify', 'knowledge']);
   });
 
   testWidgets('personalization card saves the consent toggle', (tester) async {

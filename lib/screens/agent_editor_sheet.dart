@@ -11,7 +11,7 @@ import 'package:snya/theme/app_theme.dart';
 import 'package:snya/widgets/app_sheet.dart';
 
 /// Abilities a user-owned agent can be granted from this client. Server-side
-/// `chat` and `solar_network` remain admin-managed.
+/// `solar_network`, `auto_chat`, and `auto_post` remain admin-managed.
 const _userAbilities = <String>[
   'memory',
   'mood',
@@ -21,11 +21,16 @@ const _userAbilities = <String>[
   'tasks',
   'compute',
   'notify',
+  'knowledge',
 ];
 
 /// Abilities only admins may set; a user save leaves these out rather than
 /// sending a rejected value back to the server.
-const _adminManagedAbilities = <String>{'chat', 'solar_network'};
+const _adminManagedAbilities = <String>{
+  'solar_network',
+  'auto_chat',
+  'auto_post',
+};
 
 /// Server skills an account can preset on an agent. The server still filters
 /// by abilities/perks at run time.
@@ -33,12 +38,14 @@ const _configurableSkills = <String>[
   'memory',
   'tasks',
   'web_search',
-  'compute',
   'knowledge',
+  'compute',
   'web_fetch',
   'solar_network',
   'image',
   'github',
+  'auto_chat',
+  'auto_post',
 ];
 
 /// Legacy per-feature Solar Network skills folded into `solar_network`.

@@ -20,6 +20,8 @@ const List<String> _kWriteServerSkills = [
   'image',
   'github',
   'compute',
+  'auto_chat',
+  'auto_post',
 ];
 
 /// Controls for server-side Solar Network tools: OAuth account authorization
@@ -281,5 +283,7 @@ String _skillLabel(String skill) => switch (skill) {
   'image' => 'serverSkillImage'.tr(),
   'github' => 'serverSkillGithub'.tr(),
   'compute' => 'serverSkillCompute'.tr(),
+  'auto_chat' => 'serverSkillAutoChat'.tr(),
+  'auto_post' => 'serverSkillAutoPost'.tr(),
   _ => skill,
 };

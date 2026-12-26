@@ -30,9 +30,7 @@ void main() {
           ),
         ],
         child: const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(child: ServerToolsCard()),
-          ),
+          home: Scaffold(body: SingleChildScrollView(child: ServerToolsCard())),
         ),
       ),
     );
@@ -49,6 +47,8 @@ void main() {
     expect(find.text('serverSkillImage'), findsOneWidget);
     expect(find.text('serverSkillGithub'), findsOneWidget);
     expect(find.text('serverSkillCompute'), findsOneWidget);
+    expect(find.text('serverSkillAutoChat'), findsOneWidget);
+    expect(find.text('serverSkillAutoPost'), findsOneWidget);
   });
 
   testWidgets('ServerToolsCard renders reconnect when OAuth needs reauth', (
@@ -69,9 +69,7 @@ void main() {
           ),
         ],
         child: const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(child: ServerToolsCard()),
-          ),
+          home: Scaffold(body: SingleChildScrollView(child: ServerToolsCard())),
         ),
       ),
     );
