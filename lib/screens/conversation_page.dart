@@ -1623,7 +1623,7 @@ class _InsightThread extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Padding(
                     padding: const EdgeInsets.only(
-                      left: _kBotAvatarSize + _kBotAvatarGap,
+                      left: _kBotAvatarGap,
                       top: SolSpace.xs,
                       bottom: SolSpace.xs,
                     ),
@@ -2174,9 +2174,7 @@ class _AssistantBubble extends StatelessWidget {
                 ),
                 if (showFooter)
                   Padding(
-                    padding: const EdgeInsets.only(
-                      top: SolSpace.xs,
-                    ),
+                    padding: const EdgeInsets.only(top: SolSpace.xs),
                     child: runUsage != null
                         ? _TurnUsageFooter(
                             usage: runUsage,
@@ -3866,7 +3864,9 @@ class _RunSettingsSheet extends HookConsumerWidget {
     final modelsAsync = ref.watch(personalityModelsProvider);
     final selected = ref.watch(modelSettingProvider);
     final searchController = useTextEditingController();
-    final filterQuery = useValueListenable(searchController).text.trim().toLowerCase();
+    final filterQuery = useValueListenable(
+      searchController,
+    ).text.trim().toLowerCase();
     final allModels = modelsAsync.value ?? const <SnPersonalityModel>[];
     final models = filterQuery.isEmpty
         ? allModels
