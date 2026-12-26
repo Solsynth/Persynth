@@ -1736,39 +1736,29 @@ String _formatClock(DateTime time) {
   return '${local.month}/${local.day} $hm';
 }
 
-/// Corner geometry of a messenger bubble: free corners keep the radius, the
-/// corners where consecutive bubbles of one sender meet square off so the run
-/// reads as one connected unit. The user's side mirrors the assistant's.
+/// Corner geometry of the user's message bubble, mirroring Solian's
+/// `MessageBubbleShape` onto the right side of the timeline: free corners keep
+/// the radius, and the corners where consecutive bubbles of one sender meet
+/// square off so the run reads as one connected unit.
 class _ChatBubbleShape {
   const _ChatBubbleShape({
-    required this.alignRight,
     this.connectsAbove = false,
     this.connectsBelow = false,
   });
 
   static const double _radius = SolRadius.md;
 
-  final bool alignRight;
   final bool connectsAbove;
   final bool connectsBelow;
 
   BorderRadius get borderRadius {
     final free = Radius.circular(_radius);
-    final above = Radius.circular(connectsAbove ? 0 : _radius);
-    final below = Radius.circular(connectsBelow ? 0 : _radius);
-    return alignRight
-        ? BorderRadius.only(
-            topLeft: free,
-            bottomLeft: free,
-            topRight: above,
-            bottomRight: below,
-          )
-        : BorderRadius.only(
-            topLeft: above,
-            bottomLeft: below,
-            topRight: free,
-            bottomRight: free,
-          );
+    return BorderRadius.only(
+      topLeft: free,
+      bottomLeft: free,
+      topRight: Radius.circular(connectsAbove ? 0 : _radius),
+      bottomRight: Radius.circular(connectsBelow ? 0 : _radius),
+    );
   }
 }
 
@@ -1974,7 +1964,7 @@ void _openAttachmentLightbox(
   showMediaLightbox(context, items: items, initialIndex: index);
 }
 
-/// User turn, styled like the chat room's own bubbles.
+/// User turn, rendered like an outgoing message bubble from Solian's chat.
 class _UserBubble extends ConsumerWidget {
   const _UserBubble({
     required this.bubble,
@@ -1987,6 +1977,11 @@ class _UserBubble extends ConsumerWidget {
   /// uses, so a picture looks the same before and after it is sent.
   static const double _sentImageSize = 96;
 
+  /// Solian's message rhythm: bubbles in a sender group sit 1px apart, while
+  /// the group itself gets 5px of air on both sides.
+  static const double _groupGap = 1;
+  static const double _groupOuterGap = 5;
+
   final InsightBubble bubble;
   final bool startsGroup;
   final bool endsGroup;
@@ -1994,21 +1989,25 @@ class _UserBubble extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final textColor = scheme.onPrimaryContainer;
     final shape = _ChatBubbleShape(
-      alignRight: true,
       connectsAbove: !startsGroup,
       connectsBelow: !endsGroup,
+    );
+    final bodyStyle = theme.textTheme.bodyMedium?.copyWith(
+      height: 1.45,
+      color: textColor,
     );
     final bubbleCard = Material(
       color: scheme.primaryContainer.withValues(alpha: 0.72),
       shape: RoundedRectangleBorder(borderRadius: shape.borderRadius),
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: SolSpace.lg,
-          vertical: SolSpace.md,
-        ),
+        // Solian's bubble inset: the body is the message, so it sits close to
+        // the container's edge.
+        padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           mainAxisSize: MainAxisSize.min,
@@ -2054,14 +2053,7 @@ class _UserBubble extends ConsumerWidget {
                 padding: EdgeInsets.only(
                   top: bubble.attachments.isEmpty ? 0 : SolSpace.sm,
                 ),
-                child: Text(
-                  bubble.text,
-                  style: TextStyle(
-                    color: scheme.onPrimaryContainer,
-                    fontSize: 14,
-                    height: 1.45,
-                  ),
-                ),
+                child: Text(bubble.text, style: bodyStyle),
               ),
           ],
         ),
@@ -2084,8 +2076,8 @@ class _UserBubble extends ConsumerWidget {
         : bubbleCard;
     return Padding(
       padding: EdgeInsets.only(
-        top: startsGroup ? SolSpace.sm : 2,
-        bottom: endsGroup ? SolSpace.sm : 2,
+        top: startsGroup ? _groupOuterGap : _groupGap,
+        bottom: endsGroup ? _groupOuterGap : _groupGap,
       ),
       child: Align(
         alignment: Alignment.centerRight,
@@ -2098,12 +2090,12 @@ class _UserBubble extends ConsumerWidget {
   }
 }
 
-/// Assistant reply, on the chat room's remote-message surface.
+/// Assistant reply, rendered directly on the thread without a bubble.
 ///
-/// The bubble is a reading measure, not a container: at 600 the prose inside it
-/// runs to about seventy characters a line, which is as wide as a reply can be
-/// read without losing the line you were on. Code and tables have the sideways
-/// scroll the markdown gives them, so nothing here needs to be wider.
+/// The column is a reading measure: at 600 the prose runs to about seventy
+/// characters a line, which is as wide as a reply can be read without losing
+/// the line you were on. Code and tables have the sideways scroll the markdown
+/// gives them, so nothing here needs to be wider.
 class _AssistantBubble extends StatelessWidget {
   const _AssistantBubble({
     required this.bubble,
@@ -2131,13 +2123,7 @@ class _AssistantBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final shape = _ChatBubbleShape(
-      alignRight: false,
-      connectsAbove: !startsGroup,
-      connectsBelow: !endsGroup,
-    );
     final runUsage = bubble.usage;
     final convUsage = conversationUsage;
     final hasConvUsage =
@@ -2179,41 +2165,25 @@ class _AssistantBubble extends StatelessWidget {
                   child: _maybeForkContextMenu(
                     messageId: !isStreamingActive ? bubble.messageId : null,
                     onForkFromMessage: onForkFromMessage,
-                    child: Material(
-                      color: scheme.surfaceContainerHigh,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: shape.borderRadius,
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: AnimatedSize(
-                        duration: reduceMotion
-                            ? Duration.zero
-                            : const Duration(milliseconds: 160),
-                        curve: Curves.easeOutCubic,
-                        alignment: Alignment.topLeft,
-                        child: Padding(
-                          // A reply is a document: a wider inset than the one a
-                          // sent message gets, so its first and last lines have
-                          // room off the bubble's edge.
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: SolSpace.lg,
-                            vertical: SolSpace.md,
+                    child: AnimatedSize(
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 160),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topLeft,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          MessageMarkdown(text: bubble.text),
+                          _AnimatedSlot(
+                            visible: isStreamingActive,
+                            child: const Padding(
+                              padding: EdgeInsets.only(top: SolSpace.sm),
+                              child: _StreamingPulse(),
+                            ),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              MessageMarkdown(text: bubble.text),
-                              _AnimatedSlot(
-                                visible: isStreamingActive,
-                                child: const Padding(
-                                  padding: EdgeInsets.only(top: SolSpace.sm),
-                                  child: _StreamingPulse(),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        ],
                       ),
                     ),
                   ),

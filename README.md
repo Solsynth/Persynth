@@ -90,14 +90,15 @@ payment wallet.
 The conversation opens on the agent's persistent main conversation, styled as
 an IM chat with the bot: the header is the bot's contact card — the ASCII-face
 avatar with its live presence dot, the agent's name, and whether it is online
-or thinking — and tapping it switches agents. Messages are grouped bubbles with
-the bot's avatar beside each of its runs and quiet clock chips between
-conversations separated in time; the newest reply sits at the bottom above the
-rounded composer. A new chat is a draft until its first message creates a
-thread. Threads other than the main conversation are not listed beside the chat
-on any window size: the header's **Conversations** button opens the thread
-directory as a sheet, with the **Main conversation** tile at its top for coming
-back.
+or thinking — and tapping it switches agents. Your messages sit in right-side
+bubbles styled after Solian's chat bubbles, while the bot's replies render
+directly on the thread as markdown with the bot's avatar beside each run; quiet
+clock chips separate conversations in time, and the newest reply sits at the
+bottom above the rounded composer. A new chat is a draft until its first
+message creates a thread. Threads other than the main conversation are not
+listed beside the chat on any window size: the header's **Conversations**
+button opens the thread directory as a sheet, with the **Main conversation**
+tile at its top for coming back.
 
 The thread directory is where a conversation is managed, and it is dense on
 purpose: a conversation is one line, its title leading and its agent and last
