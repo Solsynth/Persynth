@@ -198,8 +198,9 @@ flutter:
 
 # iOS and macOS both take their icon from the Icon Composer bundle at
 # ios/AppIcon.icon (referenced by both Xcode projects), so this config only
-# regenerates the remaining platforms. assets/icons/icon.png is that same
-# artwork flattened (layer at its 1.03 scale over the icon's background fill).
+# regenerates the remaining platforms. assets/icons/icon.png is the artwork
+# flattened on the brand pink; icon-padded.png is the same art masked into the
+# padded squircle that Windows expects.
 # Run it after changing the icon art:
 #   dart run flutter_launcher_icons
 flutter_launcher_icons:
@@ -213,29 +214,24 @@ flutter_launcher_icons:
     theme_color: "#f5b9c0"
   windows:
     generate: true
-    image_path: "assets/icons/icon.png"
+    image_path: "assets/icons/icon-padded.png"
     icon_size: 256
 
-# Native launch screens for Android, iOS and web, same shape as the Solian
-# config: the app icon centred on the app's canvas colour, dark variant
-# included. The artwork is a full-bleed poster, so it reads as a framed tile
-# rather than a cut-out glyph, and the palette's canvas steps stand in for
-# Solian's neutral white/near-black. Android 12+ draws the poster inside the
-# system's circular mask, over the icon's own background pink so the mask edge
-# lands on the artwork's field instead of the canvas.
+# Native launch screens for Android, iOS and web, same shape as the MaidKit
+# config: the padded app icon centred on the brand pink, dark variant
+# included. splash.png keeps the icon inside the Android 12 safe zone, so the
+# system mask lands on the artwork instead of the canvas.
 # Regenerate after changing the icon or palette:
 #   dart run flutter_native_splash:create
 flutter_native_splash:
-  image: "assets/icons/icon.png"
-  color: "#e9edf1"
-  color_dark: "#14171b"
+  image: "assets/icons/splash.png"
+  color: "#f5b9c0"
+  color_dark: "#6B2145"
   web: true
   android_12:
-    image: "assets/icons/icon.png"
-    color: "#e9edf1"
-    color_dark: "#14171b"
-    icon_background_color: "#f5b9c0"
-    icon_background_color_dark: "#f5b9c0"
+    image: "assets/icons/splash.png"
+    color: "#f5b9c0"
+    color_dark: "#6B2145"
 
 dependency_overrides:
   # super_context_menu 0.9.1 caps device_info_plus below 12, which pins win32

@@ -1,6 +1,6 @@
 {
   "fill" : {
-    "automatic-gradient" : "display-p3:0.88037,0.69531,0.71436,1.00000"
+    "automatic-gradient" : "display-p3:0.81724,0.78660,0.78450,1.00000"
   },
   "groups" : [
     {
@@ -9,7 +9,7 @@
           "image-name" : "snya.png",
           "name" : "snya",
           "position" : {
-            "scale" : 1.03,
+            "scale" : 1,
             "translation-in-points" : [
               0,
               0

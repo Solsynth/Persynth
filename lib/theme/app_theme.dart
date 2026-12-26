@@ -187,7 +187,7 @@ class SnyaPalette {
   /// Quiet control edge, only for tracks and disabled shapes.
   final Color outlineVariant;
 
-  /// Sunrise amber. The one accent.
+  /// Blossom pink. The one accent.
   final Color primary;
   final Color onPrimary;
   final Color primaryContainer;
@@ -220,19 +220,19 @@ class SnyaPalette {
     onSurfaceVariant: Color(0xFF68707A),
     outline: Color(0xFF88909A),
     outlineVariant: Color(0xFFCCD3DB),
-    primary: Color(0xFFD97706),
-    onPrimary: Color(0xFF221805),
-    primaryContainer: Color(0xFFF3DFC0),
-    onPrimaryContainer: Color(0xFF7A4300),
-    secondaryContainer: Color(0xFFE8DCC8),
-    onSecondaryContainer: Color(0xFF5B3C12),
+    primary: Color(0xFFD6427A),
+    onPrimary: Color(0xFF1F020B),
+    primaryContainer: Color(0xFFFAD9E2),
+    onPrimaryContainer: Color(0xFF7A1E42),
+    secondaryContainer: Color(0xFFF5DCE4),
+    onSecondaryContainer: Color(0xFF5C2637),
     error: Color(0xFFB3402A),
     onError: Color(0xFFFFFFFF),
     errorContainer: Color(0xFFF3DAD4),
     onErrorContainer: Color(0xFF7A2414),
     inverseSurface: Color(0xFF2A3038),
     onInverseSurface: Color(0xFFF4F6F9),
-    inversePrimary: Color(0xFFFBD38D),
+    inversePrimary: Color(0xFFFFB1C9),
     shadow: Color(0xFF1E232A),
     scrim: Color(0xFF000000),
   );
@@ -251,19 +251,19 @@ class SnyaPalette {
     onSurfaceVariant: Color(0xFF98A0AB),
     outline: Color(0xFF707985),
     outlineVariant: Color(0xFF343C47),
-    primary: Color(0xFFF59E0B),
-    onPrimary: Color(0xFF1C1304),
-    primaryContainer: Color(0xFF463314),
-    onPrimaryContainer: Color(0xFFFBD38D),
-    secondaryContainer: Color(0xFF3A3022),
-    onSecondaryContainer: Color(0xFFEED8B6),
+    primary: Color(0xFFFF86AE),
+    onPrimary: Color(0xFF3A061B),
+    primaryContainer: Color(0xFF6B2145),
+    onPrimaryContainer: Color(0xFFFFD0DE),
+    secondaryContainer: Color(0xFF4A2A38),
+    onSecondaryContainer: Color(0xFFF3D5DF),
     error: Color(0xFFE06A50),
     onError: Color(0xFF290B05),
     errorContainer: Color(0xFF4A2119),
     onErrorContainer: Color(0xFFFFB4A2),
     inverseSurface: Color(0xFFE8ECF1),
     onInverseSurface: Color(0xFF1A1F25),
-    inversePrimary: Color(0xFFD97706),
+    inversePrimary: Color(0xFFD6427A),
     shadow: Color(0xFF000000),
     scrim: Color(0xFF000000),
   );
