@@ -5,12 +5,12 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:speech_to_text/speech_to_text.dart';
-import 'package:persynth/auth/solar_auth_service.dart';
-import 'package:persynth/personality/personality_service.dart';
-import 'package:persynth/pet/pet_appearance_settings.dart';
-import 'package:persynth/pet/pet_behavior.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/pet_avatar.dart';
+import 'package:snya/auth/solar_auth_service.dart';
+import 'package:snya/personality/personality_service.dart';
+import 'package:snya/pet/pet_appearance_settings.dart';
+import 'package:snya/pet/pet_behavior.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/pet_avatar.dart';
 import 'package:window_manager/window_manager.dart';
 
 // ---------------------------------------------------------------------------
@@ -360,7 +360,7 @@ $transcript''';
                 Text(
                   'Mochi',
                   style: TextStyle(
-                    fontFamily: PersynthFonts.sans,
+                    fontFamily: SnyaFonts.sans,
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 1.2,
@@ -493,7 +493,7 @@ $transcript''';
                   style: TextButton.styleFrom(
                     foregroundColor: cs.onSurfaceVariant,
                     textStyle: const TextStyle(
-                      fontFamily: PersynthFonts.sans,
+                      fontFamily: SnyaFonts.sans,
                       fontSize: 11,
                       letterSpacing: 0.4,
                     ),

@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import 'package:persynth/personality/interaction_providers.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
+import 'package:snya/personality/interaction_providers.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
 
 /// Delivery preferences for durable agent notifications (`notify_user`): turn
 /// them off for the account or require a higher minimum priority.

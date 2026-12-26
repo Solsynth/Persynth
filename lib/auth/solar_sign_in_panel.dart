@@ -4,10 +4,10 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import 'package:persynth/auth/solar_auth_controller.dart';
-import 'package:persynth/personality/personality_session.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/solar_device_code_card.dart';
+import 'package:snya/auth/solar_auth_controller.dart';
+import 'package:snya/personality/personality_session.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/solar_device_code_card.dart';
 
 /// The app's one way in: the button that starts the Solar Network sign-in, the
 /// code a waiting device-flow sign-in needs approved, and the failure of either.

@@ -1,2 +1,2 @@
-#include? "Pods/Target Support Files/Pods-Persynth/Pods-Persynth.debug.xcconfig"
+#include? "Pods/Target Support Files/Pods-Snya/Pods-Snya.debug.xcconfig"
 #include "Generated.xcconfig"

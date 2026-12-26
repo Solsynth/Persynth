@@ -3,8 +3,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:persynth/auth/solar_auth_service.dart';
-import 'package:persynth/personality/personality_network.dart';
+import 'package:snya/auth/solar_auth_service.dart';
+import 'package:snya/personality/personality_network.dart';
 
 /// Serves canned [ResponseBody]s in order and records a snapshot of each
 /// request's headers (the retried request reuses the same options object, so
@@ -82,7 +82,7 @@ void main() {
       serverUrl: 'https://x.solian.app',
       auth: auth,
       onAuthExpired: () => expired++,
-      userAgent: () async => 'Persynth/1.0.0+7 (test)',
+      userAgent: () async => 'Snya/1.0.0+7 (test)',
     );
     dio.httpClientAdapter = adapter;
 
@@ -92,8 +92,8 @@ void main() {
     expect(adapter.requests, hasLength(2));
     expect(_authHeader(adapter.requestHeaders[0]), 'Bearer expired-token');
     expect(_authHeader(adapter.requestHeaders[1]), 'Bearer fresh-token');
-    expect(adapter.requestHeaders[0]['User-Agent'], 'Persynth/1.0.0+7 (test)');
-    expect(adapter.requestHeaders[1]['User-Agent'], 'Persynth/1.0.0+7 (test)');
+    expect(adapter.requestHeaders[0]['User-Agent'], 'Snya/1.0.0+7 (test)');
+    expect(adapter.requestHeaders[1]['User-Agent'], 'Snya/1.0.0+7 (test)');
     expect(auth.refreshCalls, 1);
     expect(expired, 0);
   });
@@ -108,7 +108,7 @@ void main() {
         serverUrl: 'https://x.solian.app',
         auth: auth,
         onAuthExpired: () => expired++,
-        userAgent: () async => 'Persynth/1.0.0+7 (test)',
+        userAgent: () async => 'Snya/1.0.0+7 (test)',
       );
       dio.httpClientAdapter = adapter;
 
@@ -144,7 +144,7 @@ void main() {
       serverUrl: 'https://x.solian.app',
       auth: auth,
       onAuthExpired: () {},
-      userAgent: () async => 'Persynth/1.0.0+7 (test)',
+      userAgent: () async => 'Snya/1.0.0+7 (test)',
     );
     dio.httpClientAdapter = adapter;
 
@@ -167,7 +167,7 @@ void main() {
       serverUrl: 'https://x.solian.app',
       auth: auth,
       onAuthExpired: () => expired++,
-      userAgent: () async => 'Persynth/1.0.0+7 (test)',
+      userAgent: () async => 'Snya/1.0.0+7 (test)',
     );
     dio.httpClientAdapter = adapter;
 

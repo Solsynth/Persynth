@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:persynth/widgets/code_highlighter.dart';
+import 'package:snya/widgets/code_highlighter.dart';
 
 /// The runs of [code], as (kind, text) pairs.
 List<(CodeTokenKind, String)> _runs(String code, String? language) => [

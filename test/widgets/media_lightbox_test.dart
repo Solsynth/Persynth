@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:persynth/widgets/media_lightbox.dart';
+import 'package:snya/widgets/media_lightbox.dart';
 
 final Uint8List _bytes = File('test/fixtures/pet_image.png').readAsBytesSync();
 

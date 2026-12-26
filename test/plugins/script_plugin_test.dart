@@ -2,9 +2,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:island_plugin_foundation/island_plugin_foundation.dart';
 
-import 'package:persynth/plugins/plugin.dart';
-import 'package:persynth/plugins/script_plugin.dart';
-import 'package:persynth/plugins/script_tools_api.dart';
+import 'package:snya/plugins/plugin.dart';
+import 'package:snya/plugins/script_plugin.dart';
+import 'package:snya/plugins/script_tools_api.dart';
 
 /// A script that registers one tool and answers it, in the same shape a plugin
 /// author writes.

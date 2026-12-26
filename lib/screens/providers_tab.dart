@@ -5,12 +5,12 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import 'package:persynth/personality/console_providers.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/screens/ai_console_tabs.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/app_sheet.dart';
+import 'package:snya/personality/console_providers.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/screens/ai_console_tabs.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/app_sheet.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart'
     show ScrollEdgeFade;
 

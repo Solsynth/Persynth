@@ -51,7 +51,7 @@ final class InsightChatControllerProvider
 }
 
 String _$insightChatControllerHash() =>
-    r'5c5f04d2ecfe555ce756e656171524dcc847261e';
+    r'8df682c35f8a8a860b2655ddf9d12123f511062d';
 
 /// The Insight page: one live conversation against the Personality backend,
 /// plus the account's thread list. Port of FloatLand's `pages/pet/index.vue` run

@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart' show MediaType;
 
-import 'package:persynth/auth/solar_auth_service.dart';
-import 'package:persynth/shared/user_agent.dart';
+import 'package:snya/auth/solar_auth_service.dart';
+import 'package:snya/shared/user_agent.dart';
 
 typedef PersonalityTokenResolver = Future<String?> Function();
 

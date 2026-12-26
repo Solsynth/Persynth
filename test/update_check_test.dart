@@ -7,10 +7,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:solsynth_express/solsynth_express.dart';
 
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/screens/settings_page.dart';
-import 'package:persynth/shared/app_update.dart';
-import 'package:persynth/theme/app_theme.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/screens/settings_page.dart';
+import 'package:snya/shared/app_update.dart';
+import 'package:snya/theme/app_theme.dart';
 
 import 'localization_harness.dart';
 
@@ -73,7 +73,7 @@ void main() {
         updateServiceProvider.overrideWithValue(service),
         packageInfoProvider.overrideWith(
           (ref) async => PackageInfo(
-            appName: 'Persynth',
+            appName: 'Snya',
             packageName: 'dev.solsynth.pet',
             version: '1.0.0',
             buildNumber: '4',
@@ -82,7 +82,7 @@ void main() {
       ],
       child: localizedApp(
         (context) => MaterialApp(
-          theme: buildPersynthTheme(Brightness.light),
+          theme: buildSnyaTheme(Brightness.light),
           locale: context.locale,
           supportedLocales: context.supportedLocales,
           localizationsDelegates: context.localizationDelegates,

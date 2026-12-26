@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import 'package:persynth/auth/solar_auth_service.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/personality/personality_service.dart';
-import 'package:persynth/theme/app_theme.dart';
+import 'package:snya/auth/solar_auth_service.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/personality/personality_service.dart';
+import 'package:snya/theme/app_theme.dart';
 
 /// Mood variants for agents that ship bundled character artwork.
 enum AgentAvatarMood { idle, thinking, done, happy, angry }
@@ -32,7 +32,7 @@ String? _bundledSpriteForAgent(String? agentId, AgentAvatarMood mood) {
 }
 
 /// Deterministic accent tones for agents, inspired by Grok Bot's distinct
-/// per-agent avatars while staying soft enough for Persynth's dawn/dusk
+/// per-agent avatars while staying soft enough for Snya's dawn/dusk
 /// palette. Each entry is `(lightFill, lightInk, darkFill, darkInk)`.
 const _agentAvatarTones = <(Color, Color, Color, Color)>[
   (Color(0xFFE7DEFB), Color(0xFF4C2889), Color(0xFF362859), Color(0xFFD9C7FF)),
@@ -177,7 +177,7 @@ class AgentAvatar extends StatelessWidget {
       busy ? '0.o' : '0.0',
       maxLines: 1,
       style: TextStyle(
-        fontFamily: PersynthFonts.sans,
+        fontFamily: SnyaFonts.sans,
         fontSize: size * 0.34,
         fontWeight: FontWeight.w700,
         height: 1,

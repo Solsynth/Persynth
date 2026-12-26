@@ -4,11 +4,11 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:persynth/personality/console_providers.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/app_sheet.dart';
+import 'package:snya/personality/console_providers.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/app_sheet.dart';
 
 /// Abilities a user-owned agent can be granted from this client. Server-side
 /// `chat` and `solar_network` remain admin-managed.

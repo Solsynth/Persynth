@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/code_highlighter.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/code_highlighter.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart'
     show ScrollEdgeFade;
 
@@ -48,7 +48,7 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final codeStyle = TextStyle(
-      fontFamily: PersynthFonts.mono,
+      fontFamily: SnyaFonts.mono,
       fontSize: 13,
       height: 1.5,
       color: scheme.onSurface,

@@ -2,15 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/markdown_code_block.dart';
-import 'package:persynth/widgets/message_markdown.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/markdown_code_block.dart';
+import 'package:snya/widgets/message_markdown.dart';
 
-/// Pumps [body] alone in a Persynth-themed surface, the way a reply is mounted.
+/// Pumps [body] alone in a Snya-themed surface, the way a reply is mounted.
 Future<void> _pump(WidgetTester tester, Widget body) async {
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildPersynthTheme(Brightness.light),
+      theme: buildSnyaTheme(Brightness.light),
       home: Scaffold(
         body: Align(alignment: Alignment.topLeft, child: body),
       ),
@@ -34,7 +34,7 @@ Future<double> _gap(
 /// The two paragraphs set as the renderer sets them when nothing splits them.
 Widget _oneRender(String body) => Builder(
   builder: (context) =>
-      MarkdownBody(data: body, styleSheet: persynthMarkdownStyleSheet(context)),
+      MarkdownBody(data: body, styleSheet: snyaMarkdownStyleSheet(context)),
 );
 
 void main() {

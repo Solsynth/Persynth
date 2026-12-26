@@ -10,15 +10,15 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:persynth/auth/solar_auth_controller.dart';
-import 'package:persynth/auth/solar_auth_service.dart';
-import 'package:persynth/gate/gate_page.dart';
-import 'package:persynth/main.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/router.dart';
-import 'package:persynth/screens/conversation_page.dart';
-import 'package:persynth/theme/app_theme.dart';
+import 'package:snya/auth/solar_auth_controller.dart';
+import 'package:snya/auth/solar_auth_service.dart';
+import 'package:snya/gate/gate_page.dart';
+import 'package:snya/main.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/router.dart';
+import 'package:snya/screens/conversation_page.dart';
+import 'package:snya/theme/app_theme.dart';
 
 const _agent = SnPersonalityAgent(id: 'a1', name: 'Michan', enabled: true);
 const _user = SolarUser(name: 'Test', handle: 'tester');
@@ -90,7 +90,7 @@ Future<void> _pumpApp(
           child: Builder(
             builder: (context) => MaterialApp.router(
               routerConfig: _GateTestRouter().config(),
-              theme: buildPersynthTheme(Brightness.light),
+              theme: buildSnyaTheme(Brightness.light),
               locale: context.locale,
               supportedLocales: context.supportedLocales,
               localizationsDelegates: context.localizationDelegates,
@@ -163,7 +163,7 @@ void main() {
     await _pumpFrames(tester, 3);
 
     expect(find.byType(GatePage), findsOneWidget);
-    expect(find.text('Persynth'), findsOneWidget);
+    expect(find.text('Snya'), findsOneWidget);
     expect(find.text('Continue with Solar Network'), findsOneWidget);
     // Nothing of the app is drawn behind the gate.
     expect(find.byType(ConversationPage), findsNothing);

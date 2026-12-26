@@ -7,13 +7,13 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import 'package:persynth/personality/insight_chat_controller.dart';
-import 'package:persynth/personality/interaction_providers.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/app_sheet.dart';
-import 'package:persynth/widgets/ask_user_form.dart';
+import 'package:snya/personality/insight_chat_controller.dart';
+import 'package:snya/personality/interaction_providers.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/app_sheet.dart';
+import 'package:snya/widgets/ask_user_form.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart'
     show ScrollEdgeFade;
 

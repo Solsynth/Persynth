@@ -12,21 +12,21 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:persynth/auth/solar_auth_controller.dart';
-import 'package:persynth/auth/solar_auth_service.dart';
-import 'package:persynth/personality/advanced_settings.dart';
-import 'package:persynth/personality/insight_chat_controller.dart';
-import 'package:persynth/personality/local_tool.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/personality/personality_service.dart';
-import 'package:persynth/personality/reasoning_settings.dart';
-import 'package:persynth/router.dart';
-import 'package:persynth/screens/conversation_navigation.dart';
-import 'package:persynth/screens/settings_page.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/media_lightbox.dart';
-import 'package:persynth/widgets/message_markdown.dart';
+import 'package:snya/auth/solar_auth_controller.dart';
+import 'package:snya/auth/solar_auth_service.dart';
+import 'package:snya/personality/advanced_settings.dart';
+import 'package:snya/personality/insight_chat_controller.dart';
+import 'package:snya/personality/local_tool.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/personality/personality_service.dart';
+import 'package:snya/personality/reasoning_settings.dart';
+import 'package:snya/router.dart';
+import 'package:snya/screens/conversation_navigation.dart';
+import 'package:snya/screens/settings_page.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/media_lightbox.dart';
+import 'package:snya/widgets/message_markdown.dart';
 
 const _agent = SnPersonalityAgent(id: 'a1', name: 'Michan', enabled: true);
 
@@ -500,7 +500,7 @@ Future<void> _pumpConversationPage(
           child: Builder(
             builder: (context) => MaterialApp.router(
               routerConfig: routerConfig,
-              theme: buildPersynthTheme(Brightness.light),
+              theme: buildSnyaTheme(Brightness.light),
               locale: context.locale,
               supportedLocales: context.supportedLocales,
               localizationsDelegates: [
@@ -739,7 +739,7 @@ void main() {
     // The row is drawn straight on the page canvas, and its labels are quiet —
     // but quiet is not invisible: the hairline tone the theme reserves for
     // outlines all but disappears against paper this light.
-    final canvas = buildPersynthTheme(Brightness.light).scaffoldBackgroundColor;
+    final canvas = buildSnyaTheme(Brightness.light).scaffoldBackgroundColor;
     for (final label in ['arguments', 'result']) {
       final color = tester.widget<Text>(find.text(label)).style?.color;
       expect(color, isNotNull, reason: '$label states its own colour');

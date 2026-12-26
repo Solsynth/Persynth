@@ -6,16 +6,16 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:persynth/personality/console_providers.dart';
-import 'package:persynth/personality/knowledge_presentation.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/personality/personality_service.dart';
-import 'package:persynth/screens/ai_console_tabs.dart' show SnPersonalityModel;
-import 'package:persynth/screens/knowledge_drive_picker.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/app_sheet.dart';
-import 'package:persynth/widgets/knowledge_ui.dart';
+import 'package:snya/personality/console_providers.dart';
+import 'package:snya/personality/knowledge_presentation.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/personality/personality_service.dart';
+import 'package:snya/screens/ai_console_tabs.dart' show SnPersonalityModel;
+import 'package:snya/screens/knowledge_drive_picker.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/app_sheet.dart';
+import 'package:snya/widgets/knowledge_ui.dart';
 
 /// Create a knowledge base or rename one. The embedding model is chosen once
 /// at creation: every chunk in the base shares a single 1536-dimensional
@@ -150,7 +150,7 @@ class KnowledgeBaseEditorSheet extends HookConsumerWidget {
                     ? 'embeddingModelServerDefault'.tr()
                     : existing!.embeddingModel,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  fontFamily: PersynthFonts.mono,
+                  fontFamily: SnyaFonts.mono,
                   fontSize: 12,
                 ),
               ),
@@ -639,7 +639,7 @@ class _VitepressReportView extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelMedium?.copyWith(
-                          fontFamily: PersynthFonts.mono,
+                          fontFamily: SnyaFonts.mono,
                           fontSize: 11,
                         ),
                       ),
@@ -691,7 +691,7 @@ class _ReportMetric extends StatelessWidget {
           style: theme.textTheme.titleLarge?.copyWith(
             color: color,
             fontWeight: FontWeight.w700,
-            fontFamily: PersynthFonts.mono,
+            fontFamily: SnyaFonts.mono,
           ),
         ),
         Text(

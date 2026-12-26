@@ -1,8 +1,8 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:persynth/personality/insight_chat_controller.dart';
-import 'package:persynth/personality/interaction_providers.dart';
-import 'package:persynth/personality/personality_api.dart';
+import 'package:snya/personality/insight_chat_controller.dart';
+import 'package:snya/personality/interaction_providers.dart';
+import 'package:snya/personality/personality_api.dart';
 
 /// Drops everything that was fetched for one account: the agent list, the
 /// thread list, and the conversation on screen.

@@ -34,7 +34,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:persynth/personality/local_tool.dart';
+import 'package:snya/personality/local_tool.dart';
 
 /// What a plugin is handed when the app asks it for its tools and prompt text.
 ///
@@ -82,7 +82,7 @@ String? unnamespacedToolName(String namespaced) =>
 /// Derived from the id rather than declared per switch, so a caller can ask
 /// whether a plugin is on without holding its instance — which is what startup
 /// does, before the registry exists.
-String pluginStoreKey(String pluginId) => 'persynth_plugin_$pluginId';
+String pluginStoreKey(String pluginId) => 'snya_plugin_$pluginId';
 
 /// One capability pack.
 ///

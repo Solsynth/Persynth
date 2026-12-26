@@ -6,18 +6,18 @@ import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:persynth/personality/console_providers.dart';
-import 'package:persynth/personality/knowledge_presentation.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/screens/ai_console_tabs.dart'
+import 'package:snya/personality/console_providers.dart';
+import 'package:snya/personality/knowledge_presentation.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/screens/ai_console_tabs.dart'
     show SnPersonalityModel, personalityModelsProvider;
-import 'package:persynth/screens/knowledge_sheets.dart';
-import 'package:persynth/screens/knowledge_source_sheet.dart';
-import 'package:persynth/screens/knowledge_sync_sheet.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/app_sheet.dart';
-import 'package:persynth/widgets/knowledge_ui.dart';
+import 'package:snya/screens/knowledge_sheets.dart';
+import 'package:snya/screens/knowledge_source_sheet.dart';
+import 'package:snya/screens/knowledge_sync_sheet.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/app_sheet.dart';
+import 'package:snya/widgets/knowledge_ui.dart';
 
 /// Settings → Knowledge: the account's knowledge bases, the sources inside
 /// them, and a live search desk for checking what the index actually answers.
@@ -678,7 +678,7 @@ class _KnowledgeSyncCard extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(
                 color: scheme.onSurfaceVariant,
-                fontFamily: PersynthFonts.mono,
+                fontFamily: SnyaFonts.mono,
                 fontSize: 11,
               ),
             ),
@@ -921,7 +921,7 @@ class KnowledgeSearchCard extends StatelessWidget {
                             response.warning.trim(),
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: scheme.onSecondaryContainer,
-                              fontFamily: PersynthFonts.mono,
+                              fontFamily: SnyaFonts.mono,
                               fontSize: 11,
                             ),
                           ),
@@ -1002,7 +1002,7 @@ class _SearchHitCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(
                 color: scheme.onSurfaceVariant,
-                fontFamily: PersynthFonts.mono,
+                fontFamily: SnyaFonts.mono,
                 fontSize: 11,
               ),
             ),
@@ -1017,7 +1017,7 @@ class _SearchHitCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(
                 color: scheme.onSurfaceVariant,
-                fontFamily: PersynthFonts.mono,
+                fontFamily: SnyaFonts.mono,
                 fontSize: 11,
               ),
             ),
@@ -1101,7 +1101,7 @@ class _SourceCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: scheme.onSurfaceVariant,
-                          fontFamily: PersynthFonts.mono,
+                          fontFamily: SnyaFonts.mono,
                           fontSize: 11,
                         ),
                       ),

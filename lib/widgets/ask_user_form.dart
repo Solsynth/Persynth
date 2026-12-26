@@ -2,8 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gap/gap.dart';
 
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/theme/app_theme.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/theme/app_theme.dart';
 
 /// Renders an `ask_user` request: structured choices, multi-select options and
 /// optional free text, then hands the normalized answers to [onSubmit].

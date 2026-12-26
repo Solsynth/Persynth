@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:persynth/auth/solar_auth_service.dart';
-import 'package:persynth/shared/user_agent.dart';
+import 'package:snya/auth/solar_auth_service.dart';
+import 'package:snya/shared/user_agent.dart';
 
 /// One shared auth service instance. The secure-storage session is the single
 /// source of truth; this avoids constructing per-call instances and lets the

@@ -4,18 +4,18 @@ import 'package:dio/dio.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:persynth/auth/solar_auth_controller.dart';
-import 'package:persynth/auth/solar_auth_service.dart';
-import 'package:persynth/personality/ai_authorization.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_service.dart';
-import 'package:persynth/shared/user_agent.dart';
+import 'package:snya/auth/solar_auth_controller.dart';
+import 'package:snya/auth/solar_auth_service.dart';
+import 'package:snya/personality/ai_authorization.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_service.dart';
+import 'package:snya/shared/user_agent.dart';
 
 /// The default Personality Core server, matching the app's own API base.
 const kPersonalityServerDefault = 'https://api.solian.app';
 
 /// SharedPreferences key holding an overridden Personality server base URL.
-const kPersonalityServerStoreKey = 'persynth_personality_server_url';
+const kPersonalityServerStoreKey = 'snya_personality_server_url';
 
 /// Overridden by the app (main.dart) and by tests with the mocked instance.
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
@@ -157,7 +157,7 @@ final personalityApiClientProvider = Provider<Dio>((ref) {
       onError: (error, handler) {
         if (isAIAuthorizationRequired(error)) {
           unawaited(
-            maybePromptPersynthAIAuthorization(
+            maybePromptSnyaAIAuthorization(
               prefs: ref.read(sharedPreferencesProvider),
               dio: dio,
               request: AIAuthorizationRequest.fromError(error),

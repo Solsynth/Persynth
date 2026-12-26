@@ -139,7 +139,7 @@ class HttpMcpGateway implements McpGateway {
       // [requestTimeout], not hang it behind five back-off retries. The next
       // call reconnects.
       config: mcp.McpClientConfig(
-        name: 'persynth',
+        name: 'snya',
         version: '1.0.0',
         maxRetries: 1,
         requestTimeout: requestTimeout,

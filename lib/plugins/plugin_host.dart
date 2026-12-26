@@ -16,9 +16,9 @@ import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island_plugin_foundation/island_plugin_foundation.dart';
 
-import 'package:persynth/plugins/plugin.dart';
-import 'package:persynth/plugins/script_plugin.dart';
-import 'package:persynth/plugins/script_tools_api.dart';
+import 'package:snya/plugins/plugin.dart';
+import 'package:snya/plugins/script_plugin.dart';
+import 'package:snya/plugins/script_tools_api.dart';
 
 /// The registry scripts register their tools with.
 ///

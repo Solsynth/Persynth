@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 /// it is what the pet is made of. The ASCII face, reasoning traces, code and
 /// metadata are set in it so their columns line up; everything a reader reads
 /// as prose is Nunito.
-abstract final class PersynthFonts {
+abstract final class SnyaFonts {
   static const sans = 'Nunito';
   static const mono = 'IBM Plex Mono';
 }
@@ -120,8 +120,8 @@ abstract final class SolInsets {
 /// `surfaceContainerHighest` is the recessed well for chips, tracks and code.
 /// The single accent is reserved for things that are alive or actionable: the
 /// presence signals, the pet's aura, and primary actions.
-class PersynthPalette {
-  const PersynthPalette({
+class SnyaPalette {
+  const SnyaPalette({
     required this.surface,
     required this.surfaceDim,
     required this.surfaceBright,
@@ -207,7 +207,7 @@ class PersynthPalette {
   final Color scrim;
 
   /// The default daylight look: cool dawn paper, five tonal steps.
-  static const light = PersynthPalette(
+  static const light = SnyaPalette(
     surface: Color(0xFFF4F6F9),
     surfaceDim: Color(0xFFDDE3EA),
     surfaceBright: Color(0xFFFCFDFE),
@@ -238,7 +238,7 @@ class PersynthPalette {
   );
 
   /// Dusk look — same ladder, tones reversed, accent lifted for contrast.
-  static const dark = PersynthPalette(
+  static const dark = SnyaPalette(
     surface: Color(0xFF12151A),
     surfaceDim: Color(0xFF0C0F13),
     surfaceBright: Color(0xFF2D343E),
@@ -271,10 +271,10 @@ class PersynthPalette {
 
 /// Builds the single app theme for [brightness]. Every screen reads from
 /// this one source; nothing in the app hardcodes a color.
-ThemeData buildPersynthTheme(Brightness brightness) {
+ThemeData buildSnyaTheme(Brightness brightness) {
   final p = brightness == Brightness.dark
-      ? PersynthPalette.dark
-      : PersynthPalette.light;
+      ? SnyaPalette.dark
+      : SnyaPalette.light;
 
   final scheme = ColorScheme(
     brightness: brightness,
@@ -318,7 +318,7 @@ ThemeData buildPersynthTheme(Brightness brightness) {
     useMaterial3: true,
     colorScheme: scheme,
     brightness: brightness,
-    fontFamily: PersynthFonts.sans,
+    fontFamily: SnyaFonts.sans,
     scaffoldBackgroundColor: p.surface,
     canvasColor: p.surface,
     shadowColor: Colors.transparent,
@@ -331,7 +331,7 @@ ThemeData buildPersynthTheme(Brightness brightness) {
   );
 
   final textTheme = base.textTheme
-      .apply(fontFamily: PersynthFonts.sans)
+      .apply(fontFamily: SnyaFonts.sans)
       .copyWith(
         displaySmall: base.textTheme.displaySmall?.copyWith(
           fontWeight: FontWeight.w700,
@@ -380,7 +380,7 @@ ThemeData buildPersynthTheme(Brightness brightness) {
           color: p.onSurfaceVariant,
         ),
         labelSmall: base.textTheme.labelSmall?.copyWith(
-          fontFamily: PersynthFonts.sans,
+          fontFamily: SnyaFonts.sans,
           fontSize: 11,
           letterSpacing: 0.2,
           fontWeight: FontWeight.w500,
@@ -498,7 +498,7 @@ ThemeData buildPersynthTheme(Brightness brightness) {
         padding: SolInsets.control,
         shape: controlShape,
         textStyle: const TextStyle(
-          fontFamily: PersynthFonts.sans,
+          fontFamily: SnyaFonts.sans,
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
         ),
@@ -516,7 +516,7 @@ ThemeData buildPersynthTheme(Brightness brightness) {
         padding: SolInsets.control,
         shape: controlShape,
         textStyle: const TextStyle(
-          fontFamily: PersynthFonts.sans,
+          fontFamily: SnyaFonts.sans,
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
         ),
@@ -536,7 +536,7 @@ ThemeData buildPersynthTheme(Brightness brightness) {
         padding: SolInsets.control,
         shape: controlShape,
         textStyle: const TextStyle(
-          fontFamily: PersynthFonts.sans,
+          fontFamily: SnyaFonts.sans,
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
         ),
@@ -555,7 +555,7 @@ ThemeData buildPersynthTheme(Brightness brightness) {
           borderRadius: BorderRadius.circular(SolRadius.md),
         ),
         textStyle: const TextStyle(
-          fontFamily: PersynthFonts.sans,
+          fontFamily: SnyaFonts.sans,
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
         ),

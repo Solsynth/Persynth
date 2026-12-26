@@ -9,15 +9,15 @@ import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:super_context_menu/super_context_menu.dart';
 
-import 'package:persynth/auth/solar_auth_controller.dart';
-import 'package:persynth/personality/insight_chat_controller.dart';
-import 'package:persynth/personality/interaction_providers.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/screens/conversation_context_menus.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/agent_avatar.dart';
-import 'package:persynth/widgets/app_sheet.dart';
+import 'package:snya/auth/solar_auth_controller.dart';
+import 'package:snya/personality/insight_chat_controller.dart';
+import 'package:snya/personality/interaction_providers.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/screens/conversation_context_menus.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/agent_avatar.dart';
+import 'package:snya/widgets/app_sheet.dart';
 
 /// Width at which the conversation shell switches from the single-pane mobile
 /// hub-to-chat flow to the desktop two-pane split layout (matching Solian's
@@ -420,7 +420,7 @@ class ConversationHubPage extends HookConsumerWidget {
                 ),
               )
             : Text(
-                'appNamePersynth'.tr(),
+                'appNameSnya'.tr(),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),

@@ -4,10 +4,10 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import 'package:persynth/personality/ai_authorization.dart';
-import 'package:persynth/personality/interaction_providers.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
+import 'package:snya/personality/ai_authorization.dart';
+import 'package:snya/personality/interaction_providers.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
 
 const List<String> _kApprovalModes = [
   'always_ask',
@@ -49,7 +49,7 @@ class ServerToolsCard extends HookConsumerWidget {
     Future<void> connectOAuth() async {
       busy.value = true;
       try {
-        await maybePromptPersynthAIAuthorization(
+        await maybePromptSnyaAIAuthorization(
           prefs: ref.read(sharedPreferencesProvider),
           dio: ref.read(personalityApiClientProvider),
           request: AIAuthorizationRequest(

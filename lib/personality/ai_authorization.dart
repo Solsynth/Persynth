@@ -9,12 +9,12 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/shared/overlay.dart';
-import 'package:persynth/theme/app_theme.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/shared/overlay.dart';
+import 'package:snya/theme/app_theme.dart';
 
-const kPersynthAIAuthorizationPromptDismissedKey =
-    'persynth_ai_authorization_prompt_dismissed';
+const kSnyaAIAuthorizationPromptDismissedKey =
+    'snya_ai_authorization_prompt_dismissed';
 
 @immutable
 class AIAuthorizationRequest {
@@ -46,7 +46,7 @@ bool _aiAuthorizationPromptOpen = false;
 
 /// Prompts for Solar Network AI authorization (terms acceptance + Persona
 /// OAuth) and remembers a "Not now" dismissal on the client.
-Future<void> maybePromptPersynthAIAuthorization({
+Future<void> maybePromptSnyaAIAuthorization({
   required SharedPreferences prefs,
   required Dio dio,
   required AIAuthorizationRequest request,
@@ -54,7 +54,7 @@ Future<void> maybePromptPersynthAIAuthorization({
 }) async {
   if (_aiAuthorizationPromptOpen) return;
   if (!force &&
-      (prefs.getBool(kPersynthAIAuthorizationPromptDismissedKey) ?? false)) {
+      (prefs.getBool(kSnyaAIAuthorizationPromptDismissedKey) ?? false)) {
     return;
   }
 
@@ -63,19 +63,19 @@ Future<void> maybePromptPersynthAIAuthorization({
   try {
     decision = await showOverlaySheet<String>(
       builder: (context, close) =>
-          _PersynthAIAuthorizationSheet(request: request, onClose: close),
+          _SnyaAIAuthorizationSheet(request: request, onClose: close),
     );
   } finally {
     _aiAuthorizationPromptOpen = false;
   }
 
   if (decision == 'dismiss') {
-    await prefs.setBool(kPersynthAIAuthorizationPromptDismissedKey, true);
+    await prefs.setBool(kSnyaAIAuthorizationPromptDismissedKey, true);
     return;
   }
   if (decision != 'authorize') return;
 
-  await prefs.setBool(kPersynthAIAuthorizationPromptDismissedKey, false);
+  await prefs.setBool(kSnyaAIAuthorizationPromptDismissedKey, false);
   await authorizeSolarNetworkAI(dio: dio);
 }
 
@@ -108,8 +108,8 @@ Future<bool> authorizeSolarNetworkAI({required Dio dio}) async {
   }
 }
 
-class _PersynthAIAuthorizationSheet extends StatefulWidget {
-  const _PersynthAIAuthorizationSheet({
+class _SnyaAIAuthorizationSheet extends StatefulWidget {
+  const _SnyaAIAuthorizationSheet({
     required this.request,
     required this.onClose,
   });
@@ -118,12 +118,12 @@ class _PersynthAIAuthorizationSheet extends StatefulWidget {
   final void Function(String? result) onClose;
 
   @override
-  State<_PersynthAIAuthorizationSheet> createState() =>
-      _PersynthAIAuthorizationSheetState();
+  State<_SnyaAIAuthorizationSheet> createState() =>
+      _SnyaAIAuthorizationSheetState();
 }
 
-class _PersynthAIAuthorizationSheetState
-    extends State<_PersynthAIAuthorizationSheet> {
+class _SnyaAIAuthorizationSheetState
+    extends State<_SnyaAIAuthorizationSheet> {
   bool _accepted = false;
 
   @override

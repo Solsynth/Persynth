@@ -1,4 +1,4 @@
-# persynth
+# Snya
 
 An Island-style Flutter desktop pet companion.
 
@@ -155,7 +155,7 @@ Core; it never asks for a separate Personality Core token.
 Register the callback for every target that uses one with the Solar Network
 OAuth client:
 
-- `persynth://oauth/callback` — Android, iOS and macOS.
+- `snya://oauth/callback` — Android, iOS and macOS.
 - `http://127.0.0.1:42872/oauth/callback` — Windows and Linux, which cannot
   register a scheme and listen on that fixed loopback port instead.
 
@@ -273,7 +273,7 @@ It lists the server's tools, offers them on the run with the definitions the
 server wrote, and forwards the model's calls back to the server they came from.
 Only HTTP(S) is supported: the spec's stdio transport spawns a child process,
 and a child of the sandboxed app inherits the sandbox — which is why
-`tool/synthpet_mcp` is a separate daemon rather than a library.
+`tool/snya_mcp` is a separate daemon rather than a library.
 
 Four things this arrangement has to get right, and where:
 
@@ -319,15 +319,15 @@ flutter analyze
 flutter test
 ```
 
-`tool/synthpet_mcp` is a standalone, out-of-process MCP server that gives the
+`tool/snya_mcp` is a standalone, out-of-process MCP server that gives the
 companion filesystem and shell tools without the app itself leaving the App
 Sandbox. It is not wired into the app: connect it like any other server, under
 Settings → Connections, with the endpoint `http://127.0.0.1:4317/mcp`.
 
 ```sh
-cd tool/synthpet_mcp && dart pub get && dart run synthpet_mcp
+cd tool/snya_mcp && dart pub get && dart run snya_mcp
 ```
 
 It listens on `127.0.0.1:4317/mcp` only (`--port` to move it). Compile it with
-`dart compile exe bin/synthpet_mcp.dart` for a standalone binary; grant that
+`dart compile exe bin/snya_mcp.dart` for a standalone binary; grant that
 binary Full Disk Access to reach macOS-protected folders.

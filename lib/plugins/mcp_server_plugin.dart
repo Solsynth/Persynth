@@ -29,10 +29,10 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:persynth/personality/local_tool.dart';
-import 'package:persynth/plugins/mcp_client.dart';
-import 'package:persynth/plugins/mcp_servers.dart';
-import 'package:persynth/plugins/plugin.dart';
+import 'package:snya/personality/local_tool.dart';
+import 'package:snya/plugins/mcp_client.dart';
+import 'package:snya/plugins/mcp_servers.dart';
+import 'package:snya/plugins/plugin.dart';
 
 /// The plugins the user's MCP servers contribute, in the order they were
 /// added.

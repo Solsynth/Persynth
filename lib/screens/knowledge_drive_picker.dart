@@ -7,12 +7,12 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:persynth/personality/console_providers.dart';
-import 'package:persynth/personality/knowledge_presentation.dart';
-import 'package:persynth/personality/personality_service.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/app_sheet.dart';
-import 'package:persynth/widgets/knowledge_ui.dart';
+import 'package:snya/personality/console_providers.dart';
+import 'package:snya/personality/knowledge_presentation.dart';
+import 'package:snya/personality/personality_service.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/app_sheet.dart';
+import 'package:snya/widgets/knowledge_ui.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart'
     show ScrollEdgeFade;
 

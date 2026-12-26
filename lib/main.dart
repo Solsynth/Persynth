@@ -8,18 +8,18 @@ import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
-import 'package:persynth/auth/auth_wiring.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/plugins/mcp_servers.dart';
-import 'package:persynth/plugins/plugin.dart';
-import 'package:persynth/plugins/plugin_host.dart';
-import 'package:persynth/plugins/script_tools_api.dart';
-import 'package:persynth/router.dart';
-import 'package:persynth/shared/overlay.dart';
-import 'package:persynth/shared/app_update.dart';
-import 'package:persynth/shared/desktop_window_service.dart';
-import 'package:persynth/shared/user_agent.dart';
-import 'package:persynth/theme/app_theme.dart';
+import 'package:snya/auth/auth_wiring.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/plugins/mcp_servers.dart';
+import 'package:snya/plugins/plugin.dart';
+import 'package:snya/plugins/plugin_host.dart';
+import 'package:snya/plugins/script_tools_api.dart';
+import 'package:snya/router.dart';
+import 'package:snya/shared/overlay.dart';
+import 'package:snya/shared/app_update.dart';
+import 'package:snya/shared/desktop_window_service.dart';
+import 'package:snya/shared/user_agent.dart';
+import 'package:snya/theme/app_theme.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 
@@ -63,7 +63,7 @@ Future<void> main(List<String> args) async {
       backgroundColor: Colors.transparent,
       skipTaskbar: isPetWindow,
       alwaysOnTop: isPetWindow,
-      title: isPetWindow ? 'Mochi' : 'Persynth',
+      title: isPetWindow ? 'Mochi' : 'Snya',
       titleBarStyle: TitleBarStyle.hidden,
       windowButtonVisibility: true,
     );
@@ -141,9 +141,9 @@ class MyApp extends StatelessWidget {
     IslandUIFoundation.configureOverlay(globalOverlay);
 
     return MaterialApp.router(
-      title: isPetWindow ? 'appNameMochi'.tr() : 'appNamePersynth'.tr(),
-      theme: buildPersynthTheme(Brightness.light),
-      darkTheme: buildPersynthTheme(Brightness.dark),
+      title: isPetWindow ? 'appNameMochi'.tr() : 'appNameSnya'.tr(),
+      theme: buildSnyaTheme(Brightness.light),
+      darkTheme: buildSnyaTheme(Brightness.dark),
       themeMode: ThemeMode.system,
       locale: context.locale,
       supportedLocales: context.supportedLocales,
@@ -191,9 +191,9 @@ class MyApp extends StatelessWidget {
             child: DesktopWindowFrame(
               isDesktopPlatform: DesktopWindowFrame.isPlatformDesktop,
               title: Text(
-                isPetWindow ? 'appNameMochi'.tr() : 'appNamePersynth'.tr(),
+                isPetWindow ? 'appNameMochi'.tr() : 'appNameSnya'.tr(),
                 style: TextStyle(
-                  fontFamily: PersynthFonts.sans,
+                  fontFamily: SnyaFonts.sans,
                   fontSize: 11,
                   letterSpacing: 1.1,
                   color: appTheme.colorScheme.onSurfaceVariant,

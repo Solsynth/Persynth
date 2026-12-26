@@ -1,9 +1,9 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:persynth/personality/personality_network.dart';
+import 'package:snya/personality/personality_network.dart';
 
 /// SharedPreferences key holding the model selected for the next run.
-const kModelSettingStoreKey = 'persynth_model_setting';
+const kModelSettingStoreKey = 'snya_model_setting';
 
 /// The model the composer will ask for on the next run.
 ///

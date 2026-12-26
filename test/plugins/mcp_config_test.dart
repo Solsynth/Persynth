@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:persynth/plugins/mcp_config.dart';
+import 'package:snya/plugins/mcp_config.dart';
 
 void main() {
   test('the de-facto mcpServers file is read, token and all', () {

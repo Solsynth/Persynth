@@ -11,13 +11,13 @@ import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:persynth/personality/insight_chat_controller.dart';
-import 'package:persynth/personality/local_tool.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/screens/agent_editor_sheet.dart';
-import 'package:persynth/screens/personalization_card.dart';
-import 'package:persynth/theme/app_theme.dart';
+import 'package:snya/personality/insight_chat_controller.dart';
+import 'package:snya/personality/local_tool.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/screens/agent_editor_sheet.dart';
+import 'package:snya/screens/personalization_card.dart';
+import 'package:snya/theme/app_theme.dart';
 
 import '../localization_harness.dart';
 
@@ -147,7 +147,7 @@ class _PersonalizationApi extends PersonalityApi {
 
 Widget _app(Widget home) => localizedApp(
   (context) => MaterialApp(
-    theme: buildPersynthTheme(Brightness.light),
+    theme: buildSnyaTheme(Brightness.light),
     locale: context.locale,
     supportedLocales: context.supportedLocales,
     localizationsDelegates: [

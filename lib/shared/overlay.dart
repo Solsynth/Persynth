@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:persynth/theme/app_theme.dart';
+import 'package:snya/theme/app_theme.dart';
 
 /// The overlay every island surface is inserted into: the sheets and the
 /// snackbars `island_ui_foundation` draws reach it through a static it is

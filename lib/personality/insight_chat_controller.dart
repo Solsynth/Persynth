@@ -4,12 +4,12 @@ import 'package:collection/collection.dart';
 import 'package:dio/dio.dart' show CancelToken, DioException, DioExceptionType;
 import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:persynth/personality/model_settings.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/personality/reasoning_settings.dart';
-import 'package:persynth/plugins/plugin.dart';
-import 'package:persynth/plugins/plugin_registry.dart';
+import 'package:snya/personality/model_settings.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/personality/reasoning_settings.dart';
+import 'package:snya/plugins/plugin.dart';
+import 'package:snya/plugins/plugin_registry.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'insight_chat_controller.g.dart';

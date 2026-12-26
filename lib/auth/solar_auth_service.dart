@@ -8,7 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:http/http.dart' as http;
 
-import 'package:persynth/shared/user_agent.dart';
+import 'package:snya/shared/user_agent.dart';
 
 /// What the user has to approve before a device-flow sign-in can finish: the
 /// code, and the page that takes it. [verificationUriComplete] carries the code
@@ -85,7 +85,7 @@ class SolarAuthService {
     'SOLAR_OAUTH_CLIENT_ID',
     defaultValue: 'persona',
   );
-  static const callbackScheme = 'persynth';
+  static const callbackScheme = 'snya';
   static const redirectUri = '$callbackScheme://oauth/callback';
   static const loopbackPort = 42872;
   static const loopbackCallbackUrlScheme = 'http://127.0.0.1:$loopbackPort';
@@ -99,7 +99,7 @@ class SolarAuthService {
   /// per origin, for a flow the provider already answers without either.
   static const deviceCodeGrant = 'urn:ietf:params:oauth:grant-type:device_code';
 
-  static const sessionKey = 'synthpet_solar_network_oauth_session';
+  static const sessionKey = 'snya_solar_network_oauth_session';
 
   final FlutterSecureStorage _storage;
   final http.Client _client;
@@ -518,7 +518,7 @@ class SolarAuthService {
 
   /// Where the provider returns the authorization code.
   ///
-  /// Android, iOS and macOS answer the `persynth` scheme; Windows and Linux
+  /// Android, iOS and macOS answer the `snya` scheme; Windows and Linux
   /// cannot register one and listen on a loopback port instead. The web does
   /// neither — it never reaches this, because it signs in with the device flow
   /// in [_authorizeDevice].

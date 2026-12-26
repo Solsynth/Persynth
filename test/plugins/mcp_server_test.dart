@@ -4,14 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart' as mui;
-import 'package:persynth/personality/local_tool.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/plugins/mcp_client.dart';
-import 'package:persynth/plugins/mcp_server_plugin.dart';
-import 'package:persynth/plugins/mcp_servers.dart';
-import 'package:persynth/plugins/mcp_servers_section.dart';
-import 'package:persynth/plugins/plugin.dart';
-import 'package:persynth/plugins/plugin_registry.dart';
+import 'package:snya/personality/local_tool.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/plugins/mcp_client.dart';
+import 'package:snya/plugins/mcp_server_plugin.dart';
+import 'package:snya/plugins/mcp_servers.dart';
+import 'package:snya/plugins/mcp_servers_section.dart';
+import 'package:snya/plugins/plugin.dart';
+import 'package:snya/plugins/plugin_registry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The shape the model's providers accept once the server has namespaced a
@@ -359,7 +359,7 @@ void main() {
       true,
     );
     final preferences = container.read(sharedPreferencesProvider);
-    expect(preferences.getBool('persynth_plugin_mcp_home'), isTrue);
+    expect(preferences.getBool('snya_plugin_mcp_home'), isTrue);
 
     await container.read(mcpServersProvider.notifier).remove(server.id);
     await pumpEventQueue();
@@ -370,7 +370,7 @@ void main() {
       isNot(contains('mcp_home')),
     );
     expect(tokens.values, isEmpty);
-    expect(preferences.getBool('persynth_plugin_mcp_home'), isNull);
+    expect(preferences.getBool('snya_plugin_mcp_home'), isNull);
   });
 
   testWidgets('a server is connected from the Connections section', (

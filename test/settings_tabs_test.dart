@@ -6,11 +6,11 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:persynth/auth/solar_auth_controller.dart';
-import 'package:persynth/auth/solar_auth_service.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/screens/settings_page.dart';
-import 'package:persynth/theme/app_theme.dart';
+import 'package:snya/auth/solar_auth_controller.dart';
+import 'package:snya/auth/solar_auth_service.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/screens/settings_page.dart';
+import 'package:snya/theme/app_theme.dart';
 
 import 'localization_harness.dart';
 
@@ -46,7 +46,7 @@ void main() {
         overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
         child: localizedApp(
           (context) => MaterialApp(
-            theme: buildPersynthTheme(Brightness.light),
+            theme: buildSnyaTheme(Brightness.light),
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: context.localizationDelegates,
@@ -100,7 +100,7 @@ void main() {
         ],
         child: localizedApp(
           (context) => MaterialApp(
-            theme: buildPersynthTheme(Brightness.light),
+            theme: buildSnyaTheme(Brightness.light),
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: context.localizationDelegates,
@@ -146,7 +146,7 @@ void main() {
         ],
         child: localizedApp(
           (context) => MaterialApp(
-            theme: buildPersynthTheme(Brightness.light),
+            theme: buildSnyaTheme(Brightness.light),
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: context.localizationDelegates,
@@ -178,7 +178,7 @@ void main() {
         overrides: [sharedPreferencesProvider.overrideWithValue(preferences)],
         child: localizedApp(
           (context) => MaterialApp(
-            theme: buildPersynthTheme(Brightness.light),
+            theme: buildSnyaTheme(Brightness.light),
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: context.localizationDelegates,
@@ -200,7 +200,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('显示语言'), findsOneWidget);
-    expect(preferences.getString('persynth_language'), 'zh-CN');
+    expect(preferences.getString('snya_language'), 'zh-CN');
 
     // Handing it back to the machine is a choice in its own right, so it has
     // to stay chosen rather than snapping to whatever resolved.
@@ -210,7 +210,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Display language'), findsOneWidget);
-    expect(preferences.getString('persynth_language'), isNull);
+    expect(preferences.getString('snya_language'), isNull);
     expect(
       tester
           .widget<DropdownButton<String?>>(find.byType(DropdownButton<String?>))

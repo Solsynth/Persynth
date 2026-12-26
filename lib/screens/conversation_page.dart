@@ -18,27 +18,27 @@ import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:pasteboard/pasteboard.dart';
 import 'package:super_context_menu/super_context_menu.dart';
-import 'package:persynth/auth/solar_auth_controller.dart';
-import 'package:persynth/auth/solar_sign_in_panel.dart';
-import 'package:persynth/personality/advanced_settings.dart';
-import 'package:persynth/personality/insight_chat_controller.dart';
-import 'package:persynth/personality/interaction_providers.dart';
-import 'package:persynth/personality/model_settings.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/personality/personality_service.dart';
-import 'package:persynth/personality/reasoning_settings.dart';
-import 'package:persynth/router.dart';
-import 'package:persynth/screens/ai_console_tabs.dart';
-import 'package:persynth/screens/conversation_navigation.dart';
-import 'package:persynth/screens/inbox_sheet.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/agent_avatar.dart';
-import 'package:persynth/widgets/app_sheet.dart';
-import 'package:persynth/widgets/ask_user_form.dart';
-import 'package:persynth/widgets/drive_image.dart';
-import 'package:persynth/widgets/media_lightbox.dart';
-import 'package:persynth/widgets/message_markdown.dart';
+import 'package:snya/auth/solar_auth_controller.dart';
+import 'package:snya/auth/solar_sign_in_panel.dart';
+import 'package:snya/personality/advanced_settings.dart';
+import 'package:snya/personality/insight_chat_controller.dart';
+import 'package:snya/personality/interaction_providers.dart';
+import 'package:snya/personality/model_settings.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/personality/personality_service.dart';
+import 'package:snya/personality/reasoning_settings.dart';
+import 'package:snya/router.dart';
+import 'package:snya/screens/ai_console_tabs.dart';
+import 'package:snya/screens/conversation_navigation.dart';
+import 'package:snya/screens/inbox_sheet.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/agent_avatar.dart';
+import 'package:snya/widgets/app_sheet.dart';
+import 'package:snya/widgets/ask_user_form.dart';
+import 'package:snya/widgets/drive_image.dart';
+import 'package:snya/widgets/media_lightbox.dart';
+import 'package:snya/widgets/message_markdown.dart';
 
 /// Insight: a live conversation with a personality agent, with the account's
 /// other threads in a responsive sidebar.
@@ -708,7 +708,7 @@ class ConversationPage extends HookConsumerWidget {
     if (unauthorized) {
       return Scaffold(
         appBar: AppBar(
-          title: Text('appNamePersynth'.tr()),
+          title: Text('appNameSnya'.tr()),
           actions: [
             IconButton(
               tooltip: 'settings'.tr(),
@@ -1195,7 +1195,7 @@ class _ApprovalCard extends StatelessWidget {
                 child: Text(
                   args,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    fontFamily: PersynthFonts.mono,
+                    fontFamily: SnyaFonts.mono,
                   ),
                 ),
               ),

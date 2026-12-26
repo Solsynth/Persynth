@@ -9,9 +9,9 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 
-import 'package:persynth/auth/solar_auth_service.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/markdown_code_block.dart';
+import 'package:snya/auth/solar_auth_service.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/markdown_code_block.dart';
 
 /// Sticker placeholder convention shared with Solar Network chat:
 /// `:pack-prefix+slug:`.
@@ -24,7 +24,7 @@ final _fenceRegex = RegExp(r'^(`{3,}|~{3,})');
 /// The gap between two paragraphs of one body.
 ///
 /// [MarkdownBody] spaces the blocks inside a single render by
-/// `MarkdownStyleSheet.blockSpacing`, which [persynthMarkdownStyleSheet] sets
+/// `MarkdownStyleSheet.blockSpacing`, which [snyaMarkdownStyleSheet] sets
 /// to this. A blank line is a paragraph here, so the body is rendered a
 /// paragraph at a time and the gap has to be paid across those renders too;
 /// otherwise the model's own paragraphing reads as one wall of text. Either way
@@ -39,7 +39,7 @@ String _stickerUrl(String placeholder) =>
 ///
 /// The body is drawn a paragraph at a time so a paragraph that is only sticker
 /// placeholders can render as stickers; everything else renders through
-/// [MarkdownBody] under [persynthMarkdownStyleSheet]. A blank line here is
+/// [MarkdownBody] under [snyaMarkdownStyleSheet]. A blank line here is
 /// plain text, not a boundary between messages — the log's rows come from the
 /// run's own events — and a blank line inside a fenced code block is neither: a
 /// fence goes with its block, whole.
@@ -51,7 +51,7 @@ class MessageMarkdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final styleSheet = persynthMarkdownStyleSheet(context);
+    final styleSheet = snyaMarkdownStyleSheet(context);
     final body = textStyle == null
         ? styleSheet
         : styleSheet.copyWith(p: textStyle);
@@ -112,7 +112,7 @@ class MessageMarkdown extends StatelessWidget {
       // than climbing to its baseline.
       listItemCrossAxisAlignment: MarkdownListItemCrossAxisAlignment.start,
       onTapLink: (uri, href, title) async {
-        // Persynth has no in-app browser surface yet; links are no-ops until
+        // Snya has no in-app browser surface yet; links are no-ops until
         // an external-url handler lands.
       },
       imageBuilder: (uri, title, alt) {
@@ -201,7 +201,7 @@ List<String> _paragraphs(String text) {
 /// implementation detail of [MessageMarkdown]: a body drawn in one render and a
 /// body split into paragraphs have to be spaced by the same sheet, and only a
 /// test can see that they are.
-MarkdownStyleSheet persynthMarkdownStyleSheet(BuildContext context) {
+MarkdownStyleSheet snyaMarkdownStyleSheet(BuildContext context) {
   final scheme = mui.Theme.of(context).colorScheme;
   final base = MarkdownStyleSheet.fromTheme(Theme.of(context));
   final soft = scheme.onSurfaceVariant;
@@ -214,7 +214,7 @@ MarkdownStyleSheet persynthMarkdownStyleSheet(BuildContext context) {
     Color? color,
     FontStyle? style,
   }) => TextStyle(
-    fontFamily: PersynthFonts.sans,
+    fontFamily: SnyaFonts.sans,
     fontSize: size,
     height: height,
     fontWeight: weight,
@@ -231,7 +231,7 @@ MarkdownStyleSheet persynthMarkdownStyleSheet(BuildContext context) {
     Color? color,
     Color? background,
   }) => TextStyle(
-    fontFamily: PersynthFonts.mono,
+    fontFamily: SnyaFonts.mono,
     fontSize: size,
     height: height,
     fontWeight: weight,

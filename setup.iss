@@ -8,17 +8,17 @@
 #define FullVersion AppVersion + "." + BuildNumber
 
 [Setup]
-AppName=Persynth
+AppName=Snya
 AppVersion={#AppVersion}
 AppPublisher=dev.solsynth
 AppPublisherURL=https://solsynth.dev
-AppUpdatesURL=https://github.com/Solsynth/SynthPet/releases
+AppUpdatesURL=https://github.com/Solsynth/Persynth/releases
 AppCopyright=Copyright © 2026 dev.solsynth
 VersionInfoVersion={#FullVersion}
-UninstallDisplayName=Persynth
-UninstallDisplayIcon={app}\persynth.exe
+UninstallDisplayName=Snya
+UninstallDisplayIcon={app}\snya.exe
 
-DefaultDirName={commonpf}\Persynth
+DefaultDirName={commonpf}\Snya
 ; Reuse the directory of an existing installation so an unattended update
 ; (/SILENT) replaces the same files the running build came from.
 UsePreviousAppDir=yes
@@ -39,27 +39,27 @@ PrivilegesRequired=admin
 Source: ".\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Persynth"; Filename: "{app}\persynth.exe"; IconFilename: "{app}\persynth.exe"
-Name: "{group}\{cm:UninstallProgram,Persynth}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Persynth"; Filename: "{app}\persynth.exe"; Tasks: desktopicon
+Name: "{group}\Snya"; Filename: "{app}\snya.exe"; IconFilename: "{app}\snya.exe"
+Name: "{group}\{cm:UninstallProgram,Snya}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\Snya"; Filename: "{app}\snya.exe"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Run]
-Filename: "{app}\persynth.exe"; Description: "Launch Persynth"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\snya.exe"; Description: "Launch Snya"; Flags: nowait postinstall skipifsilent
 ; The updater runs this installer with /SILENT, and Setup closes the running
-; Persynth through the Restart Manager before replacing its files. Nothing is
+; Snya through the Restart Manager before replacing its files. Nothing is
 ; left on screen afterwards and RestartApplications cannot bring it back
 ; (Flutter's Windows runner never calls RegisterApplicationRestart), so relaunch
 ; the installed build with the original, non-elevated user token.
-Filename: "{app}\persynth.exe"; Flags: nowait runasoriginaluser skipifnotsilent
+Filename: "{app}\snya.exe"; Flags: nowait runasoriginaluser skipifnotsilent
 
 ; Stop the app before removing files locked by Flutter/the embedded browser.
 [UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM persynth.exe"; Flags: runhidden waituntilterminated skipifdoesntexist
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM snya.exe"; Flags: runhidden waituntilterminated skipifdoesntexist
 
 [UninstallDelete]
-Type: filesandordirs; Name: "{userappdata}\dev.solsynth\persynth"
-Type: files; Name: "{group}\Persynth.lnk"
-Type: files; Name: "{autodesktop}\Persynth.lnk"
+Type: filesandordirs; Name: "{userappdata}\dev.solsynth\snya"
+Type: files; Name: "{group}\Snya.lnk"
+Type: files; Name: "{autodesktop}\Snya.lnk"

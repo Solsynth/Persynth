@@ -48,7 +48,7 @@ final class PersonalityAgentsProvider
   }
 }
 
-String _$personalityAgentsHash() => r'23550f99c85bd2e56563b6fd0ea673d17666461f';
+String _$personalityAgentsHash() => r'86172edefd7636ff23197f9e43cc92910ca2f477';
 
 /// The account's threads, newest first.
 

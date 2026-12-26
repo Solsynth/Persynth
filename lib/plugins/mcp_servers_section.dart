@@ -23,10 +23,10 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:easy_localization/easy_localization.dart';
-import 'package:persynth/plugins/mcp_config.dart';
-import 'package:persynth/plugins/mcp_servers.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/app_sheet.dart';
+import 'package:snya/plugins/mcp_config.dart';
+import 'package:snya/plugins/mcp_servers.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/app_sheet.dart';
 
 /// The MCP servers the user connected, and what each one last answered.
 class McpServersSection extends ConsumerWidget {
@@ -281,7 +281,7 @@ class _McpConfigSheet extends HookConsumerWidget {
             minLines: 6,
             maxLines: 12,
             style: const TextStyle(
-              fontFamily: PersynthFonts.mono,
+              fontFamily: SnyaFonts.mono,
               fontSize: 12,
               height: 1.4,
             ),

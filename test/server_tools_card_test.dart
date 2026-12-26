@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:persynth/personality/agent_extensions.dart';
-import 'package:persynth/personality/interaction_providers.dart';
-import 'package:persynth/screens/server_tools_card.dart';
+import 'package:snya/personality/agent_extensions.dart';
+import 'package:snya/personality/interaction_providers.dart';
+import 'package:snya/screens/server_tools_card.dart';
 
 void main() {
   testWidgets('ServerToolsCard renders OAuth status and approval policy', (

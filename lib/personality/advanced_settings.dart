@@ -1,10 +1,10 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:persynth/personality/personality_network.dart';
+import 'package:snya/personality/personality_network.dart';
 
 /// SharedPreferences key holding whether per-turn token counts and context
 /// diagnostics are shown below assistant bubbles.
-const kShowAdvancedDiagnosticsStoreKey = 'persynth_show_advanced_diagnostics';
+const kShowAdvancedDiagnosticsStoreKey = 'snya_show_advanced_diagnostics';
 
 /// Advanced user preference: when enabled, assistant replies show a compact
 /// per-turn token/context footer that opens context diagnostics on tap.

@@ -7,10 +7,10 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import 'package:persynth/personality/console_providers.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/theme/app_theme.dart';
+import 'package:snya/personality/console_providers.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/theme/app_theme.dart';
 
 /// Starts a scoped Persona API credential and returns ready-to-use config or
 /// provider-plugin files for a local coding agent (`opencode`, `pi`, `omp`,
@@ -403,7 +403,7 @@ class _CopyBlock extends StatelessWidget {
                     value,
                     style: monospace
                         ? theme.textTheme.labelSmall?.copyWith(
-                            fontFamily: PersynthFonts.mono,
+                            fontFamily: SnyaFonts.mono,
                           )
                         : theme.textTheme.bodyMedium,
                   ),

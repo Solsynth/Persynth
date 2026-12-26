@@ -1,4 +1,4 @@
-# Releasing Persynth
+# Releasing Snya
 
 Two workflows live in `.github/workflows`:
 
@@ -36,7 +36,7 @@ version, so it fails before uploading while the repository has no tags.
 | Platform | Artifact |
 | --- | --- |
 | Windows | `windows-x86_64-setup.exe` (Inno Setup, from `setup.iss`) |
-| Linux | `Persynth-x86_64.AppImage` (from `buildtools/build-appimage.sh`) |
+| Linux | `Snya-x86_64.AppImage` (from `buildtools/build-appimage.sh`) |
 | Android | `app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk`, `app-x86_64-release.apk` |
 
 macOS and iOS are archived by Xcode Cloud, not by `build.yml`; their icons come
@@ -102,7 +102,7 @@ so both plists declare the keys:
 A Socommon bump can pull a new plugin in underneath the app and reintroduce the
 rejection — `gal` arrived with the `solar_network_foundation` ref this document
 pins. After one, compare `otool -L` on a fresh `flutter build macos` (the Debug
-bundle puts the app's code in `Contents/MacOS/Persynth.debug.dylib`) or iOS build
+bundle puts the app's code in `Contents/MacOS/Snya.debug.dylib`) or iOS build
 against that table.
 
 ## In-app updates
@@ -120,7 +120,7 @@ a local build, hand it the product explicitly:
 ```bash
 flutter run \
   --dart-define=DISTRIBUTION_API_BASE_URL=https://api.solian.app/dist \
-  --dart-define=DISTRIBUTION_PRODUCT_ID=<Persynth's product id>
+  --dart-define=DISTRIBUTION_PRODUCT_ID=<Snya's product id>
 ```
 
 Android installs a downloaded APK itself, which needs the
@@ -153,7 +153,7 @@ Settings → Secrets and variables → Actions.
 | Name | Value |
 | --- | --- |
 | `DISTRIBUTION_API_BASE_URL` | Solsynth Express API base, including the `/api` prefix |
-| `DISTRIBUTION_PRODUCT_ID` | Persynth's product id in Solsynth Express |
+| `DISTRIBUTION_PRODUCT_ID` | Snya's product id in Solsynth Express |
 
 Both are read twice: the upload job publishes the artifacts with them, and each
 build job passes them to `flutter build` as

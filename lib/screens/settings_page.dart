@@ -6,24 +6,24 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import 'package:persynth/auth/solar_auth_controller.dart';
-import 'package:persynth/auth/solar_auth_service.dart';
-import 'package:persynth/auth/solar_sign_in_panel.dart';
-import 'package:persynth/personality/advanced_settings.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/personality/personality_service.dart';
-import 'package:persynth/personality/personality_session.dart';
-import 'package:persynth/plugins/mcp_servers_section.dart';
-import 'package:persynth/plugins/plugin.dart';
-import 'package:persynth/plugins/plugin_registry.dart';
-import 'package:persynth/screens/ai_console_tabs.dart';
-import 'package:persynth/screens/knowledge_tab.dart';
-import 'package:persynth/screens/notification_preferences_card.dart';
-import 'package:persynth/screens/personalization_card.dart';
-import 'package:persynth/screens/providers_tab.dart';
-import 'package:persynth/screens/server_tools_card.dart';
-import 'package:persynth/shared/app_update.dart';
-import 'package:persynth/theme/app_theme.dart';
+import 'package:snya/auth/solar_auth_controller.dart';
+import 'package:snya/auth/solar_auth_service.dart';
+import 'package:snya/auth/solar_sign_in_panel.dart';
+import 'package:snya/personality/advanced_settings.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/personality/personality_service.dart';
+import 'package:snya/personality/personality_session.dart';
+import 'package:snya/plugins/mcp_servers_section.dart';
+import 'package:snya/plugins/plugin.dart';
+import 'package:snya/plugins/plugin_registry.dart';
+import 'package:snya/screens/ai_console_tabs.dart';
+import 'package:snya/screens/knowledge_tab.dart';
+import 'package:snya/screens/notification_preferences_card.dart';
+import 'package:snya/screens/personalization_card.dart';
+import 'package:snya/screens/providers_tab.dart';
+import 'package:snya/screens/server_tools_card.dart';
+import 'package:snya/shared/app_update.dart';
+import 'package:snya/theme/app_theme.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart'
     show ScrollEdgeFade;
 
@@ -33,7 +33,7 @@ const double _kSettingsContentWidth = 760;
 
 /// SharedPreferences key holding the language the user picked, as `ll-CC`.
 /// Absent means the app follows the machine's language.
-const _kLanguageOverrideStoreKey = 'persynth_language';
+const _kLanguageOverrideStoreKey = 'snya_language';
 
 /// The pushed settings page: the account and server in General, with the AI
 /// console (agents, models, billing, credentials) folded in as its own tabs.

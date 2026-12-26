@@ -15,8 +15,8 @@ import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:solar_network_foundation/solar_network_foundation.dart';
 import 'package:solar_network_sdk/solar_network_sdk.dart';
 
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
 
 /// Reports a failure to the user the way the rest of the app does.
 ///

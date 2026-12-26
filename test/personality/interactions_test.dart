@@ -12,14 +12,14 @@ import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:persynth/personality/insight_chat_controller.dart';
-import 'package:persynth/personality/local_tool.dart';
-import 'package:persynth/personality/model_settings.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/screens/inbox_sheet.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/ask_user_form.dart';
+import 'package:snya/personality/insight_chat_controller.dart';
+import 'package:snya/personality/local_tool.dart';
+import 'package:snya/personality/model_settings.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/screens/inbox_sheet.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/ask_user_form.dart';
 
 import '../localization_harness.dart';
 
@@ -756,7 +756,7 @@ void main() {
     await tester.pumpWidget(
       localizedApp(
         (context) => MaterialApp(
-          theme: buildPersynthTheme(Brightness.light),
+          theme: buildSnyaTheme(Brightness.light),
           locale: context.locale,
           supportedLocales: context.supportedLocales,
           localizationsDelegates: context.localizationDelegates,
@@ -813,7 +813,7 @@ void main() {
         ],
         child: localizedApp(
           (context) => MaterialApp(
-            theme: buildPersynthTheme(Brightness.light),
+            theme: buildSnyaTheme(Brightness.light),
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: [

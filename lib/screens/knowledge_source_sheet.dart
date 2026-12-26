@@ -5,15 +5,15 @@ import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:persynth/personality/console_providers.dart';
-import 'package:persynth/personality/knowledge_presentation.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/personality/personality_service.dart';
-import 'package:persynth/screens/knowledge_drive_picker.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/app_sheet.dart';
-import 'package:persynth/widgets/knowledge_ui.dart';
+import 'package:snya/personality/console_providers.dart';
+import 'package:snya/personality/knowledge_presentation.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/personality/personality_service.dart';
+import 'package:snya/screens/knowledge_drive_picker.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/app_sheet.dart';
+import 'package:snya/widgets/knowledge_ui.dart';
 
 /// The version history for one source, plus the action to add a new immutable
 /// version from a different Solar Drive file. VitePress sources update through
@@ -115,7 +115,7 @@ class KnowledgeSourceDetailSheet extends HookConsumerWidget {
                       maxLines: 2,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: scheme.onSurfaceVariant,
-                        fontFamily: PersynthFonts.mono,
+                        fontFamily: SnyaFonts.mono,
                         fontSize: 11,
                       ),
                     ),
@@ -256,7 +256,7 @@ class _VersionCard extends StatelessWidget {
               'sha256 $shortHash',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: scheme.onSurfaceVariant,
-                fontFamily: PersynthFonts.mono,
+                fontFamily: SnyaFonts.mono,
                 fontSize: 11,
               ),
             ),

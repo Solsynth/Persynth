@@ -3,9 +3,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:solsynth_express/solsynth_express.dart';
 
-import 'package:persynth/personality/personality_network.dart';
+import 'package:snya/personality/personality_network.dart';
 
-/// Where Persynth's releases are published, and which product in that
+/// Where Snya's releases are published, and which product in that
 /// installation they belong to.
 ///
 /// Both are build-time values: the release workflow passes the same repository
@@ -25,7 +25,7 @@ const String kDistributionProductId = String.fromEnvironment(
 );
 
 /// SharedPreferences key holding whether the app asks for updates on launch.
-const kUpdateChecksStoreKey = 'persynth_update_checks';
+const kUpdateChecksStoreKey = 'snya_update_checks';
 
 /// Whether the launch check runs. The manual check in settings ignores it:
 /// the preference is about a request the user did not make.

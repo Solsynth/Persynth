@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:persynth/personality/console_models.dart';
-import 'package:persynth/personality/knowledge_models.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/personality/personality_service.dart';
+import 'package:snya/personality/console_models.dart';
+import 'package:snya/personality/knowledge_models.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/personality/personality_service.dart';
 
 /// The account's personalization consent (`GET/PUT /persona/profiles/personalization`).
 final personalizationPreferenceProvider =

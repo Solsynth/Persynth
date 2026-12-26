@@ -58,14 +58,14 @@ Future<String> _buildUserAgent() async {
   } catch (_) {
     // Keep the version even when the platform cannot be queried.
   }
-  return 'Persynth/$version ($platformInfo)';
+  return 'Snya/$version ($platformInfo)';
 }
 
 Future<String>? _defaultUserAgent;
 String? _resolvedUserAgent;
 
 /// The app's user agent, built once per process:
-/// `Persynth/<version>+<build> (<platform>; <device>)`, matching Solian's
+/// `Snya/<version>+<build> (<platform>; <device>)`, matching Solian's
 /// `Solian/<version>+<build>` form.
 Future<String> appUserAgent() {
   final resolved = _resolvedUserAgent;

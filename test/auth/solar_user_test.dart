@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:persynth/auth/solar_auth_service.dart';
+import 'package:snya/auth/solar_auth_service.dart';
 
 /// The account payload `/stargate/accounts/me` answers with, narrowed to what
 /// the app reads out of it.

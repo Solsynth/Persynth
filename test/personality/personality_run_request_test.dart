@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:persynth/personality/personality_api.dart';
+import 'package:snya/personality/personality_api.dart';
 
 /// A one-shot loopback server that records the body of the run request and
 /// answers with a minimal run stream, so the client is exercised end to end:

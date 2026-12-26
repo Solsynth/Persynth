@@ -3,16 +3,16 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:persynth/personality/agent_extensions.dart';
-import 'package:persynth/personality/console_models.dart';
-import 'package:persynth/personality/knowledge_models.dart';
-import 'package:persynth/personality/local_tool.dart';
-import 'package:persynth/personality/personality_network.dart';
+import 'package:snya/personality/agent_extensions.dart';
+import 'package:snya/personality/console_models.dart';
+import 'package:snya/personality/knowledge_models.dart';
+import 'package:snya/personality/local_tool.dart';
+import 'package:snya/personality/personality_network.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-export 'package:persynth/personality/agent_extensions.dart';
-export 'package:persynth/personality/console_models.dart';
-export 'package:persynth/personality/knowledge_models.dart';
+export 'package:snya/personality/agent_extensions.dart';
+export 'package:snya/personality/console_models.dart';
+export 'package:snya/personality/knowledge_models.dart';
 
 part 'personality_api.g.dart';
 

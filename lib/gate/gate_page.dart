@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:persynth/auth/solar_auth_controller.dart';
-import 'package:persynth/auth/solar_sign_in_panel.dart';
-import 'package:persynth/router.dart';
-import 'package:persynth/theme/app_theme.dart';
+import 'package:snya/auth/solar_auth_controller.dart';
+import 'package:snya/auth/solar_sign_in_panel.dart';
+import 'package:snya/router.dart';
+import 'package:snya/theme/app_theme.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart'
     show ScrollEdgeFade;
 
@@ -103,7 +103,7 @@ class _SignInPanel extends StatelessWidget {
         ),
         const Gap(SolSpace.xl),
         Text(
-          'appNamePersynth'.tr(),
+          'appNameSnya'.tr(),
           textAlign: TextAlign.center,
           style: theme.textTheme.headlineMedium?.copyWith(letterSpacing: -0.5),
         ),

@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
-import 'package:persynth/auth/solar_auth_service.dart';
+import 'package:snya/auth/solar_auth_service.dart';
 
 /// Answers the endpoints a device sign-in walks, in the order it walks them,
 /// and records the paths it was asked for.
@@ -86,7 +86,7 @@ void main() {
       final service = SolarAuthService(
         client: client,
         isWeb: true,
-        userAgent: () async => 'Persynth/test',
+        userAgent: () async => 'Snya/test',
       );
 
       final user = await service.signIn(onDeviceCode: shown.add);
@@ -114,7 +114,7 @@ void main() {
       ]);
       expect(
         client.headers.map((headers) => headers['User-Agent']),
-        everyElement('Persynth/test'),
+        everyElement('Snya/test'),
       );
       expect(client.bodies[1], {'client_id': 'persona', 'scope': '*'});
       expect(client.bodies[4], {
@@ -136,7 +136,7 @@ void main() {
       final service = SolarAuthService(
         client: client,
         isWeb: true,
-        userAgent: () async => 'Persynth/test',
+        userAgent: () async => 'Snya/test',
       );
 
       await expectLater(
@@ -165,7 +165,7 @@ void main() {
     final service = SolarAuthService(
       client: client,
       isWeb: true,
-      userAgent: () async => 'Persynth/test',
+      userAgent: () async => 'Snya/test',
     );
 
     await expectLater(
@@ -190,7 +190,7 @@ void main() {
     final service = SolarAuthService(
       client: client,
       isWeb: true,
-      userAgent: () async => 'Persynth/test',
+      userAgent: () async => 'Snya/test',
     );
 
     await expectLater(

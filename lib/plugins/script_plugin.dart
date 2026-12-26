@@ -14,9 +14,9 @@ import 'package:flutter/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island_plugin_foundation/island_plugin_foundation.dart';
 
-import 'package:persynth/personality/local_tool.dart';
-import 'package:persynth/plugins/plugin.dart';
-import 'package:persynth/plugins/script_tools_api.dart';
+import 'package:snya/personality/local_tool.dart';
+import 'package:snya/plugins/plugin.dart';
+import 'package:snya/plugins/script_tools_api.dart';
 
 class ScriptPlugin extends SnPlugin {
   const ScriptPlugin({

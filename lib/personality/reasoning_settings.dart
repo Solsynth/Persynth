@@ -1,6 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:persynth/personality/personality_network.dart';
+import 'package:snya/personality/personality_network.dart';
 
 /// How much the companion should reason before answering.
 ///
@@ -69,7 +69,7 @@ enum ReasoningSetting {
 }
 
 /// SharedPreferences key holding the chosen reasoning setting.
-const kReasoningSettingStoreKey = 'persynth_reasoning_setting';
+const kReasoningSettingStoreKey = 'snya_reasoning_setting';
 
 /// The reasoning preference, persisted across launches and sent with every
 /// run. A run cannot change it midway — the server reads the controls when the

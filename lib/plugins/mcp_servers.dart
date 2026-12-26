@@ -33,18 +33,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/plugins/mcp_client.dart';
-import 'package:persynth/plugins/mcp_config.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/plugins/mcp_client.dart';
+import 'package:snya/plugins/mcp_config.dart';
 
 /// The `SharedPreferences` key the configured servers are stored under.
-const String kMcpServersStoreKey = 'persynth_mcp_servers';
+const String kMcpServersStoreKey = 'snya_mcp_servers';
 
 /// The secure-storage key one server's access token is stored under.
 ///
 /// A token is a credential, so it goes to the keychain rather than to the
 /// preferences the server list itself lives in.
-String mcpTokenStoreKey(String serverId) => 'persynth_mcp_token_$serverId';
+String mcpTokenStoreKey(String serverId) => 'snya_mcp_token_$serverId';
 
 /// One MCP server the user connected.
 @immutable
@@ -239,7 +239,7 @@ class McpServersNotifier extends Notifier<List<SnMcpServer>> {
     // if a server were added under the same name again.
     await ref
         .read(sharedPreferencesProvider)
-        .remove('persynth_plugin_${mcpServerPluginId(id)}');
+        .remove('snya_plugin_${mcpServerPluginId(id)}');
   }
 
   /// The endpoint the user typed, or a throw the settings row reports.

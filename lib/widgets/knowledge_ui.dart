@@ -3,9 +3,9 @@ import 'package:gap/gap.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:persynth/personality/knowledge_presentation.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/theme/app_theme.dart';
+import 'package:snya/personality/knowledge_presentation.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/theme/app_theme.dart';
 
 /// The small heading used inside the knowledge surfaces, matching the console
 /// tabs' section labels: accent colour, tight tracking, left aligned.
@@ -62,7 +62,7 @@ class KnowledgeMetaChip extends StatelessWidget {
         style: theme.textTheme.labelSmall?.copyWith(
           color: emphasis ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
           fontSize: 11,
-          fontFamily: mono ? PersynthFonts.mono : null,
+          fontFamily: mono ? SnyaFonts.mono : null,
           letterSpacing: mono ? 0 : null,
         ),
       ),

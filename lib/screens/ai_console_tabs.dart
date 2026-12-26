@@ -5,14 +5,14 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:persynth/personality/console_providers.dart';
-import 'package:persynth/personality/personality_api.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/screens/agent_editor_sheet.dart';
-import 'package:persynth/screens/agent_memories_sheet.dart';
-import 'package:persynth/screens/local_agent_setup_sheet.dart';
-import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/app_sheet.dart';
+import 'package:snya/personality/console_providers.dart';
+import 'package:snya/personality/personality_api.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/screens/agent_editor_sheet.dart';
+import 'package:snya/screens/agent_memories_sheet.dart';
+import 'package:snya/screens/local_agent_setup_sheet.dart';
+import 'package:snya/theme/app_theme.dart';
+import 'package:snya/widgets/app_sheet.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -1527,7 +1527,7 @@ class _EngineRow extends StatelessWidget {
                     Text(
                       label,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        fontFamily: PersynthFonts.mono,
+                        fontFamily: SnyaFonts.mono,
                         color: foreground,
                       ),
                     ),
@@ -1888,7 +1888,7 @@ class _SpendBreakdown extends StatelessWidget {
                   child: Text(
                     total,
                     style: theme.textTheme.titleMedium?.copyWith(
-                      fontFamily: PersynthFonts.mono,
+                      fontFamily: SnyaFonts.mono,
                     ),
                   ),
                 ),
@@ -1970,7 +1970,7 @@ class _BucketGroup extends StatelessWidget {
                           : _actionLabel(bucket.key),
                       style: identifier
                           ? theme.textTheme.bodySmall?.copyWith(
-                              fontFamily: PersynthFonts.mono,
+                              fontFamily: SnyaFonts.mono,
                             )
                           : theme.textTheme.bodyMedium,
                       overflow: TextOverflow.ellipsis,
@@ -2085,7 +2085,7 @@ class _LedgerRow extends StatelessWidget {
             Text(
               model,
               style: theme.textTheme.labelSmall?.copyWith(
-                fontFamily: PersynthFonts.mono,
+                fontFamily: SnyaFonts.mono,
               ),
               overflow: TextOverflow.ellipsis,
             ),

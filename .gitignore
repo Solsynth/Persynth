@@ -35,8 +35,8 @@ migrate_working_dir/
 
 # Release packaging output (buildtools/appimagetool-*.AppImage stays tracked)
 /Installer/
-/Persynth*.AppImage
-Persynth.AppDir/
+/Snya*.AppImage
+Snya.AppDir/
 
 # Symbolication related
 app.*.symbols

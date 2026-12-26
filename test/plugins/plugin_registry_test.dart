@@ -2,10 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:persynth/personality/local_tool.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/plugins/plugin.dart';
-import 'package:persynth/plugins/plugin_registry.dart';
+import 'package:snya/personality/local_tool.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/plugins/plugin.dart';
+import 'package:snya/plugins/plugin_registry.dart';
 
 /// An on-demand plugin that exists only in the test: proof that a capability
 /// added to the registry is advertised, loadable and replaces its server copy
@@ -264,8 +264,8 @@ void main() {
     // cannot grant anything — including the removed web plugins' switches.
     final container = await _launch({
       pluginStoreKey('removed_plugin'): true,
-      'persynth_local_tools_web': true,
-      'persynth_plugin_web_search': true,
+      'snya_local_tools_web': true,
+      'snya_plugin_web_search': true,
     });
 
     expect(

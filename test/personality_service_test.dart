@@ -7,14 +7,14 @@ import 'package:http/http.dart';
 import 'package:http/io_client.dart';
 import 'package:http/testing.dart';
 
-import 'package:persynth/personality/personality_service.dart';
+import 'package:snya/personality/personality_service.dart';
 
 void main() {
   test('sends an OpenAI-compatible Personality Core chat request', () async {
     late Request request;
     final service = PersonalityCoreService(
       tokenResolver: () async => 'token-123',
-      userAgent: () async => 'Persynth/test',
+      userAgent: () async => 'Snya/test',
       client: MockClient((incoming) async {
         request = incoming;
         return Response(
@@ -37,7 +37,7 @@ void main() {
       endsWith('/persona/v1/chat/completions'),
     );
     expect(request.headers['authorization'], 'Bearer token-123');
-    expect(request.headers['User-Agent'], 'Persynth/test');
+    expect(request.headers['User-Agent'], 'Snya/test');
     expect(jsonDecode(request.body), {
       'model': 'mochi',
       'stream': false,

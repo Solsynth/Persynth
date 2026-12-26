@@ -6,10 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:persynth/personality/personality_network.dart';
-import 'package:persynth/screens/ai_console_tabs.dart';
-import 'package:persynth/screens/settings_page.dart';
-import 'package:persynth/theme/app_theme.dart';
+import 'package:snya/personality/personality_network.dart';
+import 'package:snya/screens/ai_console_tabs.dart';
+import 'package:snya/screens/settings_page.dart';
+import 'package:snya/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'localization_harness.dart';
@@ -198,7 +198,7 @@ void main() {
         ],
         child: localizedApp(
           (context) => MaterialApp(
-            theme: buildPersynthTheme(Brightness.light),
+            theme: buildSnyaTheme(Brightness.light),
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: context.localizationDelegates,
@@ -284,7 +284,7 @@ void main() {
         ],
         child: localizedApp(
           (context) => MaterialApp(
-            theme: buildPersynthTheme(Brightness.light),
+            theme: buildSnyaTheme(Brightness.light),
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: context.localizationDelegates,
@@ -337,7 +337,7 @@ void main() {
         ],
         child: localizedApp(
           (context) => MaterialApp(
-            theme: buildPersynthTheme(Brightness.light),
+            theme: buildSnyaTheme(Brightness.light),
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: context.localizationDelegates,

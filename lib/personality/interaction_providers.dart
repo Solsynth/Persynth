@@ -1,7 +1,7 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:persynth/personality/agent_extensions.dart';
-import 'package:persynth/personality/personality_network.dart';
+import 'package:snya/personality/agent_extensions.dart';
+import 'package:snya/personality/personality_network.dart';
 
 /// Pending questions/approvals and unread notifications for the signed-in
 /// account. Invalidated after any answer, decision or read acknowledgement.
