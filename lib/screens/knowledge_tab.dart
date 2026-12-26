@@ -14,6 +14,7 @@ import 'package:persynth/screens/ai_console_tabs.dart'
     show SnPersonalityModel, personalityModelsProvider;
 import 'package:persynth/screens/knowledge_sheets.dart';
 import 'package:persynth/screens/knowledge_source_sheet.dart';
+import 'package:persynth/screens/knowledge_sync_sheet.dart';
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/app_sheet.dart';
 import 'package:persynth/widgets/knowledge_ui.dart';
@@ -220,6 +221,11 @@ class _KnowledgeBaseCard extends StatelessWidget {
                           ),
                         ),
                         KnowledgeMetaChip(modelLabel, mono: true),
+                        if (kb.isPublic)
+                          KnowledgeMetaChip(
+                            'publicKnowledgeBaseBadge'.tr(),
+                            emphasis: true,
+                          ),
                       ],
                     ),
                   ],
@@ -498,6 +504,11 @@ class _KnowledgeBaseDetail extends HookConsumerWidget {
                         : kb.embeddingModel.trim(),
                     mono: true,
                   ),
+                  if (kb.isPublic)
+                    KnowledgeMetaChip(
+                      'publicKnowledgeBaseBadge'.tr(),
+                      emphasis: true,
+                    ),
                 ],
               ),
             ),
@@ -510,6 +521,8 @@ class _KnowledgeBaseDetail extends HookConsumerWidget {
               submittedQuery: submittedSearch.value,
               onSearch: runSearch,
             ),
+            const Gap(SolSpace.lg),
+            _KnowledgeSyncCard(kb: kb),
             const Gap(SolSpace.xxl),
             Row(
               children: [
@@ -553,6 +566,222 @@ class _KnowledgeBaseDetail extends HookConsumerWidget {
 /// The search desk: one query across the active source versions, with the
 /// heading trail and source title kept in every hit so a result can be
 /// checked without guessing where the model found it.
+class _KnowledgeSyncCard extends ConsumerWidget {
+  const _KnowledgeSyncCard({required this.kb});
+
+  final SnKnowledgeBase kb;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final config = kb.syncConfig;
+
+    Future<void> edit() async {
+      await showAppSheet<SnKnowledgeBase>(
+        context,
+        title: 'scheduleSyncSheetTitle'.tr(),
+        heightFactor: 0.9,
+        scrollable: false,
+        builder: (_) => KnowledgeSyncScheduleSheet(kbId: kb.id, existing: kb),
+      );
+      if (context.mounted) ref.invalidate(knowledgeBasesProvider);
+    }
+
+    Future<void> remove() async {
+      final confirmed = await showConfirmSheet(
+        context,
+        title: 'deleteSyncScheduleConfirmation'.tr(),
+        message: 'deleteSyncScheduleDescription'.tr(),
+        confirmLabel: 'delete'.tr(),
+        isDanger: true,
+      );
+      if (confirmed != true || !context.mounted) return;
+      try {
+        await ref.read(personalityApiProvider).deleteKnowledgeSyncConfig(kb.id);
+        ref.invalidate(knowledgeBasesProvider);
+        if (context.mounted) showSnackBar('syncScheduleRemoved'.tr());
+      } catch (e) {
+        if (context.mounted) showSnackBar(personalityErrorMessage(e));
+      }
+    }
+
+    Future<void> toggle(bool value) async {
+      final current = config;
+      if (current == null) return;
+      try {
+        await ref
+            .read(personalityApiProvider)
+            .saveKnowledgeSyncConfig(kb.id, current.copyWith(enabled: value));
+        ref.invalidate(knowledgeBasesProvider);
+      } catch (e) {
+        if (context.mounted) showSnackBar(personalityErrorMessage(e));
+      }
+    }
+
+    final minutes = ((config?.intervalSeconds ?? 3600) / 60).round();
+    final frequency = minutes >= 60 && minutes % 60 == 0
+        ? 'syncEveryHours'.tr(namedArgs: {'count': '${minutes ~/ 60}'})
+        : 'syncEveryMinutes'.tr(namedArgs: {'count': '$minutes'});
+
+    return Container(
+      padding: const EdgeInsets.all(SolSpace.card),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(SolRadius.card),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Symbols.cloud_sync_rounded, size: 18, color: scheme.primary),
+              const Gap(SolSpace.sm),
+              Expanded(
+                child: Text(
+                  'scheduledSync'.tr(),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (config != null)
+                Switch(
+                  value: config.enabled,
+                  onChanged: (value) => toggle(value),
+                ),
+            ],
+          ),
+          if (config == null) ...[
+            const Gap(SolSpace.xs),
+            Text(
+              'scheduledSyncEmpty'.tr(),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.4,
+              ),
+            ),
+            const Gap(SolSpace.md),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: edit,
+                icon: const Icon(Symbols.schedule_rounded, size: 18),
+                label: Text('setSyncSchedule'.tr()),
+              ),
+            ),
+          ] else ...[
+            const Gap(SolSpace.sm),
+            Text(
+              config.sourceLabel,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontFamily: PersynthFonts.mono,
+                fontSize: 11,
+              ),
+            ),
+            const Gap(SolSpace.sm),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                KnowledgeMetaChip(
+                  config.enabled ? 'syncActive'.tr() : 'syncPaused'.tr(),
+                  emphasis: config.enabled,
+                ),
+                KnowledgeMetaChip(
+                  config.isLocal
+                      ? 'vitepressLocal'.tr()
+                      : 'vitepressRemote'.tr(),
+                ),
+                KnowledgeMetaChip(frequency),
+              ],
+            ),
+            const Gap(SolSpace.md),
+            Wrap(
+              spacing: SolSpace.xl,
+              runSpacing: SolSpace.sm,
+              children: [
+                _SyncStat(
+                  label: 'syncNextRun'.tr(),
+                  value: kb.nextSyncAt == null
+                      ? 'syncNotScheduled'.tr()
+                      : _formatSyncTime(kb.nextSyncAt!),
+                ),
+                _SyncStat(
+                  label: 'syncLastRun'.tr(),
+                  value: kb.lastSyncedAt == null
+                      ? 'syncNever'.tr()
+                      : _formatSyncTime(kb.lastSyncedAt!),
+                ),
+              ],
+            ),
+            if (kb.lastSyncError.trim().isNotEmpty) ...[
+              const Gap(SolSpace.sm),
+              KnowledgeFormError(kb.lastSyncError.trim()),
+            ],
+            const Gap(SolSpace.xs),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton.icon(
+                  onPressed: edit,
+                  icon: const Icon(Symbols.edit_rounded, size: 16),
+                  label: Text('editSyncSchedule'.tr()),
+                ),
+                TextButton.icon(
+                  onPressed: remove,
+                  icon: const Icon(Symbols.delete_outline_rounded, size: 16),
+                  label: Text('removeSyncSchedule'.tr()),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+String _formatSyncTime(DateTime value) {
+  final local = value.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${local.year}-${two(local.month)}-${two(local.day)} ${two(local.hour)}:${two(local.minute)}';
+}
+
+class _SyncStat extends StatelessWidget {
+  const _SyncStat({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const Gap(2),
+        Text(
+          value,
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class KnowledgeSearchCard extends StatelessWidget {
   const KnowledgeSearchCard({
     super.key,

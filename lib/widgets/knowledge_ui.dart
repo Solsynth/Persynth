@@ -32,10 +32,16 @@ class KnowledgeSectionHeading extends StatelessWidget {
 }
 
 class KnowledgeMetaChip extends StatelessWidget {
-  const KnowledgeMetaChip(this.text, {super.key, this.mono = false});
+  const KnowledgeMetaChip(
+    this.text, {
+    super.key,
+    this.mono = false,
+    this.emphasis = false,
+  });
 
   final String text;
   final bool mono;
+  final bool emphasis;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +50,9 @@ class KnowledgeMetaChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
+        color: emphasis
+            ? scheme.primaryContainer
+            : scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(SolRadius.sm),
       ),
       child: Text(
@@ -52,7 +60,7 @@ class KnowledgeMetaChip extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.labelSmall?.copyWith(
-          color: scheme.onSurfaceVariant,
+          color: emphasis ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
           fontSize: 11,
           fontFamily: mono ? PersynthFonts.mono : null,
           letterSpacing: mono ? 0 : null,

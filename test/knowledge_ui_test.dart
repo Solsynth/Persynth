@@ -10,9 +10,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:persynth/personality/console_providers.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/personality/personality_service.dart';
+import 'package:persynth/screens/agent_editor_sheet.dart';
 import 'package:persynth/screens/ai_console_tabs.dart'
     show SnPersonalityModel, personalityModelsProvider;
 import 'package:persynth/screens/knowledge_tab.dart';
@@ -97,7 +99,42 @@ class _FakeKnowledgeApi extends PersonalityApi {
   String? lastSearchQuery;
   String? lastSourceDriveFileId;
   String? lastSyncUrl;
+  SnKnowledgeSyncConfig? lastSavedSyncConfig;
+  bool syncConfigDeleted = false;
+  bool? lastUpdatePublic;
+  Map<String, dynamic>? lastAgentPatch;
   int _sequence = 0;
+
+  @override
+  Future<SnPersonalityAgent> updateAgent(
+    String id,
+    Map<String, dynamic> patch,
+  ) async {
+    lastAgentPatch = patch;
+    return SnPersonalityAgent(
+      id: id,
+      name: patch['name']?.toString() ?? 'Reader',
+      enabled: true,
+      defaultSkills: [
+        for (final item in (patch['default_skills'] as List? ?? const []))
+          item.toString(),
+      ],
+      alwaysSkills: [
+        for (final item in (patch['always_skills'] as List? ?? const []))
+          item.toString(),
+      ],
+      defaultKnowledgeBases: [
+        for (final item
+            in (patch['default_knowledge_bases'] as List? ?? const []))
+          item.toString(),
+      ],
+      alwaysKnowledgeBases: [
+        for (final item
+            in (patch['always_knowledge_bases'] as List? ?? const []))
+          item.toString(),
+      ],
+    );
+  }
 
   @override
   Future<List<SnKnowledgeBase>> listKnowledgeBases() async => List.of(bases);
@@ -107,6 +144,7 @@ class _FakeKnowledgeApi extends PersonalityApi {
     required String name,
     String description = '',
     String embeddingModel = '',
+    bool? isPublic,
   }) async {
     lastCreateName = name;
     lastCreateDescription = description;
@@ -116,6 +154,7 @@ class _FakeKnowledgeApi extends PersonalityApi {
       name: name,
       description: description,
       embeddingModel: embeddingModel,
+      isPublic: isPublic ?? false,
     );
     bases.insert(0, created);
     sources[created.id] = [];
@@ -127,16 +166,67 @@ class _FakeKnowledgeApi extends PersonalityApi {
     String id, {
     required String name,
     String description = '',
+    bool? isPublic,
   }) async {
+    lastUpdatePublic = isPublic;
     final index = bases.indexWhere((base) => base.id == id);
+    final existing = index >= 0 ? bases[index] : null;
     final updated = SnKnowledgeBase(
       id: id,
       name: name,
       description: description,
-      embeddingModel: index >= 0 ? bases[index].embeddingModel : '',
+      embeddingModel: existing?.embeddingModel ?? '',
+      isPublic: isPublic ?? existing?.isPublic ?? false,
+      syncConfig: existing?.syncConfig,
+      lastSyncedAt: existing?.lastSyncedAt,
+      nextSyncAt: existing?.nextSyncAt,
+      lastSyncError: existing?.lastSyncError ?? '',
     );
     if (index >= 0) bases[index] = updated;
     return updated;
+  }
+
+  @override
+  Future<SnKnowledgeBase> saveKnowledgeSyncConfig(
+    String kbId,
+    SnKnowledgeSyncConfig config,
+  ) async {
+    lastSavedSyncConfig = config;
+    final index = bases.indexWhere((base) => base.id == kbId);
+    if (index < 0) {
+      throw const PersonalityException('Knowledge base not found.');
+    }
+    final existing = bases[index];
+    final updated = SnKnowledgeBase(
+      id: existing.id,
+      name: existing.name,
+      description: existing.description,
+      embeddingModel: existing.embeddingModel,
+      isPublic: existing.isPublic,
+      syncConfig: config,
+      lastSyncedAt: existing.lastSyncedAt,
+      nextSyncAt: config.enabled
+          ? DateTime.now().add(const Duration(minutes: 5))
+          : null,
+      lastSyncError: '',
+    );
+    bases[index] = updated;
+    return updated;
+  }
+
+  @override
+  Future<void> deleteKnowledgeSyncConfig(String kbId) async {
+    syncConfigDeleted = true;
+    final index = bases.indexWhere((base) => base.id == kbId);
+    if (index < 0) return;
+    final existing = bases[index];
+    bases[index] = SnKnowledgeBase(
+      id: existing.id,
+      name: existing.name,
+      description: existing.description,
+      embeddingModel: existing.embeddingModel,
+      isPublic: existing.isPublic,
+    );
   }
 
   @override
@@ -334,6 +424,7 @@ void main() {
       'name': 'Suki',
       'description': 'Product docs.',
       'embedding_model': 'openai/embed',
+      'is_public': false,
       'created_at': '2026-12-26T10:00:00Z',
       'updated_at': '2026-12-26T10:05:00Z',
     };
@@ -371,8 +462,32 @@ void main() {
       return switch (key) {
         'GET /persona/knowledge-bases' => [kbJson],
         'POST /persona/knowledge-bases' => kbJson,
-        'PATCH /persona/knowledge-bases/kb1' => kbJson,
+        'PATCH /persona/knowledge-bases/kb1' => {...kbJson, 'is_public': true},
         'DELETE /persona/knowledge-bases/kb1' => null,
+        'PUT /persona/knowledge-bases/kb1/sync' => {
+          ...kbJson,
+          'sync_config': {
+            'kind': 'vitepress',
+            'url': 'https://kb.solsynth.dev',
+            'path_prefix': '/en/',
+            'limit': 200,
+            'interval_seconds': 3600,
+            'enabled': true,
+          },
+          'next_sync_at': '2026-12-26T11:00:00Z',
+          'last_synced_at': '2026-12-26T10:30:00Z',
+        },
+        'DELETE /persona/knowledge-bases/kb1/sync' => null,
+        'POST /persona/agents' => {
+          'id': 'usr_1',
+          'name': 'Reader',
+          'abilities': ['knowledge'],
+          'default_skills': ['web_fetch'],
+          'always_skills': ['memory'],
+          'default_knowledge_bases': ['kb1'],
+          'always_knowledge_bases': [],
+          'enabled': true,
+        },
         'GET /persona/knowledge-bases/kb1/sources' => [sourceJson],
         'POST /persona/knowledge-bases/kb1/sources' => detailJson,
         'GET /persona/knowledge-bases/kb1/sources/src1' => detailJson,
@@ -427,19 +542,69 @@ void main() {
       name: ' Docs ',
       description: ' Notes ',
       embeddingModel: 'openai/embed',
+      isPublic: true,
     );
     expect(created.id, 'kb1');
     expect(adapter.requests.last.data, {
       'name': 'Docs',
       'description': 'Notes',
       'embedding_model': 'openai/embed',
+      'is_public': true,
     });
 
-    await api.updateKnowledgeBase('kb1', name: 'Docs 2', description: 'New');
+    final updated = await api.updateKnowledgeBase(
+      'kb1',
+      name: 'Docs 2',
+      description: 'New',
+      isPublic: true,
+    );
+    expect(updated.isPublic, isTrue);
     expect(adapter.requests.last.data, {
       'name': 'Docs 2',
       'description': 'New',
+      'is_public': true,
     });
+
+    final scheduled = await api.saveKnowledgeSyncConfig(
+      'kb1',
+      const SnKnowledgeSyncConfig(
+        url: 'https://kb.solsynth.dev',
+        pathPrefix: '/en/',
+        intervalSeconds: 3600,
+      ),
+    );
+    expect(scheduled.syncConfig?.url, 'https://kb.solsynth.dev');
+    expect(scheduled.nextSyncAt, isNotNull);
+    expect(adapter.requests.last.method, 'PUT');
+    expect(adapter.requests.last.path, '/persona/knowledge-bases/kb1/sync');
+    expect(adapter.requests.last.data, {
+      'kind': 'vitepress',
+      'url': 'https://kb.solsynth.dev',
+      'path_prefix': '/en/',
+      'limit': 200,
+      'interval_seconds': 3600,
+      'enabled': true,
+    });
+    await api.deleteKnowledgeSyncConfig('kb1');
+    expect(adapter.requests.last.method, 'DELETE');
+    expect(adapter.requests.last.path, '/persona/knowledge-bases/kb1/sync');
+
+    final agent = await api.createAgent(
+      name: 'Reader',
+      abilities: const ['knowledge'],
+      defaultSkills: const ['web_fetch'],
+      alwaysSkills: const ['memory'],
+      defaultKnowledgeBases: const ['kb1'],
+    );
+    expect(agent.defaultSkills, ['web_fetch']);
+    expect(agent.alwaysSkills, ['memory']);
+    expect(agent.defaultKnowledgeBases, ['kb1']);
+    expect(agent.alwaysKnowledgeBases, isEmpty);
+    expect(adapter.requests.last.data['default_skills'], ['web_fetch']);
+    expect(adapter.requests.last.data['always_skills'], ['memory']);
+    expect(adapter.requests.last.data['default_knowledge_bases'], ['kb1']);
+    expect(adapter.requests.last.data['always_knowledge_bases'], isEmpty);
+
     await api.deleteKnowledgeBase('kb1');
     expect(adapter.requests.last.method, 'DELETE');
 
@@ -587,7 +752,37 @@ void main() {
     expect(find.text('Runbook'), findsOneWidget);
     expect(find.text('No sources yet'), findsOneWidget);
 
+    // Store a background sync schedule and make the base public.
+    expect(find.text('Scheduled sync'), findsOneWidget);
+    await tester.tap(find.text('Set up schedule'));
+    await tester.pumpAndSettle();
+    final scheduleFields = find.descendant(
+      of: find.byType(SheetScaffold),
+      matching: find.byType(TextField),
+    );
+    expect(scheduleFields, findsNWidgets(4));
+    await tester.enterText(scheduleFields.at(0), 'https://kb.solsynth.dev');
+    await tester.enterText(scheduleFields.at(3), '90');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(api.lastSavedSyncConfig?.url, 'https://kb.solsynth.dev');
+    expect(api.lastSavedSyncConfig?.intervalSeconds, 5400);
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('Every 90 min'), findsOneWidget);
+    expect(find.text('Edit schedule'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Edit knowledge base'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Public knowledge base'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(api.lastUpdatePublic, isTrue);
+    expect(find.text('Public'), findsOneWidget);
+
     // Add a source from Solar Drive.
+    await tester.ensureVisible(find.text('Add source'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Add source'));
     await tester.pumpAndSettle();
     expect(find.text('notes.md'), findsOneWidget);
@@ -600,6 +795,8 @@ void main() {
     expect(find.text('Queued'), findsOneWidget);
 
     // Sync a VitePress site and inspect the resulting report.
+    await tester.ensureVisible(find.text('Sync VitePress'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sync VitePress'));
     await tester.pumpAndSettle();
     final syncField = find
@@ -617,5 +814,63 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.text('Sync VitePress'), findsOneWidget);
+  });
+
+  testWidgets('agent editor saves default and always activation lists', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final api = _FakeKnowledgeApi();
+    await _pumpRoot(
+      tester,
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          personalityApiProvider.overrideWithValue(api),
+          knowledgeBasesProvider.overrideWith(
+            (ref) async => const [
+              SnKnowledgeBase(
+                id: 'kb1',
+                name: 'Suki',
+                embeddingModel: 'openai/embed',
+              ),
+            ],
+          ),
+        ],
+        child: _app(
+          const Scaffold(
+            body: AgentEditorSheet(
+              agent: SnPersonalityAgent(
+                id: 'usr_1',
+                name: 'Reader',
+                enabled: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final webFetch = find.text('web_fetch');
+    expect(webFetch, findsNWidgets(2));
+    await tester.ensureVisible(webFetch.first);
+    await tester.pumpAndSettle();
+    await tester.tap(webFetch.first);
+    await tester.pumpAndSettle();
+    final suki = find.text('Suki');
+    expect(suki, findsNWidgets(2));
+    await tester.ensureVisible(suki.first);
+    await tester.pumpAndSettle();
+    await tester.tap(suki.first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(api.lastAgentPatch?['default_skills'], ['web_fetch']);
+    expect(api.lastAgentPatch?['always_skills'], isEmpty);
+    expect(api.lastAgentPatch?['default_knowledge_bases'], ['kb1']);
+    expect(api.lastAgentPatch?['always_knowledge_bases'], isEmpty);
   });
 }

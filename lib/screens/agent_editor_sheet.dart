@@ -4,6 +4,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import 'package:persynth/personality/console_providers.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/theme/app_theme.dart';
@@ -25,6 +26,26 @@ const _userAbilities = <String>[
 /// Abilities only admins may set; a user save leaves these out rather than
 /// sending a rejected value back to the server.
 const _adminManagedAbilities = <String>{'chat', 'solar_network'};
+
+/// Server skills an account can preset on an agent. Admin-managed solar
+/// integration skills stay out; the server still filters by abilities/perks.
+const _configurableSkills = <String>[
+  'memory',
+  'tasks',
+  'web_search',
+  'compute',
+  'knowledge',
+  'web_fetch',
+  'social',
+  'user_chat',
+  'notifications',
+  'agenda',
+  'ritual',
+  'profile',
+  'wallet',
+  'mail',
+  'boards',
+];
 
 /// Opens the agent editor as a bottom sheet and returns whether the server
 /// accepted the change.
@@ -66,9 +87,53 @@ class AgentEditorSheet extends HookConsumerWidget {
       for (final ability in existing?.abilities ?? const <String>[])
         if (_userAbilities.contains(ability)) ability,
     });
+    final defaultSkills = useState<Set<String>>({
+      ...existing?.defaultSkills ?? const <String>[],
+    });
+    final alwaysSkills = useState<Set<String>>({
+      ...existing?.alwaysSkills ?? const <String>[],
+    });
+    final defaultKBs = useState<Set<String>>({
+      ...existing?.defaultKnowledgeBases ?? const <String>[],
+    });
+    final alwaysKBs = useState<Set<String>>({
+      ...existing?.alwaysKnowledgeBases ?? const <String>[],
+    });
     final enabled = useState<bool>(existing?.enabled ?? true);
     final saving = useState(false);
     final error = useState<String?>(null);
+    final knowledgeAsync = ref.watch(knowledgeBasesProvider);
+    final knowledgeBases = knowledgeAsync.value ?? const <SnKnowledgeBase>[];
+    final kbLabels = <String, String>{};
+    for (final kb in knowledgeBases) {
+      kbLabels[kb.id] = kb.name.trim().isEmpty ? kb.id : kb.name.trim();
+    }
+    for (final id in [
+      ...existing?.defaultKnowledgeBases ?? const <String>[],
+      ...existing?.alwaysKnowledgeBases ?? const <String>[],
+      ...defaultKBs.value,
+      ...alwaysKBs.value,
+    ]) {
+      kbLabels.putIfAbsent(id, () => id);
+    }
+    List<String> orderedSkills(
+      Set<String> selected,
+      List<String> existingOrder,
+    ) {
+      final out = <String>[];
+      for (final raw in existingOrder) {
+        if (selected.contains(raw) && !out.contains(raw)) out.add(raw);
+      }
+      for (final raw in _configurableSkills) {
+        if (selected.contains(raw) && !out.contains(raw)) out.add(raw);
+      }
+      return out;
+    }
+
+    List<String> orderedKBs(Set<String> selected) => [
+      for (final id in kbLabels.keys)
+        if (selected.contains(id)) id,
+    ];
 
     final choices = <String>[
       '',
@@ -97,6 +162,16 @@ class AgentEditorSheet extends HookConsumerWidget {
           if (abilities.value.contains(ability)) ability,
       ];
       try {
+        final skillsDefault = orderedSkills(
+          defaultSkills.value,
+          existing?.defaultSkills ?? const <String>[],
+        );
+        final skillsAlways = orderedSkills(
+          alwaysSkills.value,
+          existing?.alwaysSkills ?? const <String>[],
+        );
+        final basesDefault = orderedKBs(defaultKBs.value);
+        final basesAlways = orderedKBs(alwaysKBs.value);
         if (existing == null) {
           await api.createAgent(
             name: trimmedName,
@@ -106,6 +181,10 @@ class AgentEditorSheet extends HookConsumerWidget {
                 ? null
                 : defaultModel.value.trim(),
             abilities: orderedAbilities,
+            defaultSkills: skillsDefault,
+            alwaysSkills: skillsAlways,
+            defaultKnowledgeBases: basesDefault,
+            alwaysKnowledgeBases: basesAlways,
             enabled: enabled.value,
           );
         } else {
@@ -117,6 +196,10 @@ class AgentEditorSheet extends HookConsumerWidget {
                 ? null
                 : defaultModel.value.trim(),
             'abilities': orderedAbilities,
+            'default_skills': skillsDefault,
+            'always_skills': skillsAlways,
+            'default_knowledge_bases': basesDefault,
+            'always_knowledge_bases': basesAlways,
             'enabled': enabled.value,
           });
         }
@@ -222,6 +305,111 @@ class AgentEditorSheet extends HookConsumerWidget {
                 ),
             ],
           ),
+          const Gap(SolSpace.lg),
+          Text(
+            'agentActivationHint'.tr(),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              height: 1.4,
+            ),
+          ),
+          const Gap(SolSpace.md),
+          _AgentActivationSection(
+            title: 'defaultSkills'.tr(),
+            options: [
+              for (final skill in _configurableSkills)
+                (id: skill, label: skill),
+            ],
+            selected: defaultSkills.value,
+            enabled: !saving.value,
+            onToggle: (skill, selected) {
+              final nextDefault = Set<String>.of(defaultSkills.value);
+              final nextAlways = Set<String>.of(alwaysSkills.value);
+              if (selected) {
+                nextDefault.add(skill);
+                nextAlways.remove(skill);
+              } else {
+                nextDefault.remove(skill);
+              }
+              defaultSkills.value = nextDefault;
+              alwaysSkills.value = nextAlways;
+            },
+          ),
+          const Gap(SolSpace.md),
+          _AgentActivationSection(
+            title: 'alwaysSkills'.tr(),
+            options: [
+              for (final skill in _configurableSkills)
+                (id: skill, label: skill),
+            ],
+            selected: alwaysSkills.value,
+            enabled: !saving.value,
+            onToggle: (skill, selected) {
+              final nextDefault = Set<String>.of(defaultSkills.value);
+              final nextAlways = Set<String>.of(alwaysSkills.value);
+              if (selected) {
+                nextAlways.add(skill);
+                nextDefault.remove(skill);
+              } else {
+                nextAlways.remove(skill);
+              }
+              defaultSkills.value = nextDefault;
+              alwaysSkills.value = nextAlways;
+            },
+          ),
+          const Gap(SolSpace.lg),
+          if (kbLabels.isEmpty)
+            Text(
+              'agentNoKnowledgeBases'.tr(),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            )
+          else ...[
+            _AgentActivationSection(
+              title: 'defaultKnowledgeBases'.tr(),
+              options: [
+                for (final entry in kbLabels.entries)
+                  (id: entry.key, label: entry.value),
+              ],
+              selected: defaultKBs.value,
+              enabled: !saving.value,
+              onToggle: (id, selected) {
+                final nextDefault = Set<String>.of(defaultKBs.value);
+                final nextAlways = Set<String>.of(alwaysKBs.value);
+                if (selected) {
+                  nextDefault.add(id);
+                  nextAlways.remove(id);
+                } else {
+                  nextDefault.remove(id);
+                }
+                defaultKBs.value = nextDefault;
+                alwaysKBs.value = nextAlways;
+              },
+            ),
+            const Gap(SolSpace.md),
+            _AgentActivationSection(
+              title: 'alwaysKnowledgeBases'.tr(),
+              options: [
+                for (final entry in kbLabels.entries)
+                  (id: entry.key, label: entry.value),
+              ],
+              selected: alwaysKBs.value,
+              enabled: !saving.value,
+              onToggle: (id, selected) {
+                final nextDefault = Set<String>.of(defaultKBs.value);
+                final nextAlways = Set<String>.of(alwaysKBs.value);
+                if (selected) {
+                  nextAlways.add(id);
+                  nextDefault.remove(id);
+                } else {
+                  nextAlways.remove(id);
+                }
+                defaultKBs.value = nextDefault;
+                alwaysKBs.value = nextAlways;
+              },
+            ),
+          ],
           if (error.value != null) ...[
             const Gap(SolSpace.sm + SolSpace.xxs),
             Text(
@@ -231,6 +419,48 @@ class AgentEditorSheet extends HookConsumerWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _AgentActivationSection extends StatelessWidget {
+  const _AgentActivationSection({
+    required this.title,
+    required this.options,
+    required this.selected,
+    required this.enabled,
+    required this.onToggle,
+  });
+
+  final String title;
+  final List<({String id, String label})> options;
+  final Set<String> selected;
+  final bool enabled;
+  final void Function(String id, bool selected) onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: theme.textTheme.titleSmall),
+        const Gap(SolSpace.sm),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final option in options)
+              FilterChip(
+                label: Text(option.label, overflow: TextOverflow.ellipsis),
+                selected: selected.contains(option.id),
+                onSelected: enabled
+                    ? (value) => onToggle(option.id, value)
+                    : null,
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

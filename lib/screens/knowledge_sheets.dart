@@ -39,6 +39,7 @@ class KnowledgeBaseEditorSheet extends HookConsumerWidget {
       text: existing?.description ?? '',
     );
     final embedding = useState('');
+    final isPublic = useState(existing?.isPublic ?? false);
     final busy = useState(false);
     final error = useState<String?>(null);
 
@@ -59,12 +60,14 @@ class KnowledgeBaseEditorSheet extends HookConsumerWidget {
             name: trimmed,
             description: description.text,
             embeddingModel: embedding.value,
+            isPublic: isPublic.value,
           );
         } else {
           saved = await api.updateKnowledgeBase(
             existing!.id,
             name: trimmed,
             description: description.text,
+            isPublic: isPublic.value,
           );
         }
         if (context.mounted) Navigator.of(context).pop(saved);
@@ -153,6 +156,13 @@ class KnowledgeBaseEditorSheet extends HookConsumerWidget {
               ),
             ),
           ],
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: isPublic.value,
+            onChanged: busy.value ? null : (value) => isPublic.value = value,
+            title: Text('publicKnowledgeBase'.tr()),
+            subtitle: Text('publicKnowledgeBaseDescription'.tr()),
+          ),
           if (error.value != null) KnowledgeFormError(error.value!),
         ],
       ),

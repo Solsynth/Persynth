@@ -32,6 +32,10 @@ class SnPersonalityAgent {
   final String? model;
   final String? defaultModel;
   final List<String> abilities;
+  final List<String> defaultSkills;
+  final List<String> alwaysSkills;
+  final List<String> defaultKnowledgeBases;
+  final List<String> alwaysKnowledgeBases;
   final String? systemPrompt;
   final bool enabled;
   final bool hidden;
@@ -50,6 +54,10 @@ class SnPersonalityAgent {
     this.model,
     this.defaultModel,
     this.abilities = const [],
+    this.defaultSkills = const [],
+    this.alwaysSkills = const [],
+    this.defaultKnowledgeBases = const [],
+    this.alwaysKnowledgeBases = const [],
     this.systemPrompt,
     this.enabled = false,
     this.hidden = false,
@@ -81,6 +89,9 @@ class SnPersonalityAgent {
     final abilities = rawAgents is List
         ? rawAgents.map((e) => e.toString()).toList()
         : const <String>[];
+    List<String> stringList(dynamic value) => value is List
+        ? value.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
+        : const <String>[];
     final defaultModel = json['default_model']?.toString().trim();
     final legacyModel = json['model']?.toString().trim();
     return SnPersonalityAgent(
@@ -92,6 +103,10 @@ class SnPersonalityAgent {
           ? null
           : defaultModel,
       abilities: abilities,
+      defaultSkills: stringList(json['default_skills']),
+      alwaysSkills: stringList(json['always_skills']),
+      defaultKnowledgeBases: stringList(json['default_knowledge_bases']),
+      alwaysKnowledgeBases: stringList(json['always_knowledge_bases']),
       systemPrompt: json['system_prompt']?.toString(),
       enabled: json['enabled'] is bool ? json['enabled'] : false,
       hidden: json['hidden'] == true,
@@ -1907,6 +1922,10 @@ class PersonalityApi {
     int? chatMaxCompletionTokens,
     bool? disableThinking,
     List<String> abilities = const [],
+    List<String> defaultSkills = const [],
+    List<String> alwaysSkills = const [],
+    List<String> defaultKnowledgeBases = const [],
+    List<String> alwaysKnowledgeBases = const [],
     bool enabled = true,
   }) async {
     final resp = await _client.post(
@@ -1923,6 +1942,10 @@ class PersonalityApi {
         'chat_max_completion_tokens': ?chatMaxCompletionTokens,
         'disable_thinking': ?disableThinking,
         'abilities': abilities,
+        'default_skills': defaultSkills,
+        'always_skills': alwaysSkills,
+        'default_knowledge_bases': defaultKnowledgeBases,
+        'always_knowledge_bases': alwaysKnowledgeBases,
         'enabled': enabled,
       },
     );
@@ -2366,6 +2389,7 @@ class PersonalityApi {
     required String name,
     String description = '',
     String embeddingModel = '',
+    bool? isPublic,
   }) async {
     final resp = await _client.post(
       _knowledgePath(''),
@@ -2373,6 +2397,7 @@ class PersonalityApi {
         'name': name.trim(),
         'description': description.trim(),
         'embedding_model': embeddingModel.trim(),
+        'is_public': ?isPublic,
       },
     );
     final data = resp.data;
@@ -2389,10 +2414,15 @@ class PersonalityApi {
     String id, {
     required String name,
     String description = '',
+    bool? isPublic,
   }) async {
     final resp = await _client.patch(
       _knowledgePath(Uri.encodeComponent(id)),
-      data: {'name': name.trim(), 'description': description.trim()},
+      data: {
+        'name': name.trim(),
+        'description': description.trim(),
+        'is_public': ?isPublic,
+      },
     );
     final data = resp.data;
     if (data is! Map) {
@@ -2407,6 +2437,30 @@ class PersonalityApi {
   /// in Solar Drive.
   Future<void> deleteKnowledgeBase(String id) async {
     await _client.delete(_knowledgePath(Uri.encodeComponent(id)));
+  }
+
+  /// Saves the recurring VitePress sync binding on a knowledge base. An
+  /// enabled binding is picked up by the background worker immediately.
+  Future<SnKnowledgeBase> saveKnowledgeSyncConfig(
+    String kbId,
+    SnKnowledgeSyncConfig config,
+  ) async {
+    final resp = await _client.put(
+      _knowledgePath('${Uri.encodeComponent(kbId)}/sync'),
+      data: config.toJson(),
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException(
+        'Knowledge sync update returned no knowledge base.',
+      );
+    }
+    return SnKnowledgeBase.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Removes the recurring sync binding from a knowledge base.
+  Future<void> deleteKnowledgeSyncConfig(String kbId) async {
+    await _client.delete(_knowledgePath('${Uri.encodeComponent(kbId)}/sync'));
   }
 
   /// The logical sources attached to a knowledge base.

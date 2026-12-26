@@ -27,6 +27,81 @@ DateTime? _date(dynamic value) {
   return DateTime.tryParse(text)?.toLocal();
 }
 
+/// A stored recurring source sync binding on a knowledge base.
+@immutable
+class SnKnowledgeSyncConfig {
+  const SnKnowledgeSyncConfig({
+    this.kind = 'vitepress',
+    this.url = '',
+    this.path = '',
+    this.siteUrl = '',
+    this.pathPrefix = '',
+    this.limit = 200,
+    this.intervalSeconds = 3600,
+    this.enabled = true,
+  });
+
+  final String kind;
+  final String url;
+  final String path;
+  final String siteUrl;
+  final String pathPrefix;
+  final int limit;
+  final int intervalSeconds;
+  final bool enabled;
+
+  bool get isLocal => path.trim().isNotEmpty;
+
+  String get sourceLabel {
+    final target = isLocal ? path : url;
+    final prefix = pathPrefix.trim();
+    if (prefix.isEmpty || prefix == '/') return target;
+    return '$target  $prefix';
+  }
+
+  SnKnowledgeSyncConfig copyWith({
+    bool? enabled,
+    int? intervalSeconds,
+    int? limit,
+  }) {
+    return SnKnowledgeSyncConfig(
+      kind: kind,
+      url: url,
+      path: path,
+      siteUrl: siteUrl,
+      pathPrefix: pathPrefix,
+      limit: limit ?? this.limit,
+      intervalSeconds: intervalSeconds ?? this.intervalSeconds,
+      enabled: enabled ?? this.enabled,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'kind': kind.isEmpty ? 'vitepress' : kind,
+    if (url.trim().isNotEmpty) 'url': url.trim(),
+    if (path.trim().isNotEmpty) 'path': path.trim(),
+    if (siteUrl.trim().isNotEmpty) 'site_url': siteUrl.trim(),
+    if (pathPrefix.trim().isNotEmpty) 'path_prefix': pathPrefix.trim(),
+    if (limit > 0) 'limit': limit,
+    if (intervalSeconds > 0) 'interval_seconds': intervalSeconds,
+    'enabled': enabled,
+  };
+
+  factory SnKnowledgeSyncConfig.fromJson(Map<String, dynamic> json) =>
+      SnKnowledgeSyncConfig(
+        kind: _str(json['kind']).isEmpty ? 'vitepress' : _str(json['kind']),
+        url: _str(json['url']),
+        path: _str(json['path']),
+        siteUrl: _str(json['site_url']),
+        pathPrefix: _str(json['path_prefix']),
+        limit: _int(json['limit']) > 0 ? _int(json['limit']) : 200,
+        intervalSeconds: _int(json['interval_seconds']) > 0
+            ? _int(json['interval_seconds'])
+            : 3600,
+        enabled: json['enabled'] != false,
+      );
+}
+
 @immutable
 class SnKnowledgeBase {
   const SnKnowledgeBase({
@@ -35,6 +110,11 @@ class SnKnowledgeBase {
     required this.name,
     this.description = '',
     this.embeddingModel = '',
+    this.isPublic = false,
+    this.syncConfig,
+    this.lastSyncedAt,
+    this.nextSyncAt,
+    this.lastSyncError = '',
     this.createdAt,
     this.updatedAt,
   });
@@ -44,6 +124,11 @@ class SnKnowledgeBase {
   final String name;
   final String description;
   final String embeddingModel;
+  final bool isPublic;
+  final SnKnowledgeSyncConfig? syncConfig;
+  final DateTime? lastSyncedAt;
+  final DateTime? nextSyncAt;
+  final String lastSyncError;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -54,6 +139,15 @@ class SnKnowledgeBase {
         name: _str(json['name']),
         description: _str(json['description']),
         embeddingModel: _str(json['embedding_model']),
+        isPublic: json['is_public'] == true,
+        syncConfig: json['sync_config'] is Map
+            ? SnKnowledgeSyncConfig.fromJson(
+                Map<String, dynamic>.from(json['sync_config'] as Map),
+              )
+            : null,
+        lastSyncedAt: _date(json['last_synced_at']),
+        nextSyncAt: _date(json['next_sync_at']),
+        lastSyncError: _str(json['last_sync_error']),
         createdAt: _date(json['created_at']),
         updatedAt: _date(json['updated_at']),
       );
