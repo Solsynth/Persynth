@@ -1078,6 +1078,76 @@ void main() {
     expect(find.textContaining('7.2k / 128k'), findsOneWidget);
   });
 
+  testWidgets('expanded activity group stays open as new streaming rows arrive', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final stream = StreamController<PersonalityRunEvent>();
+    final subscribed = Completer<void>();
+    final api = _StreamControlledApi(
+      onRun: () {
+        if (!subscribed.isCompleted) subscribed.complete();
+        return stream.stream;
+      },
+    );
+    await _pumpConversationPage(tester, api);
+
+    await tester.enterText(_composerField(), 'run tools');
+    await tester.pump();
+    await tester.tap(find.byIcon(Symbols.send_rounded));
+    await tester.pump();
+    await subscribed.future;
+
+    // Emit thinking + tool so they group into an _ActivityGroup.
+    stream.add(const PersonalityReasoningDelta('planning steps'));
+    stream.add(
+      const PersonalityToolCallStarted(
+        id: 'tc-1',
+        name: 'weather',
+        arguments: {'city': 'Tokyo'},
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    // Expand the activity group.
+    final groupHeader = find.textContaining('thinking');
+    expect(groupHeader, findsOneWidget);
+    await tester.tap(groupHeader);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    // Nested reasoning content is now visible inside the expanded group.
+    expect(find.text('planning steps', findRichText: true), findsOneWidget);
+
+    // Complete the tool and stream an assistant reply (which shifts the
+    // activity group's index in the reversed ListView and hides the turn
+    // indicator).
+    stream.add(
+      const PersonalityToolCallCompleted(
+        id: 'tc-1',
+        name: 'weather',
+        arguments: {'city': 'Tokyo'},
+        result: 'Sunny',
+      ),
+    );
+    stream.add(const PersonalityMessageDelta('It is sunny in Tokyo.'));
+    stream.add(const PersonalityRunCompleted('It is sunny in Tokyo.'));
+    unawaited(stream.close());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // The activity group must remain expanded after the list shifts.
+    expect(
+      find.text('It is sunny in Tokyo.', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('planning steps', findRichText: true),
+      findsAtLeastNWidgets(1),
+    );
+  });
+
   testWidgets('sets the reasoning effort from the header sheet and remembers it', (
     tester,
   ) async {

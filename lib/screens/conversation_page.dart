@@ -1555,6 +1555,29 @@ class _InsightThread extends StatelessWidget {
         bubbles.last.streaming;
     final showTurnIndicator = busy && !lastIsStreamingAssistant;
 
+    final itemCount = entries.length + (showTurnIndicator ? 1 : 0);
+    final itemKeys = List<Key>.generate(itemCount, (listIndex) {
+      if (showTurnIndicator && listIndex == 0) {
+        return const ValueKey('turn-indicator');
+      }
+      final entryIndex =
+          entries.length - 1 - (showTurnIndicator ? listIndex - 1 : listIndex);
+      final entry = entries[entryIndex];
+      if (entry.time != null) {
+        return ValueKey(
+          'time-$entryIndex-${entry.time!.millisecondsSinceEpoch}',
+        );
+      }
+      if (entry.activityIndices != null) {
+        return ValueKey('activity-${entry.activityIndices!.first}');
+      }
+      final bubbleIndex = entry.index;
+      return ValueKey('bubble-$bubbleIndex-${bubbles[bubbleIndex].kind.name}');
+    });
+    final keyToIndex = <Key, int>{
+      for (var i = 0; i < itemKeys.length; i++) itemKeys[i]: i,
+    };
+
     // Reversed: the newest row sits at the bottom edge, so a growing streamed
     // reply stays in view without fighting the reader's scroll position. The
     // turn indicator is that newest row while a turn waits for the next reply.
@@ -1568,12 +1591,13 @@ class _InsightThread extends StatelessWidget {
           SolSpace.lg,
           SolSpace.sm,
         ),
-        itemCount: entries.length + (showTurnIndicator ? 1 : 0),
+        itemCount: itemCount,
+        findChildIndexCallback: (key) => keyToIndex[key],
         itemBuilder: (context, index) {
+          final itemKey = itemKeys[index];
           final Widget row;
           if (showTurnIndicator && index == 0) {
             row = _BubbleReveal(
-              key: const ValueKey('turn-indicator'),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1598,7 +1622,6 @@ class _InsightThread extends StatelessWidget {
             } else if (entry.activityIndices != null) {
               final indices = entry.activityIndices!;
               row = _BubbleReveal(
-                key: ValueKey('activity-${indices.first}'),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Padding(
@@ -1608,6 +1631,7 @@ class _InsightThread extends StatelessWidget {
                       bottom: SolSpace.xs,
                     ),
                     child: _ActivityGroup(
+                      conversationId: conversationId,
                       indices: indices,
                       bubbles: bubbles,
                       onToggleTrace: onToggleTrace,
@@ -1621,7 +1645,6 @@ class _InsightThread extends StatelessWidget {
               final isStreamingActive =
                   busy && bubbleIndex == bubbles.length - 1 && bubble.streaming;
               row = _BubbleReveal(
-                key: ValueKey('bubble-$bubbleIndex-${bubble.kind.name}'),
                 child: _BubbleRow(
                   bubble: bubble,
                   agentId: agentId,
@@ -1644,6 +1667,7 @@ class _InsightThread extends StatelessWidget {
             }
           }
           return Align(
+            key: itemKey,
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
@@ -2902,11 +2926,13 @@ String _toolCategoryLabel(_ToolCategory category) => switch (category) {
 /// expands smoothly to reveal every step inside.
 class _ActivityGroup extends StatefulWidget {
   const _ActivityGroup({
+    this.conversationId,
     required this.indices,
     required this.bubbles,
     required this.onToggleTrace,
   });
 
+  final String? conversationId;
   final List<int> indices;
   final List<InsightBubble> bubbles;
   final void Function(int index) onToggleTrace;
@@ -2917,6 +2943,31 @@ class _ActivityGroup extends StatefulWidget {
 
 class _ActivityGroupState extends State<_ActivityGroup> {
   var _expanded = false;
+
+  Object get _storageId => (
+    'activity-group-expanded',
+    widget.conversationId ?? '',
+    widget.indices.first,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final stored = PageStorage.maybeOf(
+      context,
+    )?.readState(context, identifier: _storageId);
+    if (stored is bool) {
+      _expanded = stored;
+    }
+  }
+
+  void _toggleExpanded() {
+    final next = !_expanded;
+    PageStorage.maybeOf(
+      context,
+    )?.writeState(context, next, identifier: _storageId);
+    setState(() => _expanded = next);
+  }
 
   List<InsightBubble> get _rows => [
     for (final i in widget.indices)
@@ -2996,7 +3047,7 @@ class _ActivityGroupState extends State<_ActivityGroup> {
               expanded: _expanded,
               child: InkWell(
                 borderRadius: BorderRadius.circular(SolRadius.md),
-                onTap: () => setState(() => _expanded = !_expanded),
+                onTap: _toggleExpanded,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
                     SolSpace.md,
