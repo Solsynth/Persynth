@@ -11,7 +11,6 @@ import 'package:persynth/pet/pet_appearance_settings.dart';
 import 'package:persynth/pet/pet_behavior.dart';
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/pet_avatar.dart';
-import 'package:persynth/widgets/scroll_edge_fade.dart';
 import 'package:window_manager/window_manager.dart';
 
 // ---------------------------------------------------------------------------

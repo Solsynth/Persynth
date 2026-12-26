@@ -13,7 +13,6 @@ import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/app_sheet.dart';
-import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 /// One agent's durable user memories. The server injects them into later runs,
 /// so the sheet lets the reader search, add, forget a single fact, or reset

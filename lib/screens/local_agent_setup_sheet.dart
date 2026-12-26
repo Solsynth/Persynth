@@ -11,7 +11,6 @@ import 'package:persynth/personality/console_providers.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 /// Starts a scoped Persona API credential and returns ready-to-use config or
 /// provider-plugin files for a local coding agent (`opencode`, `pi`, `omp`,

@@ -12,7 +12,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:persynth/personality/personality_api.dart';
 import 'package:persynth/shared/overlay.dart';
 import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 const kPersynthAIAuthorizationPromptDismissedKey =
     'persynth_ai_authorization_prompt_dismissed';

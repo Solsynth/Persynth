@@ -17,13 +17,15 @@ import 'package:persynth/plugins/mcp_servers_section.dart';
 import 'package:persynth/plugins/plugin.dart';
 import 'package:persynth/plugins/plugin_registry.dart';
 import 'package:persynth/screens/ai_console_tabs.dart';
+import 'package:persynth/screens/knowledge_tab.dart';
 import 'package:persynth/screens/notification_preferences_card.dart';
 import 'package:persynth/screens/personalization_card.dart';
 import 'package:persynth/screens/providers_tab.dart';
 import 'package:persynth/screens/server_tools_card.dart';
 import 'package:persynth/shared/app_update.dart';
 import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/scroll_edge_fade.dart';
+import 'package:island_ui_foundation/island_ui_foundation.dart'
+    show ScrollEdgeFade;
 
 /// The width the settings content is held to, matching the conversation's
 /// reading column so a wide window shows the same measure everywhere.
@@ -51,7 +53,7 @@ class SettingsPage extends HookConsumerWidget {
     final tabBarScroll = useMemoized(() => TabBarScrollController());
     useEffect(() => tabBarScroll.dispose, [tabBarScroll]);
     return DefaultTabController(
-      length: 6,
+      length: 7,
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
@@ -101,6 +103,10 @@ class SettingsPage extends HookConsumerWidget {
                         tabs: [
                           _SettingsTab(Symbols.tune_rounded, 'general'.tr()),
                           _SettingsTab(Symbols.extension, 'catalog'.tr()),
+                          _SettingsTab(
+                            Symbols.auto_stories_rounded,
+                            'knowledge'.tr(),
+                          ),
                           _SettingsTab(Symbols.receipt_long, 'billing'.tr()),
                           _SettingsTab(Symbols.query_stats, 'usage'.tr()),
                           _SettingsTab(Symbols.key, 'credentials'.tr()),
@@ -121,6 +127,7 @@ class SettingsPage extends HookConsumerWidget {
               children: [
                 _GeneralSettingsTab(),
                 AiConsoleCatalogTab(),
+                KnowledgeTab(),
                 AiConsoleBillingTab(),
                 AiConsoleUsageTab(),
                 AiConsoleCredentialsTab(),

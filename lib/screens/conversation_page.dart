@@ -35,7 +35,6 @@ import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/agent_avatar.dart';
 import 'package:persynth/widgets/app_sheet.dart';
 import 'package:persynth/widgets/ask_user_form.dart';
-import 'package:persynth/widgets/scroll_edge_fade.dart';
 import 'package:persynth/widgets/drive_image.dart';
 import 'package:persynth/widgets/media_lightbox.dart';
 import 'package:persynth/widgets/message_markdown.dart';

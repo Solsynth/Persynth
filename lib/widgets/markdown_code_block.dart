@@ -3,7 +3,8 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/code_highlighter.dart';
-import 'package:persynth/widgets/scroll_edge_fade.dart';
+import 'package:island_ui_foundation/island_ui_foundation.dart'
+    show ScrollEdgeFade;
 
 /// A fenced code block: the pane a reply's code is read in.
 ///

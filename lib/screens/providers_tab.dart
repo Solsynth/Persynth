@@ -11,7 +11,8 @@ import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/screens/ai_console_tabs.dart';
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/app_sheet.dart';
-import 'package:persynth/widgets/scroll_edge_fade.dart';
+import 'package:island_ui_foundation/island_ui_foundation.dart'
+    show ScrollEdgeFade;
 
 /// Settings → Providers: bring-your-own-key credentials for the built-in model
 /// providers, and the account's custom OpenAI-compatible providers.

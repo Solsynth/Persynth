@@ -18,7 +18,6 @@ import 'package:persynth/screens/conversation_context_menus.dart';
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/agent_avatar.dart';
 import 'package:persynth/widgets/app_sheet.dart';
-import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 /// Width at which the conversation shell switches from the single-pane mobile
 /// hub-to-chat flow to the desktop two-pane split layout (matching Solian's

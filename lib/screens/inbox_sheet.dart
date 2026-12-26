@@ -14,7 +14,8 @@ import 'package:persynth/personality/personality_network.dart';
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/app_sheet.dart';
 import 'package:persynth/widgets/ask_user_form.dart';
-import 'package:persynth/widgets/scroll_edge_fade.dart';
+import 'package:island_ui_foundation/island_ui_foundation.dart'
+    show ScrollEdgeFade;
 
 /// The account's attention surface: pending `ask_user` questions, node-tool
 /// approvals, and unread agent notifications, all in one sheet.

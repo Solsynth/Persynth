@@ -5,12 +5,14 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:persynth/personality/agent_extensions.dart';
 import 'package:persynth/personality/console_models.dart';
+import 'package:persynth/personality/knowledge_models.dart';
 import 'package:persynth/personality/local_tool.dart';
 import 'package:persynth/personality/personality_network.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 export 'package:persynth/personality/agent_extensions.dart';
 export 'package:persynth/personality/console_models.dart';
+export 'package:persynth/personality/knowledge_models.dart';
 
 part 'personality_api.g.dart';
 
@@ -1606,10 +1608,7 @@ class PersonalityApi {
   }) async {
     final resp = await _client.put(
       '/persona/notifications/preference',
-      data: {
-        'enabled': ?enabled,
-        'min_priority': ?minPriority,
-      },
+      data: {'enabled': ?enabled, 'min_priority': ?minPriority},
     );
     final data = resp.data;
     if (data is! Map) return const SnNotificationPreference();
@@ -2063,5 +2062,219 @@ class PersonalityApi {
     await _client.delete(
       '/persona/agents/${Uri.encodeComponent(agentId)}/memories',
     );
+  }
+
+  // -------------------------------------------------------------------------
+  // Knowledge bases
+  // -------------------------------------------------------------------------
+
+  String _knowledgePath(String suffix) =>
+      '/persona/knowledge-bases${suffix.isEmpty ? '' : '/$suffix'}';
+
+  /// Every knowledge base the account owns.
+  Future<List<SnKnowledgeBase>> listKnowledgeBases() async {
+    final resp = await _client.get(_knowledgePath(''));
+    final data = resp.data;
+    if (data is! List) return const [];
+    return [
+      for (final entry in data.whereType<Map>())
+        SnKnowledgeBase.fromJson(Map<String, dynamic>.from(entry)),
+    ];
+  }
+
+  /// Creates an account-owned knowledge base. An empty [embeddingModel] asks
+  /// the server to use its default embedding model.
+  Future<SnKnowledgeBase> createKnowledgeBase({
+    required String name,
+    String description = '',
+    String embeddingModel = '',
+  }) async {
+    final resp = await _client.post(
+      _knowledgePath(''),
+      data: {
+        'name': name.trim(),
+        'description': description.trim(),
+        'embedding_model': embeddingModel.trim(),
+      },
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException(
+        'Knowledge base creation returned no knowledge base.',
+      );
+    }
+    return SnKnowledgeBase.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Renames a knowledge base or changes its description.
+  Future<SnKnowledgeBase> updateKnowledgeBase(
+    String id, {
+    required String name,
+    String description = '',
+  }) async {
+    final resp = await _client.patch(
+      _knowledgePath(Uri.encodeComponent(id)),
+      data: {'name': name.trim(), 'description': description.trim()},
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException(
+        'Knowledge base update returned no knowledge base.',
+      );
+    }
+    return SnKnowledgeBase.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Deletes a knowledge base and everything indexed in it. Source files stay
+  /// in Solar Drive.
+  Future<void> deleteKnowledgeBase(String id) async {
+    await _client.delete(_knowledgePath(Uri.encodeComponent(id)));
+  }
+
+  /// The logical sources attached to a knowledge base.
+  Future<List<SnKnowledgeSource>> listKnowledgeSources(String kbId) async {
+    final resp = await _client.get(
+      _knowledgePath('${Uri.encodeComponent(kbId)}/sources'),
+    );
+    final data = resp.data;
+    if (data is! List) return const [];
+    return [
+      for (final entry in data.whereType<Map>())
+        SnKnowledgeSource.fromJson(Map<String, dynamic>.from(entry)),
+    ];
+  }
+
+  /// Attaches one Solar Drive file as a new source and queues its ingestion.
+  Future<SnKnowledgeSourceDetail> createKnowledgeSource(
+    String kbId, {
+    required String driveFileId,
+    String title = '',
+    String sourceType = '',
+  }) async {
+    final resp = await _client.post(
+      _knowledgePath('${Uri.encodeComponent(kbId)}/sources'),
+      data: {
+        'drive_file_id': driveFileId.trim(),
+        if (title.trim().isNotEmpty) 'title': title.trim(),
+        if (sourceType.trim().isNotEmpty) 'source_type': sourceType.trim(),
+      },
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException(
+        'Knowledge source creation returned no source.',
+      );
+    }
+    return SnKnowledgeSourceDetail.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// One source with its full version history.
+  Future<SnKnowledgeSourceDetail> getKnowledgeSource(
+    String kbId,
+    String sourceId,
+  ) async {
+    final resp = await _client.get(
+      _knowledgePath(
+        '${Uri.encodeComponent(kbId)}/sources/${Uri.encodeComponent(sourceId)}',
+      ),
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException(
+        'Knowledge source lookup returned no source.',
+      );
+    }
+    return SnKnowledgeSourceDetail.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Adds another immutable version to an existing source. Unchanged chunks
+  /// reuse their stored embeddings on the server.
+  Future<SnKnowledgeSourceVersion> createKnowledgeSourceVersion(
+    String kbId,
+    String sourceId, {
+    required String driveFileId,
+    String title = '',
+    String sourceType = '',
+  }) async {
+    final resp = await _client.post(
+      _knowledgePath(
+        '${Uri.encodeComponent(kbId)}/sources/${Uri.encodeComponent(sourceId)}/versions',
+      ),
+      data: {
+        'drive_file_id': driveFileId.trim(),
+        if (title.trim().isNotEmpty) 'title': title.trim(),
+        if (sourceType.trim().isNotEmpty) 'source_type': sourceType.trim(),
+      },
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException(
+        'Knowledge source update returned no version.',
+      );
+    }
+    return SnKnowledgeSourceVersion.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Removes a source and its indexed chunks. The Drive file is untouched.
+  Future<void> deleteKnowledgeSource(String kbId, String sourceId) async {
+    await _client.delete(
+      _knowledgePath(
+        '${Uri.encodeComponent(kbId)}/sources/${Uri.encodeComponent(sourceId)}',
+      ),
+    );
+  }
+
+  /// Syncs a VitePress site into a knowledge base, either from a deployed URL
+  /// (sitemap + rendered HTML) or a server-allowed local docs directory.
+  Future<SnVitepressSyncReport> syncKnowledgeBaseFromVitePress(
+    String kbId, {
+    String url = '',
+    String path = '',
+    String siteUrl = '',
+    String pathPrefix = '',
+    int? limit,
+  }) async {
+    final resp = await _client.post(
+      _knowledgePath('${Uri.encodeComponent(kbId)}/sync/vitepress'),
+      data: {
+        if (url.trim().isNotEmpty) 'url': url.trim(),
+        if (path.trim().isNotEmpty) 'path': path.trim(),
+        if (siteUrl.trim().isNotEmpty) 'site_url': siteUrl.trim(),
+        if (pathPrefix.trim().isNotEmpty) 'path_prefix': pathPrefix.trim(),
+        if (limit != null && limit > 0) 'limit': limit,
+      },
+      // Syncing fetches and converts pages before queueing ingestion; a large
+      // docs checkout can take far longer than the default request timeout.
+      options: Options(receiveTimeout: const Duration(minutes: 3)),
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('VitePress sync returned no report.');
+    }
+    return SnVitepressSyncReport.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  /// Runs hybrid search inside one knowledge base.
+  Future<SnKnowledgeSearchResponse> searchKnowledgeBase(
+    String kbId, {
+    required String query,
+    String sourceId = '',
+    String modality = '',
+    int? limit,
+  }) async {
+    final resp = await _client.post(
+      _knowledgePath('${Uri.encodeComponent(kbId)}/search'),
+      data: {
+        'query': query.trim(),
+        if (sourceId.trim().isNotEmpty) 'source_id': sourceId.trim(),
+        if (modality.trim().isNotEmpty) 'modality': modality.trim(),
+        if (limit != null && limit > 0) 'limit': limit,
+      },
+    );
+    final data = resp.data;
+    if (data is! Map) {
+      throw const PersonalityException('Knowledge search returned no results.');
+    }
+    return SnKnowledgeSearchResponse.fromJson(Map<String, dynamic>.from(data));
   }
 }

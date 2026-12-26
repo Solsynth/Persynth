@@ -62,12 +62,16 @@ void main() {
     for (final label in [
       'General',
       'Catalog',
+      'Knowledge',
       'Billing',
       'Usage',
       'Credentials',
       'Providers',
     ]) {
-      await tester.tap(find.text(label));
+      final tab = find.text(label);
+      await tester.ensureVisible(tab);
+      await tester.pumpAndSettle();
+      await tester.tap(tab);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: '$label did not fit');
     }

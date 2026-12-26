@@ -13,7 +13,6 @@ import 'package:persynth/screens/agent_memories_sheet.dart';
 import 'package:persynth/screens/local_agent_setup_sheet.dart';
 import 'package:persynth/theme/app_theme.dart';
 import 'package:persynth/widgets/app_sheet.dart';
-import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:easy_localization/easy_localization.dart';

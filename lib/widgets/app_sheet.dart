@@ -4,7 +4,6 @@ import 'package:gap/gap.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
 
 import 'package:persynth/theme/app_theme.dart';
-import 'package:persynth/widgets/scroll_edge_fade.dart';
 
 /// Shows a modal bottom sheet built with [SheetScaffold], the app's one modal
 /// surface: a titled header with a close control, a scrollable body, and no
