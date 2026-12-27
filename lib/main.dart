@@ -132,7 +132,7 @@ class SnyaApp extends ConsumerWidget {
       supportedLocales: context.supportedLocales,
       localizationsDelegates: [
         ...context.localizationDelegates,
-        GlobalMaterialLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ],
       routerConfig: effectiveRouter.config(),
       builder: (context, child) {

@@ -17,7 +17,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:pasteboard/pasteboard.dart';
-import 'package:super_context_menu/super_context_menu.dart';
 import 'package:snya/auth/solar_auth_controller.dart';
 import 'package:snya/auth/solar_sign_in_panel.dart';
 import 'package:snya/personality/advanced_settings.dart';
@@ -2038,20 +2037,8 @@ class _UserBubble extends ConsumerWidget {
       ),
     );
     final messageId = bubble.messageId;
-    final interactiveCard =
-        messageId != null && messageId.isNotEmpty && onForkFromMessage != null
-        ? ContextMenuWidget(
-            menuProvider: (_) => Menu(
-              children: [
-                MenuAction(
-                  title: 'forkFromHere'.tr(),
-                  callback: () => onForkFromMessage!(messageId),
-                ),
-              ],
-            ),
-            child: bubbleCard,
-          )
-        : bubbleCard;
+    final canFork =
+        messageId != null && messageId.isNotEmpty && onForkFromMessage != null;
     return Padding(
       padding: EdgeInsets.only(
         top: startsGroup ? _groupOuterGap : _groupGap,
@@ -2059,9 +2046,22 @@ class _UserBubble extends ConsumerWidget {
       ),
       child: Align(
         alignment: Alignment.centerRight,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: interactiveCard,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: bubbleCard,
+            ),
+            if (canFork)
+              Padding(
+                padding: const EdgeInsets.only(top: SolSpace.xs),
+                child: _ForkFromHereButton(
+                  onPressed: () => onForkFromMessage!(messageId),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -2114,6 +2114,13 @@ class _AssistantBubble extends StatelessWidget {
         !isStreamingActive &&
         !bubble.streaming &&
         (runUsage != null || hasConvUsage);
+    final messageId = bubble.messageId;
+    final canFork =
+        !isStreamingActive &&
+        !bubble.streaming &&
+        messageId != null &&
+        messageId.isNotEmpty &&
+        onForkFromMessage != null;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -2131,44 +2138,52 @@ class _AssistantBubble extends StatelessWidget {
               children: [
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 600),
-                  child: _maybeForkContextMenu(
-                    messageId: !isStreamingActive ? bubble.messageId : null,
-                    onForkFromMessage: onForkFromMessage,
-                    child: AnimatedSize(
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 160),
-                      curve: Curves.easeOutCubic,
-                      alignment: Alignment.topLeft,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          MessageMarkdown(text: bubble.text),
-                          _AnimatedSlot(
-                            visible: isStreamingActive,
-                            child: const Padding(
-                              padding: EdgeInsets.only(top: SolSpace.sm),
-                              child: _StreamingPulse(),
-                            ),
+                  child: AnimatedSize(
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 160),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topLeft,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        MessageMarkdown(text: bubble.text),
+                        _AnimatedSlot(
+                          visible: isStreamingActive,
+                          child: const Padding(
+                            padding: EdgeInsets.only(top: SolSpace.sm),
+                            child: _StreamingPulse(),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-                if (showFooter)
+                if (showFooter || canFork)
                   Padding(
                     padding: const EdgeInsets.only(top: SolSpace.xs),
-                    child: runUsage != null
-                        ? _TurnUsageFooter(
-                            usage: runUsage,
-                            onTap: onOpenContext,
-                          )
-                        : _ContextStatus(
-                            usage: convUsage!,
-                            onTap: onOpenContext,
+                    child: Wrap(
+                      spacing: SolSpace.sm,
+                      runSpacing: SolSpace.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (showFooter)
+                          runUsage != null
+                              ? _TurnUsageFooter(
+                                  usage: runUsage,
+                                  onTap: onOpenContext,
+                                )
+                              : _ContextStatus(
+                                  usage: convUsage!,
+                                  onTap: onOpenContext,
+                                ),
+                        if (canFork)
+                          _ForkFromHereButton(
+                            onPressed: () => onForkFromMessage!(messageId),
                           ),
+                      ],
+                    ),
                   ),
               ],
             ),
@@ -2179,25 +2194,38 @@ class _AssistantBubble extends StatelessWidget {
   }
 }
 
-Widget _maybeForkContextMenu({
-  required String? messageId,
-  required void Function(String messageId)? onForkFromMessage,
-  required Widget child,
-}) {
-  if (messageId == null || messageId.isEmpty || onForkFromMessage == null) {
-    return child;
-  }
-  return ContextMenuWidget(
-    menuProvider: (_) => Menu(
-      children: [
-        MenuAction(
-          title: 'forkFromHere'.tr(),
-          callback: () => onForkFromMessage(messageId),
+/// Quiet fork action beneath a turn, matching the diagnostics footer's tone.
+class _ForkFromHereButton extends StatelessWidget {
+  const _ForkFromHereButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8);
+    return InkWell(
+      borderRadius: BorderRadius.circular(SolRadius.xs),
+      onTap: onPressed,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Symbols.fork_right_rounded, size: 13, color: color),
+            const Gap(4),
+            Text(
+              'forkFromHere'.tr(),
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontSize: 11,
+                color: color,
+              ),
+            ),
+          ],
         ),
-      ],
-    ),
-    child: child,
-  );
+      ),
+    );
+  }
 }
 
 /// Quiet per-turn token, TTFT, cache, and cost readout shown beneath an
