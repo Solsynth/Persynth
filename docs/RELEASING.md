@@ -5,10 +5,10 @@ Two workflows live in `.github/workflows`:
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
 | `analyze.yml` | pull requests | `flutter pub get`, code generation, `flutter analyze lib` |
-| `build.yml` | any tag push, or manual dispatch | builds Windows, Linux, Android and uploads them to Solsynth Express |
+| `build.yml` | any tag push, or manual dispatch | builds Windows, Linux and Android, deploys the web build to Cloudflare Pages, and uploads the desktop/mobile artifacts to Solsynth Express |
 
 `build.yml` also accepts a manual run with a `platform` choice (`all`, `windows`,
-`linux`, `android`) for building a single platform without touching the
+`linux`, `android`, `web`) for building a single platform without touching the
 distribution. A manual run records the newest existing tag as the distribution
 version, so it fails before uploading while the repository has no tags.
 
@@ -26,8 +26,9 @@ version, so it fails before uploading while the repository has no tags.
    The tag name is the version recorded in the distribution, and the update
    check compares an installed build against it, so it has to be the same
    string `pubspec.yaml` reports — `<semver>+<build number>`, no `v` prefix.
-3. Wait for the four jobs (`build-windows`, `build-linux`, `build-android`,
-   `upload-to-distribution`). Artifacts also stay downloadable from the run.
+3. Wait for the five jobs (`build-windows`, `build-linux`, `build-android`,
+   `deploy-web`, `upload-to-distribution`). Artifacts also stay downloadable
+   from the run.
 4. Review the draft release in the Solsynth Express console and publish it.
    Uploading never publishes on its own.
 
@@ -38,6 +39,7 @@ version, so it fails before uploading while the repository has no tags.
 | Windows | `windows-x86_64-setup.exe` (Inno Setup, from `setup.iss`) |
 | Linux | `Snya-x86_64.AppImage` (from `buildtools/build-appimage.sh`) |
 | Android | `app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk`, `app-x86_64-release.apk` |
+| Web | `build/web` deployed to the `snya` Cloudflare Pages project |
 
 macOS and iOS are archived by Xcode Cloud, not by `build.yml`; their icons come
 from the `ios/AppIcon.icon` bundle, which CI does not need.
@@ -155,8 +157,9 @@ Settings → Secrets and variables → Actions.
 | `DISTRIBUTION_PRODUCT_ID` | Snya's product id in Solsynth Express: `33146be2-dca9-40d8-85de-d83aa277cc04` (workflow default) |
 
 Both are read twice: the upload job publishes the artifacts with them, and each
-build job passes them to `flutter build` as
-`--dart-define=DISTRIBUTION_API_BASE_URL` / `--dart-define=DISTRIBUTION_PRODUCT_ID`.
+build job (including the Cloudflare Pages deploy's `flutter build web`) passes
+them to `flutter build` as `--dart-define=DISTRIBUTION_API_BASE_URL` /
+`--dart-define=DISTRIBUTION_PRODUCT_ID`.
 That is what lets the built app check the same product it was published to; see
 [In-app updates](#in-app-updates). The workflow falls back to Snya's published
 product and API base when the variables are unset.
@@ -169,6 +172,8 @@ product and API base when the variables are unset.
 | `ANDROID_KEYSTORE_BASE64` | base64 of the release `.jks` |
 | `ANDROID_KEY_ALIAS` | key alias inside the keystore |
 | `ANDROID_KEYSTORE_PASSWORD` | keystore password, also used as the key password |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API token with Pages: Edit, for `deploy-web` |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account that owns the `snya` Pages project |
 
 Create the Android entries from an existing release keystore:
 
