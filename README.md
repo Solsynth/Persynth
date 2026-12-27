@@ -85,10 +85,11 @@ an IM chat with the bot: the header is the bot's contact card — the ASCII-face
 avatar with its live presence dot, the agent's name, and whether it is online
 or thinking — and tapping it switches agents. Your messages sit in right-side
 bubbles styled after Solian's chat bubbles, while the bot's replies render
-directly on the thread as markdown with the bot's avatar beside each run; quiet
-clock chips separate conversations in time, and the newest reply sits at the
-bottom above the rounded composer. A new chat is a draft until its first
-message creates a thread. Threads other than the main conversation are not
+directly on the thread as markdown and a bare waiting-dots indicator holds the
+bot's slot while a reply is pending; quiet clock chips separate conversations
+in time, and the newest reply sits at the bottom above the rounded composer. A
+new chat is a draft until its first message creates a thread. Threads other
+than the main conversation are not
 listed beside the chat on any window size: the header's **Conversations**
 button opens the thread directory as a sheet, with the **Main conversation**
 tile at its top for coming back.

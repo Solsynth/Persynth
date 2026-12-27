@@ -1279,9 +1279,8 @@ class _ContinueRunCardState extends State<_ContinueRunCard> {
   }
 }
 
-/// The companion's avatar dimensions in the thread timeline.
-const double _kBotAvatarSize = 30;
-const double _kBotAvatarGap = 8;
+/// Left inset that aligns thread rows with the assistant's reading column.
+const double _kThreadInset = 8;
 
 class _ErrorBanner extends StatelessWidget {
   const _ErrorBanner({required this.message, required this.onDismiss});
@@ -1542,9 +1541,9 @@ class _InsightThread extends StatelessWidget {
       if (lastChatBubbleIndex >= 0 && lastAssistantIndex >= 0) break;
     }
 
-    // Only show the standalone waiting bubble when we are busy and not already
-    // streaming text into the latest assistant bubble — otherwise the user sees
-    // duplicate waiting indicators at the same time.
+    // Only show the standalone waiting indicator when we are busy and not
+    // already streaming text into the latest assistant bubble — otherwise the
+    // user sees duplicate waiting indicators at the same time.
     final lastIsStreamingAssistant =
         busy &&
         bubbles.isNotEmpty &&
@@ -1594,21 +1593,7 @@ class _InsightThread extends StatelessWidget {
           final itemKey = itemKeys[index];
           final Widget row;
           if (showTurnIndicator && index == 0) {
-            row = _BubbleReveal(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AgentAvatar(
-                    size: _kBotAvatarSize,
-                    agentId: agentId,
-                    busy: true,
-                    ringColor: surfaceColor,
-                  ),
-                  const Gap(_kBotAvatarGap),
-                  const Flexible(child: _TurnIndicator()),
-                ],
-              ),
-            );
+            row = const _BubbleReveal(child: _TurnIndicator());
           } else {
             final entry =
                 entries[entries.length -
@@ -1623,7 +1608,7 @@ class _InsightThread extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Padding(
                     padding: const EdgeInsets.only(
-                      left: _kBotAvatarGap,
+                      left: _kThreadInset,
                       top: SolSpace.xs,
                       bottom: SolSpace.xs,
                     ),
@@ -1874,12 +1859,12 @@ class _BubbleRow extends StatelessWidget {
         );
       case InsightBubbleKind.thinking:
         return Padding(
-          padding: const EdgeInsets.only(left: _kBotAvatarGap),
+          padding: const EdgeInsets.only(left: _kThreadInset),
           child: _TraceRow(bubble: bubble, onToggle: onToggleTrace),
         );
       case InsightBubbleKind.tool:
         return Padding(
-          padding: const EdgeInsets.only(left: _kBotAvatarGap),
+          padding: const EdgeInsets.only(left: _kThreadInset),
           child: _ToolTraceRow(bubble: bubble, onToggle: onToggleTrace),
         );
     }
@@ -2138,7 +2123,7 @@ class _AssistantBubble extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Gap(_kBotAvatarGap),
+          const Gap(_kThreadInset),
           Flexible(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2705,10 +2690,11 @@ String _contextTooltip(SnConversationUsage usage) {
   return parts.isEmpty ? 'noUsageRecordedYet'.tr() : parts.join('\n');
 }
 
-/// The turn in flight: the assistant's slot in the log, holding the typing
-/// dots until the turn ends — one indicator per turn, not one trailing each
-/// row, so a turn that reasons, calls tools and then answers reads as one
-/// continuous piece of work.
+/// The turn in flight: the assistant's slot in the log, holding the bare
+/// typing dots until the turn ends — one indicator per turn, not one trailing
+/// each row, so a turn that reasons, calls tools and then answers reads as one
+/// continuous piece of work. It sits on the thread itself, without a bubble or
+/// avatar, aligned with the assistant replies it stands in for.
 ///
 /// The dots are Solian's: a 1.2s cycle where each dot grows, darkens and lifts
 /// just ahead of the next, so the row ripples instead of blinking as one.
@@ -2760,52 +2746,44 @@ class _TurnIndicatorState extends State<_TurnIndicator>
     final scheme = Theme.of(context).colorScheme;
     final dot = scheme.onSurfaceVariant;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.only(
+        left: _kThreadInset,
+        top: SolSpace.xs,
+        bottom: SolSpace.xs,
+      ),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Semantics(
           label: 'waitingForReply'.tr(),
-          child: Material(
-            color: scheme.surfaceContainerHigh,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(SolRadius.md),
-            ),
-            // The padding lands on a one-line reply's height, so the slot the
-            // dots hold is the slot the reply will fill.
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: SolSpace.xl,
-                vertical: SolSpace.lg,
-              ),
-              child: SizedBox(
-                width: 28,
-                height: 12,
-                child: AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, child) => Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(_dotCount, (index) {
-                      final progress = _progress(index);
-                      final size = 3.4 + progress * 1.8;
-                      return Transform.translate(
-                        offset: Offset(0, -_lift(index)),
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                          width: size,
-                          height: size,
-                          decoration: BoxDecoration(
-                            color: Color.lerp(
-                              dot.withValues(alpha: 0.32),
-                              dot,
-                              progress,
-                            ),
-                            shape: BoxShape.circle,
-                          ),
+          // The box lands on a one-line reply's height, so the slot the dots
+          // hold is the slot the reply will fill.
+          child: SizedBox(
+            width: 28,
+            height: 12,
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) => Row(
+                mainAxisAlignment: MainAxisAlignment.start,
+                children: List.generate(_dotCount, (index) {
+                  final progress = _progress(index);
+                  final size = 3.4 + progress * 1.8;
+                  return Transform.translate(
+                    offset: Offset(0, -_lift(index)),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                      width: size,
+                      height: size,
+                      decoration: BoxDecoration(
+                        color: Color.lerp(
+                          dot.withValues(alpha: 0.32),
+                          dot,
+                          progress,
                         ),
-                      );
-                    }),
-                  ),
-                ),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  );
+                }),
               ),
             ),
           ),
