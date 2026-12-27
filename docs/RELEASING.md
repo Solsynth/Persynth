@@ -189,25 +189,37 @@ falls back to the debug keys so development builds keep working.
 
 ## Android toolchain
 
-`android/settings.gradle.kts` pins AGP `8.12.1` and
-`android/gradle/wrapper/gradle-wrapper.properties` pins Gradle `8.14`, the pair
-the sibling repositories use; `android/app/build.gradle.kts` compiles against
-SDK `37`, which Gradle downloads on demand.
+`android/settings.gradle.kts` pins AGP `9.1.1` and Kotlin `2.4.0`, and
+`android/gradle/wrapper/gradle-wrapper.properties` pins Gradle `9.3.1`;
+`android/app/build.gradle.kts` compiles against SDK `37`. The `build-android`
+job installs the `android-36` and `android-37.0` platforms, build-tools
+`36.0.0`, and the NDK version Flutter requests (`28.2.13676358` at the time of
+writing). `android/build.gradle.kts` forces every plugin module to compile
+against SDK `37` and Java 17 and aligns Kotlin's JVM target, because AGP 9
+otherwise defaults a module that sets none to Java 11 while plugins such as
+`flutter_js` still pin Kotlin 1.8.
 
-The Gradle 9 line stays off the table until the Rust plugins leave cargokit
-behind: `irondash_engine_context` and `super_native_extensions` each apply their
-own copy of cargokit's `gradle/plugin.gradle`, which calls `Project.exec` -
-removed in Gradle 9 - so `:irondash_engine_context:cargokitCargoBuild…` fails on
-builds that use it (`Could not find method exec()`,
-superlistapp/super_native_extensions#565, still open on the 0.9.1/0.5.5
-releases). Gradle `8.14` also has to run on a JDK no newer than 24 (the CI job
-sets up Temurin 17); a local `flutter build apk` against a newer JDK fails
-before Gradle starts and needs `flutter config --jdk-dir=<jdk 17-24>`.
+Cargokit predates Gradle 9 and AGP 9: `irondash_engine_context` and
+`super_native_extensions` each embed a copy of cargokit's `gradle/plugin.gradle`
+that calls `Project.exec` (removed in Gradle 9) and parses the compile SDK from
+`android-37` by substring. After `flutter pub get`, the Android job runs
+`buildtools/patch-android-gradle-cfg.sh`, which rewrites those cached scripts to
+use `ExecOperations` and the numeric SDK, raises plugin `compileSdk` floors to
+`37`, and swaps `proguard-android.txt` for `proguard-android-optimize.txt` as
+AGP 9 requires. The script only touches the pub cache, so it has to run again
+whenever that cache is fresh.
 
 ## Windows build
 
-`build-windows` moves `PUB_CACHE` to `D:\pub-cache`. `Get-Item` without `-Force`
-throws `ObjectNotFound` on hidden path segments, and cargokit's
+`windows/CMakeLists.txt` defines
+`_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` before adding the Flutter
+and plugin subdirectories. `flutter_inappwebview_windows` still includes
+`<experimental/coroutine>`, which the Visual Studio 18 / MSVC 14.52 toolchain on
+`windows-latest` rejects with C2338 / STL1011 unless that compatibility macro is
+set.
+
+`build-windows` also moves `PUB_CACHE` to `D:\pub-cache`. `Get-Item` without
+`-Force` throws `ObjectNotFound` on hidden path segments, and cargokit's
 `cargokit/cmake/resolve_symlinks.ps1` walks the plugin path segment by segment
 to resolve the symlinks `flutter pub get` leaves in
 `windows/flutter/ephemeral/.plugin_symlinks`, so the default cache under

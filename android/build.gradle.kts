@@ -1,3 +1,8 @@
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
+import com.android.build.api.variant.LibraryAndroidComponentsExtension
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
 allprojects {
     repositories {
         google()
@@ -16,27 +21,35 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
 
-// Registered before the evaluationDependsOn block below: that block evaluates
-// :app while the root project is still configuring, and afterEvaluate throws on
-// an already evaluated project.
-//
-// Plugin build scripts carry their own JVM targets and AGP 9 defaults a module
-// whose script sets none to Java 11, so flutter_js ends up with Java 11 against
-// the Kotlin 1.8 it pins itself — a pair KGP fails the build on. Pin both sides
-// to the app's own 17 for every module instead of reading AGP's value, which is
-// only readable after the DSL is finalised.
+// Force every plugin module up to compileSdk 37 and Java 17. This must be
+// registered before :app is evaluated below, otherwise the DSL is already
+// finalized by the time the callbacks run. finalizeDsl runs after the plugin's
+// build script sets its own compileSdk, and AGP 9 otherwise defaults a module
+// that sets none to Java 11 while some plugins still pin Kotlin 1.8
+// (flutter_js), a pair KGP fails the build on.
 subprojects {
-    afterEvaluate {
-        val compileOptions =
-            extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.compileOptions
-                ?: extensions.findByType(com.android.build.api.dsl.ApplicationExtension::class.java)?.compileOptions
-        compileOptions?.apply {
-            sourceCompatibility = JavaVersion.VERSION_17
-            targetCompatibility = JavaVersion.VERSION_17
-        }
-        tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile::class.java).configureEach {
-            compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
+    plugins.withId("com.android.library") {
+        extensions.getByType(LibraryAndroidComponentsExtension::class.java)
+            .finalizeDsl {
+                it.compileSdk = 37
+                it.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
+                it.compileOptions.targetCompatibility = JavaVersion.VERSION_17
+            }
+    }
+
+    plugins.withId("com.android.application") {
+        extensions.getByType(ApplicationAndroidComponentsExtension::class.java)
+            .finalizeDsl {
+                it.compileSdk = 37
+                it.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
+                it.compileOptions.targetCompatibility = JavaVersion.VERSION_17
+            }
+    }
+
+    // AGP 9 defaults to Java 11, while many plugins still pin Kotlin to 1.8.
+    // Keep every module's Kotlin target aligned with the Java target above.
+    tasks.withType(KotlinCompile::class.java).configureEach {
+        compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 

@@ -154,9 +154,7 @@ jobs:
       - name: Install Android build dependencies
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
-          # compileSdk 37 is a platform the runner's repository may not carry
-          # yet; Gradle downloads it on demand, like the sibling repositories.
+          sdkmanager "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0"
           # The NDK is not negotiable: jni compiles native code with the
           # version the Flutter Gradle plugin requests, so install that one.
           flutter_root="$(dirname "$(dirname "$(command -v flutter)")")"
@@ -189,6 +187,8 @@ jobs:
             echo "flutter pub get failed (attempt $attempt); retrying in 10s"
             sleep 10
           done
+      - name: Patch Android Gradle configuration
+        run: bash buildtools/patch-android-gradle-cfg.sh
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter build apk --release --split-per-abi --dart-define=DISTRIBUTION_API_BASE_URL="${{ env.DISTRIBUTION_API_BASE_URL }}" --dart-define=DISTRIBUTION_PRODUCT_ID="${{ env.DISTRIBUTION_PRODUCT_ID }}"
       - name: Archive Android artifacts
