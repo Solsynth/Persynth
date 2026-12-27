@@ -10,18 +10,20 @@ import 'package:snya/personality/personality_network.dart';
 ///
 /// Both are build-time values: the release workflow passes the same repository
 /// variables to the build that it uploads the artifacts with, so one release
-/// carries the address of the distribution it was published to. The base URL
-/// has a default because the instance is the one the app already talks to for
-/// everything else; the product id does not, because the package's default is
-/// another app's — a build that was not handed an id checks nothing rather
-/// than asking for someone else's releases.
+/// carries the address of the distribution it was published to. The defaults
+/// point at the Snya product in Solsynth Express's marketplace; CI overrides
+/// them with the repository variables when configured.
 const String kDistributionApiBaseUrl = String.fromEnvironment(
   'DISTRIBUTION_API_BASE_URL',
   defaultValue: kDefaultDistributionApiBaseUrl,
 );
 
+/// Snya's product on the Solsynth Express distribution service, the same
+/// service the release workflow uploads to (see `.github/workflows/build.yml`).
+const kSnyaDistributionProductId = '33146be2-dca9-40d8-85de-d83aa277cc04';
 const String kDistributionProductId = String.fromEnvironment(
   'DISTRIBUTION_PRODUCT_ID',
+  defaultValue: kSnyaDistributionProductId,
 );
 
 /// SharedPreferences key holding whether the app asks for updates on launch.

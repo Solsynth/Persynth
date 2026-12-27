@@ -111,15 +111,15 @@ the user has switched that off in settings, and whenever the user asks in the
 same section. `lib/shared/app_update.dart` holds the only code that reaches for
 the client, and the sheet comes from `solsynth_express`.
 
-A build made without the two variables above checks nothing: the product id is
-empty, so the client is unconfigured and asks no product at all, rather than
-falling back to the product the package defaults to. To exercise the check from
-a local build, hand it the product explicitly:
+The defaults point at the Snya product in the marketplace
+(`33146be2-dca9-40d8-85de-d83aa277cc04`, slug `snya`) and the distribution API
+base, so a local build checks that product and CI overrides both with the
+repository variables. To point a build at another product explicitly:
 
 ```bash
 flutter run \
-  --dart-define=DISTRIBUTION_API_BASE_URL=https://api.solian.app/dist \
-  --dart-define=DISTRIBUTION_PRODUCT_ID=<Snya's product id>
+  --dart-define=DISTRIBUTION_API_BASE_URL=https://dx.solian.app/api \
+  --dart-define=DISTRIBUTION_PRODUCT_ID=<product id>
 ```
 
 Android installs a downloaded APK itself, which needs the
@@ -151,20 +151,21 @@ Settings → Secrets and variables → Actions.
 
 | Name | Value |
 | --- | --- |
-| `DISTRIBUTION_API_BASE_URL` | Solsynth Express API base, including the `/api` prefix |
-| `DISTRIBUTION_PRODUCT_ID` | Snya's product id in Solsynth Express |
+| `DISTRIBUTION_API_BASE_URL` | Solsynth Express API base, including the `/api` prefix (workflow default: `https://dx.solian.app/api`) |
+| `DISTRIBUTION_PRODUCT_ID` | Snya's product id in Solsynth Express: `33146be2-dca9-40d8-85de-d83aa277cc04` (workflow default) |
 
 Both are read twice: the upload job publishes the artifacts with them, and each
 build job passes them to `flutter build` as
 `--dart-define=DISTRIBUTION_API_BASE_URL` / `--dart-define=DISTRIBUTION_PRODUCT_ID`.
 That is what lets the built app check the same product it was published to; see
-[In-app updates](#in-app-updates).
+[In-app updates](#in-app-updates). The workflow falls back to Snya's published
+product and API base when the variables are unset.
 
 ### Secrets
 
 | Name | Value |
 | --- | --- |
-| `DISTRIBUTION_UPLOAD_KEY` | Solsynth Express upload key for the product |
+| `DISTRIBUTION_UPLOAD_KEY` | Solsynth Express upload key for the Snya product (`33146be2-dca9-40d8-85de-d83aa277cc04`) |
 | `ANDROID_KEYSTORE_BASE64` | base64 of the release `.jks` |
 | `ANDROID_KEY_ALIAS` | key alias inside the keystore |
 | `ANDROID_KEYSTORE_PASSWORD` | keystore password, also used as the key password |
