@@ -9,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import 'package:snya/personad/personad_platform.dart';
 import 'package:snya/shared/user_agent.dart';
 
 /// One tool descriptor advertised by a daemon (only the fields the UI reads).
@@ -40,6 +41,7 @@ class PersonadStatus {
     this.lastError = '',
     this.tools = const [],
     this.allowedRoots = const [],
+    this.providers = const [],
   });
 
   final String version;
@@ -53,10 +55,12 @@ class PersonadStatus {
   final String lastError;
   final List<PersonadTool> tools;
   final List<String> allowedRoots;
+  final List<String> providers;
 
   factory PersonadStatus.fromJson(Map<String, dynamic> json) {
     final rawTools = json['tools'];
     final rawRoots = json['allowed_roots'];
+    final rawProviders = json['providers'];
     return PersonadStatus(
       version: (json['version'] ?? '').toString(),
       paired: json['paired'] == true,
@@ -76,6 +80,10 @@ class PersonadStatus {
       allowedRoots: [
         if (rawRoots is List)
           for (final item in rawRoots) item.toString(),
+      ],
+      providers: [
+        if (rawProviders is List)
+          for (final item in rawProviders) item.toString(),
       ],
     );
   }
@@ -136,41 +144,57 @@ String _join(
 }
 
 /// Probes the local daemon. Returns null when personad is not installed,
-/// not running, or not answering.
+/// not running, or not answering. On mobile the runtime comes from the native
+/// host method channel; on desktop it is read from runtime.json.
 Future<PersonadProbe?> probePersonad() async {
-  final path = personadRuntimePath();
-  if (path == null) return null;
-  try {
-    final file = File(path);
-    if (!await file.exists()) return null;
-    final decoded = jsonDecode(await file.readAsString());
-    if (decoded is! Map) return null;
-    final listen = (decoded['listen'] ?? '').toString().trim();
-    final token = (decoded['token'] ?? '').toString().trim();
-    if (listen.isEmpty || token.isEmpty) return null;
-    final dio = Dio(
-      BaseOptions(
-        baseUrl: 'http://$listen',
-        connectTimeout: const Duration(milliseconds: 800),
-        receiveTimeout: const Duration(seconds: 2),
-      ),
-    );
+  var listen = '';
+  var token = '';
+  final platformRuntime = await platformPersonadRuntime();
+  if (platformRuntime != null) {
+    listen = (platformRuntime['listen'] ?? '').toString().trim();
+    token = (platformRuntime['token'] ?? '').toString().trim();
+  }
+  if (listen.isEmpty || token.isEmpty) {
+    final path = personadRuntimePath();
+    if (path == null) return null;
     try {
-      final health = await dio.get('/health');
-      if (health.statusCode != 200) return null;
-      final statusResponse = await dio.get(
-        '/v1/status',
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
-      );
-      final body = statusResponse.data;
-      if (body is! Map) return null;
-      final status = PersonadStatus.fromJson(Map<String, dynamic>.from(body));
-      return PersonadProbe(listen: listen, token: token, status: status);
-    } finally {
-      dio.close();
+      final file = File(path);
+      if (!await file.exists()) return null;
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! Map) return null;
+      listen = (decoded['listen'] ?? '').toString().trim();
+      token = (decoded['token'] ?? '').toString().trim();
+    } catch (_) {
+      return null;
     }
+  }
+  if (listen.isEmpty || token.isEmpty) return null;
+  return _probePersonad(listen, token);
+}
+
+Future<PersonadProbe?> _probePersonad(String listen, String token) async {
+  final dio = Dio(
+    BaseOptions(
+      baseUrl: 'http://$listen',
+      connectTimeout: const Duration(milliseconds: 800),
+      receiveTimeout: const Duration(seconds: 2),
+    ),
+  );
+  try {
+    final health = await dio.get('/health');
+    if (health.statusCode != 200) return null;
+    final statusResponse = await dio.get(
+      '/v1/status',
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+    final body = statusResponse.data;
+    if (body is! Map) return null;
+    final status = PersonadStatus.fromJson(Map<String, dynamic>.from(body));
+    return PersonadProbe(listen: listen, token: token, status: status);
   } catch (_) {
     return null;
+  } finally {
+    dio.close();
   }
 }
 

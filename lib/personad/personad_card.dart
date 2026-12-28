@@ -5,6 +5,7 @@ import 'package:island_ui_foundation/island_ui_foundation.dart'
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:snya/personad/personad_client.dart';
+import 'package:snya/personad/personad_launcher.dart';
 import 'package:snya/personality/personality_network.dart';
 import 'package:snya/theme/app_theme.dart';
 
@@ -81,6 +82,30 @@ class _PersonadCardState extends ConsumerState<PersonadCard> {
     ref.invalidate(personadProbeProvider);
   });
 
+  Future<void> _startDaemon() => _run(() async {
+    final started = await startPersonadLocal();
+    if (!started) {
+      if (mounted) {
+        showSnackBar(
+          'Could not start personad. Install the binary (or set PERSONAD_BIN) '
+          'on desktop, or use the native host on mobile.',
+        );
+      }
+      return;
+    }
+    await Future<void>.delayed(const Duration(seconds: 2));
+    ref.invalidate(personadProbeProvider);
+  });
+
+  Future<void> _installService() => _run(() async {
+    final message = await installPersonadService();
+    if (mounted) {
+      showSnackBar(message.isEmpty ? 'personad service installed' : message);
+    }
+    await Future<void>.delayed(const Duration(seconds: 2));
+    ref.invalidate(personadProbeProvider);
+  });
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -128,12 +153,24 @@ class _PersonadCardState extends ConsumerState<PersonadCard> {
                 style: theme.textTheme.bodySmall,
               ),
               const Gap(8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton(
-                  onPressed: () => ref.invalidate(personadProbeProvider),
-                  child: const Text('Check again'),
-                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton(
+                    onPressed: _busy ? null : _startDaemon,
+                    child: const Text('Start daemon'),
+                  ),
+                  if (personadServiceInstallSupported)
+                    OutlinedButton(
+                      onPressed: _busy ? null : _installService,
+                      child: const Text('Install background service'),
+                    ),
+                  OutlinedButton(
+                    onPressed: () => ref.invalidate(personadProbeProvider),
+                    child: const Text('Check again'),
+                  ),
+                ],
               ),
             ] else ...[
               Text(
@@ -145,6 +182,11 @@ class _PersonadCardState extends ConsumerState<PersonadCard> {
               if (status.deviceId.isNotEmpty)
                 Text(
                   'Device ${status.deviceId} · v${status.version}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              if (status.providers.isNotEmpty)
+                Text(
+                  'Providers: ${status.providers.join(', ')}',
                   style: theme.textTheme.bodySmall,
                 ),
               if (status.lastError.isNotEmpty) ...[
