@@ -140,7 +140,7 @@ Future<void> _load(ProviderContainer container, String skillName) async {
   final tool = container
       .read(pluginToolsProvider)
       .firstWhere((tool) => tool.name == loadSkillToolName);
-  await tool.execute({'skill': namespacedToolName(skillName)});
+  await tool.execute({'skill': skillName});
 }
 
 void main() {

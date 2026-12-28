@@ -7,6 +7,7 @@ import 'package:solar_network_foundation/solar_network_foundation.dart';
 
 import 'package:snya/auth/solar_auth_controller.dart';
 import 'package:snya/auth/solar_auth_service.dart';
+import 'package:snya/personad/personad_client.dart';
 import 'package:snya/personality/ai_authorization.dart';
 import 'package:snya/personality/personality_api.dart';
 import 'package:snya/personality/personality_service.dart';
@@ -143,16 +144,28 @@ Dio buildPersonalityApiDio({
 }
 
 /// The authenticated Dio the Personality API talks to.
+///
+/// When a paired local personad daemon is running on this device, every
+/// `/persona/*` request goes through its loopback proxy with the daemon's UI
+/// token; otherwise the app talks to the configured Personality server with
+/// the Solar session as before.
 final personalityApiClientProvider = Provider<Dio>((ref) {
   final serverUrl = ref.watch(personalityServerUrlProvider);
-  final dio = buildPersonalityApiDio(
-    serverUrl: serverUrl,
-    auth: ref.watch(solarAuthProvider),
-    onAuthExpired: () {
-      ref.read(solarAuthStateProvider.notifier).markSignedOut();
-    },
-    userAgent: () => ref.read(userAgentProvider).value,
-  );
+  final probe = ref.watch(personadProbeProvider).value;
+  final useDaemon = probe != null && probe.status.paired;
+  final dio = useDaemon
+      ? buildPersonadApiDio(
+          probe,
+          userAgent: () => ref.read(userAgentProvider).value,
+        )
+      : buildPersonalityApiDio(
+          serverUrl: serverUrl,
+          auth: ref.watch(solarAuthProvider),
+          onAuthExpired: () {
+            ref.read(solarAuthStateProvider.notifier).markSignedOut();
+          },
+          userAgent: () => ref.read(userAgentProvider).value,
+        );
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) {

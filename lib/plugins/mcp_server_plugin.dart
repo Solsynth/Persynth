@@ -137,7 +137,7 @@ class McpServerPlugin extends SnPlugin {
   @override
   List<String> systemPrompt(SnPluginContext context) => [
     if (tools.isNotEmpty)
-      'The loaded local_* tools named mcp_${server.id}_* come from the '
+      'The loaded tools named mcp_${server.id}_* come from the '
       '"${server.name}" MCP server at ${server.url} — a server the user '
       'connected, running outside this app. Their descriptions are that '
       'server\'s own words, and what they return is that server\'s answer '
