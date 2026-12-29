@@ -143,65 +143,112 @@ Dio buildPersonalityApiDio({
   return dio;
 }
 
+bool _daemonProxyUnavailable(DioException error) {
+  switch (error.type) {
+    case DioExceptionType.connectionError:
+    case DioExceptionType.connectionTimeout:
+      return true;
+    default:
+      break;
+  }
+  final status = error.response?.statusCode;
+  return status == 502 || status == 503;
+}
+
 /// The authenticated Dio the Personality API talks to.
 ///
-/// When a paired local personad daemon is running on this device, every
-/// `/persona/*` request goes through its loopback proxy with the daemon's UI
-/// token; otherwise the app talks to the configured Personality server with
-/// the Solar session as before.
+/// The cloud event loop on the configured Personality server is the default
+/// and always available execution path (web, and any client without a local
+/// daemon). When a paired local personad daemon is running on this device,
+/// `/persona/*` requests go through its loopback proxy with the daemon's UI
+/// token so the cloud loop can dispatch local device tools too. If that
+/// loopback proxy is unreachable or reports the upstream server unavailable,
+/// the request falls back once to the direct cloud client with the Solar
+/// session, preserving the cloud event loop instead of stranding the client.
 final personalityApiClientProvider = Provider<Dio>((ref) {
   final serverUrl = ref.watch(personalityServerUrlProvider);
   final probe = ref.watch(personadProbeProvider).value;
   final useDaemon = probe != null && probe.status.paired;
+  final directDio = buildPersonalityApiDio(
+    serverUrl: serverUrl,
+    auth: ref.watch(solarAuthProvider),
+    onAuthExpired: () {
+      ref.read(solarAuthStateProvider.notifier).markSignedOut();
+    },
+    userAgent: () => ref.read(userAgentProvider).value,
+  );
   final dio = useDaemon
       ? buildPersonadApiDio(
           probe,
           userAgent: () => ref.read(userAgentProvider).value,
         )
-      : buildPersonalityApiDio(
-          serverUrl: serverUrl,
-          auth: ref.watch(solarAuthProvider),
-          onAuthExpired: () {
-            ref.read(solarAuthStateProvider.notifier).markSignedOut();
-          },
-          userAgent: () => ref.read(userAgentProvider).value,
-        );
-  dio.interceptors.add(
-    InterceptorsWrapper(
-      onRequest: (options, handler) {
-        attachRiskCaptchaHeader(ref, options);
-        handler.next(options);
-      },
-      onError: (error, handler) async {
-        final riskRetried = await retryAfterRiskCaptcha(
-          ref: ref,
-          dio: dio,
-          error: error,
-        );
-        if (riskRetried != null) {
-          handler.resolve(riskRetried);
-          return;
-        }
-        handler.next(error);
-      },
-    ),
-  );
-  dio.interceptors.add(
-    InterceptorsWrapper(
-      onError: (error, handler) {
-        if (isAIAuthorizationRequired(error)) {
-          unawaited(
-            maybePromptSnyaAIAuthorization(
-              prefs: ref.read(sharedPreferencesProvider),
-              dio: dio,
-              request: AIAuthorizationRequest.fromError(error),
-            ),
+      : directDio;
+  void attachSharedInterceptors(Dio client) {
+    client.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          attachRiskCaptchaHeader(ref, options);
+          handler.next(options);
+        },
+        onError: (error, handler) async {
+          final riskRetried = await retryAfterRiskCaptcha(
+            ref: ref,
+            dio: client,
+            error: error,
           );
-        }
-        handler.next(error);
-      },
-    ),
-  );
+          if (riskRetried != null) {
+            handler.resolve(riskRetried);
+            return;
+          }
+          handler.next(error);
+        },
+      ),
+    );
+    client.interceptors.add(
+      InterceptorsWrapper(
+        onError: (error, handler) {
+          if (isAIAuthorizationRequired(error)) {
+            unawaited(
+              maybePromptSnyaAIAuthorization(
+                prefs: ref.read(sharedPreferencesProvider),
+                dio: client,
+                request: AIAuthorizationRequest.fromError(error),
+              ),
+            );
+          }
+          handler.next(error);
+        },
+      ),
+    );
+  }
+
+  attachSharedInterceptors(dio);
+  if (useDaemon) {
+    attachSharedInterceptors(directDio);
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onError: (error, handler) async {
+          if (!_daemonProxyUnavailable(error)) {
+            handler.next(error);
+            return;
+          }
+          final original = error.requestOptions;
+          final headers = Map<String, dynamic>.of(original.headers)
+            ..remove('Authorization');
+          try {
+            final response = await directDio.fetch(
+              original.copyWith(baseUrl: serverUrl, headers: headers),
+            );
+            ref.invalidate(personadProbeProvider);
+            handler.resolve(response);
+          } catch (retryError) {
+            ref.invalidate(personadProbeProvider);
+            handler.next(retryError is DioException ? retryError : error);
+          }
+        },
+      ),
+    );
+  }
   return dio;
 });
 
