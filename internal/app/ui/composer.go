@@ -49,10 +49,6 @@ func (u *conversationUI) composerView() {
 					u.slashSuggestions(trimSpace(text))
 				}
 			})
-			ui.Dynamic(func() {
-				state := u.chat.state.Get()
-				u.instrumentStrip(state)
-			})
 			u.inputWell()
 		})
 	})
@@ -319,6 +315,9 @@ func (u *conversationUI) inputWell() {
 						iui.GlyphIcon(icons.MaterialSend).Element(19).Style(s.Of(s.Width(19), s.Height(19)))
 					})
 				})
+			})
+			ui.Dynamic(func() {
+				u.instrumentStrip(u.chat.state.Get())
 			})
 		})
 	})
