@@ -171,8 +171,8 @@ func (u *conversationUI) assistantBubble(b *chatBubble) {
 					usageFooter(*b.Usage, func() { u.app.ctxOpen.Set(true) })
 				}
 				if b.MessageID != "" {
-					iui.ButtonQuiet(loc("forkFromHere"), iui.ButtonOptions{
-						Size: iui.SizeXSmall, OnClick: func() {
+					iui.IconButton(loc("forkFromHere"), iui.GlyphIcon(icons.MaterialForkRight), iui.ButtonOptions{
+						Kind: iui.KindQuiet, Size: iui.SizeXSmall, OnClick: func() {
 							u.chat.forkConversation(b.MessageID, "", func(res network.ForkConversationResult) {
 								u.app.notify(iui.ToneSuccess, locf("conversationForked", map[string]any{"count": res.CopiedMessages}))
 							}, func(err error) {
