@@ -29,7 +29,6 @@ type conversationUI struct {
 	mobileChat *ui.Signal[bool]
 	collapsed  *ui.Signal[bool]
 	dirSheet   *ui.Signal[bool]
-	searchMode *ui.Signal[bool]
 	scroll     *ui.ScrollState
 
 	// Composer sheets.
@@ -54,7 +53,6 @@ func newConversationUI(c *ui.Context, app *App) *conversationUI {
 		mobileChat:    ui.NewSignal(false),
 		collapsed:     ui.NewSignal(false),
 		dirSheet:      ui.NewSignal(false),
-		searchMode:    ui.NewSignal(false),
 		scroll:        ui.NewScrollState(),
 		attachSheet:   ui.NewSignal(false),
 		drivePicker:   ui.NewSignal(false),
@@ -216,7 +214,7 @@ func (u *conversationUI) rootKey() string {
 	if u.mobileChat.Get() {
 		return "thread"
 	}
-	return "hub|" + strconv.FormatBool(u.searchMode.Get())
+	return "hub"
 }
 
 func (u *conversationUI) root() {
@@ -425,7 +423,7 @@ func (u *conversationUI) hubKey() string {
 	st := u.chat.state.Get()
 	auth := u.app.authSig.Get()
 	inbox := len(u.dir.inbox.Val.Get().Items)
-	return strconv.FormatBool(u.searchMode.Get()) + "|" + strconv.FormatBool(st.Busy) + "|" + itoa(inbox) + "|" + auth.User.Name + "|" + auth.User.PictureID
+	return strconv.FormatBool(st.Busy) + "|" + itoa(inbox) + "|" + auth.User.Name + "|" + auth.User.PictureID
 }
 
 func (u *conversationUI) hub() {
@@ -453,61 +451,8 @@ func (u *conversationUI) hubHeader() {
 			acct.Children(func() { accountAvatar(app.authUser(), 34) })
 		},
 	}
-	if u.searchMode.Get() {
-		opts.Content = func() {
-			ui.Row().Style(s.Of(
-				s.Direction(s.Horizontal), s.Height(s.Fill), s.MinWidth(0),
-				s.Align(s.Center), s.Gap(8), s.Padding(0, 12),
-				s.Width(func() float32 {
-					w := u.c.Size().Get().Width - 136
-					if w > 320 {
-						w = 320
-					}
-					if w < 120 {
-						w = 120
-					}
-					return w
-				}),
-			)).Children(func() {
-				iui.GlyphIcon(icons.MaterialSearch).Element(18).Style(s.Of(
-					s.Width(18), s.Height(18), s.NoShrink(true), s.TextColor(iui.Dim),
-				))
-				in := ui.TextInputBase(u.dir.search)
-				in.CaretGlide(iui.CaretGlideDuration)
-				in.Label(loc("actionSearch"))
-				in.Placeholder(loc("actionSearch"))
-				in.Search()
-				in.FocusRing(false)
-				in.BaseStyle(s.Of(
-					s.Grow(1), s.MinWidth(0), s.Height(38), s.Padding(0),
-					s.Background(s.Transparent), s.BorderWidth(0),
-					s.Font(iui.FontSans), s.FontSize(13.5), s.LineHeight(1.3),
-					s.TextColor(iui.BaseContent), s.CaretColor(iui.Primary),
-					s.PlaceholderColor(iui.Dim.Alpha(0.8)),
-				))
-				in.OnTextKey(func(k ui.TextKey) bool {
-					if k.Key == ui.KeyEscape && k.Mods == 0 {
-						u.dir.search.Set("")
-						return true
-					}
-					return false
-				})
-			})
-		}
-		opts.Trailing = func() {
-			iui.PillHeaderAction(loc("close"), iui.GlyphIcon(icons.MaterialClose), func() {
-				u.searchMode.Set(false)
-				u.dir.search.Set("")
-			})
-		}
-		iui.PillHeader(opts)
-		return
-	}
 	opts.Title = loc("appNameSnya")
 	opts.Trailing = func() {
-		iui.PillHeaderAction(loc("actionSearch"), iui.GlyphIcon(icons.MaterialSearch), func() {
-			u.searchMode.Set(true)
-		})
 		inboxCount := len(u.dir.inbox.Val.Get().Items)
 		label := loc("inbox")
 		if inboxCount > 0 {
