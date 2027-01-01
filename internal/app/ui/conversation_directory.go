@@ -192,10 +192,12 @@ func (d *conversationDirectory) body(compact bool, surface s.Color) {
 	// the directory is drawn on (rail, hub or modal sheet).
 	scroll := iui.ScrollView(iui.ScrollOptions{State: d.scroll, Extent: 18, Color: surface}, func() {
 		pad := float32(10)
+		top := float32(0)
 		if !compact {
 			pad = 16
+			top = 12
 		}
-		col := ui.Column().Style(s.Of(s.Width(s.Fill), s.Padding(0, pad, 24, pad), s.Gap(4)))
+		col := ui.Column().Style(s.Of(s.Width(s.Fill), s.Padding(top, pad, 24, pad), s.Gap(4)))
 		col.Children(func() {
 			// Agents.
 			visibleAgents := make([]network.Agent, 0, len(agents))
