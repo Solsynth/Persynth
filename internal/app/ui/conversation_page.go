@@ -250,7 +250,7 @@ func (u *conversationUI) root() {
 		switch {
 		case wide:
 			ui.Row().Style(s.Of(
-				s.Width(s.Fill), s.Height(s.Fill), s.Direction(s.Horizontal), s.Background(snyaSurfaceLow),
+				s.Width(s.Fill), s.Height(s.Fill), s.Direction(s.Horizontal), s.Background(snyaSurface),
 			)).Children(func() {
 				u.sidebar()
 				u.thread(false)
@@ -530,7 +530,14 @@ func (u *conversationUI) headerKey() string {
 
 // thread renders the chat pane.
 func (u *conversationUI) thread(narrow bool) {
-	root := ui.Column().Style(s.Of(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(snyaSurfaceLow)))
+	rootStyle := []s.Attr{s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(snyaSurfaceLow)}
+	if !narrow {
+		// The reading pane rounds into the rail at its top-left corner; the
+		// row behind it is the rail's tone so the notch reads as the rail
+		// wrapping around the pane.
+		rootStyle = append(rootStyle, s.Radius(snyaRadiusCard, 0, 0, 0), s.Overflow(s.Clip))
+	}
+	root := ui.Column().Style(s.Of(rootStyle...))
 	root.Children(func() {
 		ui.DynamicOn(u.headerKey, func(string) { u.header(narrow) })
 		ui.Dynamic(func() {
