@@ -186,7 +186,7 @@ func serverToolsCard(c *ui.Context, a *App) {
 						ui.Text(loc("toolApprovalPerSkill")).Style(s.Of(bodyStyle(), s.FontWeight(s.Semibold)))
 						ui.Text(subtitle).Style(smallStyle())
 					})
-					ui.Text(chevronGlyph(expanded.Get())).Style(s.Of(s.Font(snyaSans), s.FontSize(16), s.TextColor(snyaOnVariant)))
+					chevronIcon(expanded.Get()).Element(16).Style(s.Of(s.Width(16), s.Height(16), s.NoShrink(true), s.TextColor(snyaOnVariant)))
 				})
 				if expanded.Get() {
 					for _, skill := range writeServerSkills {

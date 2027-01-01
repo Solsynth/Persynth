@@ -311,7 +311,7 @@ func (u *conversationUI) traceBubble(b *chatBubble, thinking bool) {
 			if b.ToolRunning && !thinking {
 				spinner("running")
 			}
-			ui.Text(chevronGlyph(!b.Collapsed)).Style(s.Of(s.Font(snyaSans), s.FontSize(14), s.TextColor(snyaOnVariant)))
+			chevronIcon(!b.Collapsed).Element(14).Style(s.Of(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(snyaOnVariant)))
 		})
 		if !b.Collapsed {
 			detail := ui.Column().Style(s.Of(

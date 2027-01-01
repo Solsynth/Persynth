@@ -528,16 +528,16 @@ func (d *conversationDirectory) groupRow(group network.ConversationGroup, expand
 			ui.Text(group.Name).Style(s.Of(bodyStyle(), s.FontWeight(s.Semibold), s.SingleLine(true)))
 			ui.Text(subtitle).Style(s.Of(smallStyle(), s.SingleLine(true)))
 		})
-		ui.Text(chevronGlyph(expanded)).Style(s.Of(s.Font(snyaSans), s.FontSize(16), s.TextColor(snyaOnVariant), s.NoShrink(true)))
+		chevronIcon(expanded).Element(16).Style(s.Of(s.Width(16), s.Height(16), s.TextColor(snyaOnVariant), s.NoShrink(true)))
 	})
 	return row
 }
 
-func chevronGlyph(expanded bool) string {
+func chevronIcon(expanded bool) iui.Icon {
 	if expanded {
-		return string(icons.MaterialExpandLess)
+		return iui.GlyphIcon(icons.MaterialExpandLess)
 	}
-	return string(icons.MaterialExpandMore)
+	return iui.GlyphIcon(icons.MaterialExpandMore)
 }
 
 func (d *conversationDirectory) archivedRow(count int, expanded bool) ui.Element {
@@ -557,7 +557,7 @@ func (d *conversationDirectory) archivedRow(count int, expanded bool) ui.Element
 			ui.Text(loc("archived")).Style(s.Of(bodyStyle(), s.FontWeight(s.Semibold), s.TextColor(snyaOnVariant), s.SingleLine(true)))
 			ui.Text(locf("archivedGroupCount", map[string]any{"count": count})).Style(s.Of(smallStyle(), s.SingleLine(true)))
 		})
-		ui.Text(chevronGlyph(expanded)).Style(s.Of(s.Font(snyaSans), s.FontSize(16), s.TextColor(snyaOnVariant), s.NoShrink(true)))
+		chevronIcon(expanded).Element(16).Style(s.Of(s.Width(16), s.Height(16), s.TextColor(snyaOnVariant), s.NoShrink(true)))
 	})
 	return row
 }
