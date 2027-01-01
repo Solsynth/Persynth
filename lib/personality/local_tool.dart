@@ -6,9 +6,8 @@
 /// this — the web tools, the device tools — are switched on and off per set in
 /// settings, so only the enabled ones are ever offered to the model.
 ///
-/// A name here is the app's own: the server puts every client-owned name under
-/// its client namespace before the model sees it, so a tool cannot shadow a
-/// server-owned one however it is named.
+/// Local tools keep their bare names; server tools are the ones prefixed with
+/// `cloud_`, so a local tool cannot shadow a server-owned one.
 class SnLocalTool {
   const SnLocalTool({
     required this.name,
@@ -17,7 +16,7 @@ class SnLocalTool {
     required this.execute,
   });
 
-  /// Wire name the model calls; must not collide with a server-owned tool.
+  /// Wire name the model calls; must not start with `cloud_`.
   final String name;
 
   /// Prose the model reads when deciding whether to call this tool.

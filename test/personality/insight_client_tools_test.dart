@@ -86,7 +86,7 @@ class _EagerPlugin extends SnPlugin {
 
   @override
   List<String> systemPrompt(SnPluginContext context) => const [
-    'An eager client plugin is loaded for local_eager_tool.',
+    'An eager client plugin is loaded for eager_tool.',
   ];
 }
 
@@ -113,7 +113,7 @@ final _stubTool = SnLocalTool(
 class _HandoffApi extends PersonalityApi {
   /// The name the model calls, which is the namespaced one.
   _HandoffApi({
-    this.callName = 'local_web_search',
+    this.callName = 'web_search',
     this.callArguments = const {'query': 'duckdb'},
   }) : super(Dio());
 
@@ -247,7 +247,7 @@ void main() {
   test('sends the loaded plugins\' prompt text as the run context', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    final api = _HandoffApi(callName: '${kLocalToolNamespace}nope');
+    final api = _HandoffApi(callName: 'nope');
     final container = _pluginContainer(prefs, api);
     addTearDown(container.dispose);
     await container
@@ -259,7 +259,7 @@ void main() {
     await controller.send('hello');
 
     expect(api.receivedContext, [
-      'An eager client plugin is loaded for local_eager_tool.',
+      'An eager client plugin is loaded for eager_tool.',
     ]);
   });
 
@@ -292,7 +292,7 @@ void main() {
   });
 
   test('a namespaced tool the app does not have becomes an error result', () async {
-    final api = _HandoffApi(callName: '${kLocalToolNamespace}nope');
+    final api = _HandoffApi(callName: 'nope');
     final (_, controller) = await _launch(api);
 
     await controller.send('do the thing');
@@ -308,8 +308,8 @@ void main() {
     // The model loads the on-demand test capability: the call arrives under
     // the server's namespace, and the skill is the one the registry advertises.
     final api = _HandoffApi(
-      callName: '${kLocalToolNamespace}load_skill',
-      callArguments: const {'skill': 'local_echo'},
+      callName: loadSkillToolName,
+      callArguments: const {'skill': 'echo'},
     );
     final container = _pluginContainer(prefs, api);
     addTearDown(container.dispose);
@@ -339,7 +339,7 @@ void main() {
   test('the run claims the server tools the loaded plugins replace', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    final api = _HandoffApi(callName: '${kLocalToolNamespace}nope');
+    final api = _HandoffApi(callName: 'nope');
     final container = _pluginContainer(prefs, api);
     addTearDown(container.dispose);
     await container
@@ -359,7 +359,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final api = _HandoffApi(
-      callName: '${kLocalToolNamespace}load_skill',
+      callName: loadSkillToolName,
       callArguments: const {'skill': 'echo'},
     );
     final container = _pluginContainer(prefs, api);
@@ -382,9 +382,10 @@ void main() {
   });
 
   test('a server-owned name is never treated as a client tool', () async {
-    // The namespace is the whole of the routing decision: a call without it
-    // belongs to the server, so the app must not answer it.
-    final api = _HandoffApi(callName: 'web_search');
+    // Server tools carry cloud_; a call under that namespace belongs to the
+    // server, so the app must not answer it even when a local tool shares the
+    // bare name.
+    final api = _HandoffApi(callName: 'cloud_web_search');
     final (_, controller) = await _launch(api);
 
     await controller.send('look it up');

@@ -22,10 +22,9 @@
 ///
 /// ## Two rules a plugin author inherits from the wire format
 ///
-///  * Name a tool for what it does (`web_search`), not for where it runs. The
-///    server puts every client-owned name under [kLocalToolNamespace] before
-///    the model sees it, so a plugin's name can never collide with a
-///    server-owned tool however it is chosen.
+///  * Name a tool for what it does (`web_search`), not for where it runs.
+///    Local tools keep their bare names; only server tools are prefixed with
+///    `cloud_` by the server, so a plugin cannot collide with one.
 ///  * Everything a plugin does is account-scoped: it runs as the signed-in
 ///    user, on the user's own connection.
 library;
@@ -56,26 +55,9 @@ class SnPluginContext {
   final Dio http;
 }
 
-/// The namespace the server puts in front of every client-owned tool and skill
-/// name.
-///
-/// A plugin names its tools and skills plainly. The server prefixes them
-/// before the model sees them, which is what makes a plugin name unable to
-/// shadow a server tool however it is chosen, and what lets the model tell
-/// which side of the wire a capability runs on. It is the server's to add —
-/// `clientToolNamespace` in PersonalityCore — so nothing here should apply it
-/// twice.
-const String kLocalToolNamespace = 'local_';
-
-/// What the model calls a tool that is registered under [name].
-String namespacedToolName(String name) => '$kLocalToolNamespace$name';
-
-/// The name a tool was registered under, from the name the model called, or
-/// null when [namespaced] names a server tool rather than a client one.
-String? unnamespacedToolName(String namespaced) =>
-    namespaced.startsWith(kLocalToolNamespace)
-    ? namespaced.substring(kLocalToolNamespace.length)
-    : null;
+/// The namespace the server puts in front of its own tools. Local tools keep
+/// their bare names, so the model can distinguish where a capability runs.
+const String kCloudToolNamespace = 'cloud_';
 
 /// The `SharedPreferences` key a plugin's switch is stored under.
 ///

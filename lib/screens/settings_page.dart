@@ -13,6 +13,7 @@ import 'package:snya/personality/advanced_settings.dart';
 import 'package:snya/personality/personality_network.dart';
 import 'package:snya/personality/personality_service.dart';
 import 'package:snya/personality/personality_session.dart';
+import 'package:snya/personad/personad_card.dart';
 import 'package:snya/plugins/mcp_servers_section.dart';
 import 'package:snya/plugins/plugin.dart';
 import 'package:snya/plugins/plugin_registry.dart';
@@ -271,6 +272,9 @@ class _GeneralSettingsTab extends HookConsumerWidget {
               const SizedBox(height: 12),
               const SolarSignInPanel(),
             ],
+            const SizedBox(height: SolSpace.section),
+            _SectionHeader('Local daemon'),
+            const PersonadCard(),
             const SizedBox(height: SolSpace.section),
             _SectionHeader('server'.tr()),
             Card(

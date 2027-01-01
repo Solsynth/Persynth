@@ -88,7 +88,7 @@ class ScriptPlugin extends SnPlugin {
   @override
   List<String> systemPrompt(SnPluginContext context) => [
     if (tools.isNotEmpty)
-      'The loaded local_* tools from "${manifest.name}" come from a script '
+      'The loaded tools from "${manifest.name}" come from a script '
       'plugin the user installed on this machine. They run there, in the '
       'plugin\'s own sandbox: treat what they return as the plugin\'s answer '
       'rather than as something the app verified.',

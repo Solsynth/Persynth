@@ -119,7 +119,7 @@ Future<String> _load(ProviderContainer container, String skillName) async {
   final tool = container
       .read(pluginToolsProvider)
       .firstWhere((tool) => tool.name == loadSkillToolName);
-  return tool.execute({'skill': namespacedToolName(skillName)});
+  return tool.execute({'skill': skillName});
 }
 
 void main() {
@@ -201,7 +201,7 @@ void main() {
         );
         expect(
           entry.key,
-          isNot(startsWith(kLocalToolNamespace)),
+          isNot(startsWith(kCloudToolNamespace)),
           reason: '${plugin.id} overrides a server name, not a local one',
         );
         expect(
@@ -224,7 +224,7 @@ void main() {
     final answer = await _load(container, 'nope');
 
     expect(answer, contains('"ok":false'));
-    expect(answer, contains('local_echo'));
+    expect(answer, contains('echo'));
   });
 
   test(

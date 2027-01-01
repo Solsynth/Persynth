@@ -36,9 +36,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// The client tool the model calls to load an on-demand plugin's tools.
 ///
 /// Advertised only while something is still loadable, so a run whose plugins
-/// are all eager carries no activation machinery at all. The model reads it
-/// under the server's namespace — `local_load_skill` — like any other
-/// client-owned name.
+/// are all eager carries no activation machinery at all. Local tools keep
+/// their bare name — `load_skill` — while server tools carry `cloud_`.
 const String loadSkillToolName = 'load_skill';
 
 /// Every plugin the app ships, in the order settings lists them and the model
@@ -298,7 +297,7 @@ SnLocalTool _loadSkillTool(Ref ref, SnPluginContext context) {
     },
     execute: (arguments) async {
       final asCalled = (arguments['skill'] ?? '').toString().trim();
-      final requested = unnamespacedToolName(asCalled) ?? asCalled;
+      final requested = asCalled;
       final enabled = ref.read(enabledPluginsProvider);
       final plugin = enabled.firstWhereOrNull(
         (plugin) => plugin.onDemand && plugin.skillName == requested,
@@ -309,7 +308,7 @@ SnLocalTool _loadSkillTool(Ref ref, SnPluginContext context) {
         // ask for instead.
         final available = [
           for (final candidate in ref.read(pluginSkillsProvider))
-            namespacedToolName(candidate.name),
+            candidate.name,
         ];
         return jsonEncode({
           'ok': false,

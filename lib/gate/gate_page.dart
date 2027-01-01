@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'package:snya/auth/solar_auth_controller.dart';
 import 'package:snya/auth/solar_sign_in_panel.dart';
+import 'package:snya/personad/personad_client.dart';
 import 'package:snya/router.dart';
 import 'package:snya/theme/app_theme.dart';
 import 'package:island_ui_foundation/island_ui_foundation.dart'
@@ -52,6 +53,15 @@ class _GatePageState extends ConsumerState<GatePage> {
     ref.listen(solarAuthStateProvider, (previous, next) {
       if (next.status == SolarAuthStatus.signedIn) _enter();
     });
+
+    // A paired local daemon is the device's own front door: no Solar session
+    // is needed to talk through it. While the probe is still running the
+    // existing gate keeps its state, so a sign-in flow never flashes away.
+    final probe = ref.watch(personadProbeProvider);
+    if (probe.value?.status.paired == true) {
+      _enter();
+      return const _GateFrame(child: Center(child: CircularProgressIndicator()));
+    }
 
     return switch (status) {
       // The launch's session read: neither the app nor a sign-in is offered

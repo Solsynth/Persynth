@@ -1129,11 +1129,10 @@ class InsightChatController extends _$InsightChatController {
     Set<String> offeredOverrides,
     CancelToken cancelToken,
   ) async {
-    // The model calls a client-owned tool under the server's namespace; the
-    // registry holds it under the name the app gave it.
-    final called = unnamespacedToolName(event.name);
+    // Local tools keep their bare names; cloud_ names are server-owned.
+    final called = event.name.trim();
     final tools = ref.read(pluginToolsProvider);
-    final tool = called == null
+    final tool = called.startsWith(kCloudToolNamespace)
         ? null
         : tools.where((t) => t.name == called).firstOrNull;
 
