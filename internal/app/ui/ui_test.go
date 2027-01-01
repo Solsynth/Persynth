@@ -729,3 +729,22 @@ func TestComposerInputIsCompactByDefault(t *testing.T) {
 		t.Errorf("composer input is too thin: height=%.1f", input.H)
 	}
 }
+
+func TestTappingCurrentAgentReturnsToMainConversation(t *testing.T) {
+	auth := &fakeAuth{user: mainUser(), signedIn: true}
+	api := newFakeAPI()
+	app, tt := newTestApp(t, auth, api)
+	pumpUntil(t, tt, "conversation ready", func() bool {
+		return tt.HasText("Send") && app.chat.state.Peek().ConversationID == "c-main"
+	})
+	app.chat.openConversation("c-thread", "a1")
+	pumpUntil(t, tt, "thread open", func() bool { return app.chat.state.Peek().ConversationID == "c-thread" })
+	agents, ok := tt.Find("Agents")
+	if !ok {
+		t.Fatal("Agents header not found in sidebar")
+	}
+	tt.ClickAt(ui.Point{X: 120, Y: agents.Y + 40})
+	pumpUntil(t, tt, "main conversation reopened", func() bool {
+		return app.chat.state.Peek().ConversationID == "c-main"
+	})
+}

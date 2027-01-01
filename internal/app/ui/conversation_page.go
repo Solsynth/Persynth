@@ -69,14 +69,10 @@ func newConversationUI(c *ui.Context, app *App) *conversationUI {
 		imageCache:    map[string]*ui.Bitmap{},
 	}
 	u.dir = newDirectory(c, app, directoryCallbacks{
-		activeAgent: func() string { return app.chat.state.Get().AgentID },
-		activeConv:  func() string { return app.chat.state.Get().ConversationID },
-		busy:        func() bool { return app.chat.state.Get().Busy },
-		onSelectAgent: func(id string) {
-			app.chat.selectAgent(id)
-			u.mobileChat.Set(true)
-			app.chat.ensureMainConversation(id)
-		},
+		activeAgent:   func() string { return app.chat.state.Get().AgentID },
+		activeConv:    func() string { return app.chat.state.Get().ConversationID },
+		busy:          func() bool { return app.chat.state.Get().Busy },
+		onSelectAgent: func(id string) { u.openAgentMain(id) },
 		onSelectConv: func(conv network.Conversation) {
 			u.mobileChat.Set(true)
 			app.chat.openConversation(conv.ID, conv.AgentID)
@@ -381,10 +377,7 @@ func (u *conversationUI) sidebar() {
 									return s.Of(s.Background(s.Transparent), s.Hover(s.Background(snyaSurfaceHigh)))
 								}),
 							))
-							btn.OnClick(func() {
-								u.chat.selectAgent(agent.ID)
-								u.chat.ensureMainConversation(agent.ID)
-							})
+							btn.OnClick(func() { u.openAgentMain(agent.ID) })
 							btn.Children(func() { agentAvatar(agent.ID, 34, state.Busy && selected, selected, false) })
 						}
 						ui.Box().Style(s.Of(s.Height(s.Fill)))
@@ -436,49 +429,119 @@ func (u *conversationUI) hubKey() string {
 }
 
 func (u *conversationUI) hub() {
-	app := u.app
 	root := ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(snyaSurfaceLow)))
 	root.Children(func() {
-		ui.DynamicOn(u.hubKey, func(string) {
-			bar := ui.Row().Style(s.Of(
-				s.Width(s.Fill), s.Height(56), s.NoShrink(true), s.Padding(0, 8, 0, 12),
-				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6),
-			))
-			bar.Children(func() {
-				acct := ui.ButtonBase().Label(loc("settings")).Style(s.Of(s.Width(36), s.Height(36), s.Radius(18), s.Align(s.Center), s.Justify(s.Center)))
-				acct.OnClick(func() { app.router.Push(pathSettings) })
-				acct.Children(func() { accountAvatar(app.authUser(), 34) })
-				if u.searchMode.Get() {
-					ui.Box().Style(s.Of(s.Grow(1), s.MinWidth(0))).Children(func() {
-						iui.SearchField(u.dir.search, iui.SearchOptions{Placeholder: loc("actionSearch"), Label: loc("actionSearch")})
-					})
-					iui.IconButton(loc("close"), iui.GlyphIcon(icons.MaterialClose), iui.ButtonOptions{
-						Kind: iui.KindQuiet, OnClick: func() {
-							u.searchMode.Set(false)
-							u.dir.search.Set("")
-						},
-					})
-				} else {
-					ui.Text(loc("appNameSnya")).Style(s.Of(titleStyle(18), s.Grow(1)))
-					iui.IconButton(loc("actionSearch"), iui.GlyphIcon(icons.MaterialSearch), iui.ButtonOptions{
-						Kind: iui.KindQuiet, OnClick: func() { u.searchMode.Set(true) },
-					})
-				}
-				inboxCount := len(u.dir.inbox.Val.Get().Items)
-				label := loc("inbox")
-				if inboxCount > 0 {
-					label = loc("inbox") + " (" + itoa(inboxCount) + ")"
-				}
-				iui.IconButton(label, iui.GlyphIcon(icons.MaterialInbox), iui.ButtonOptions{
-					Kind: iui.KindQuiet, OnClick: func() { app.inboxOpen.Set(true) },
-				})
-				iui.IconButton(loc("newChat"), iui.GlyphIcon(icons.MaterialEditSquare), iui.ButtonOptions{
-					Kind: iui.KindQuiet, Disabled: u.chat.state.Get().Busy, OnClick: u.newChat,
-				})
-			})
-		})
+		ui.DynamicOn(u.hubKey, func(string) { u.hubHeader() })
 		u.dir.view(false, snyaSurfaceLow)
 	})
+}
+
+// hubHeader is the main screen's split pill header: the account leading
+// circle, the app capsule (or search capsule while searching), and the
+// trailing actions capsule.
+func (u *conversationUI) hubHeader() {
+	app := u.app
+	opts := iui.PillHeaderOptions{
+		Leading: func() {
+			acct := ui.ButtonBase().Label(loc("settings")).Tooltip(loc("settings")).Style(s.Of(
+				s.Width(s.Fill), s.Height(s.Fill), s.Radius(iui.RadiusCapsule),
+				s.Align(s.Center), s.Justify(s.Center),
+				s.Background(s.Transparent), s.Hover(s.Background(iui.PillBg)),
+				iui.ButtonMotion,
+			))
+			acct.OnClick(func() { app.router.Push(pathSettings) })
+			acct.Children(func() { accountAvatar(app.authUser(), 34) })
+		},
+	}
+	if u.searchMode.Get() {
+		opts.Content = func() {
+			ui.Row().Style(s.Of(
+				s.Direction(s.Horizontal), s.Height(s.Fill), s.MinWidth(0),
+				s.Align(s.Center), s.Gap(8), s.Padding(0, 12),
+				s.Width(func() float32 {
+					w := u.c.Size().Get().Width - 136
+					if w > 320 {
+						w = 320
+					}
+					if w < 120 {
+						w = 120
+					}
+					return w
+				}),
+			)).Children(func() {
+				iui.GlyphIcon(icons.MaterialSearch).Element(18).Style(s.Of(
+					s.Width(18), s.Height(18), s.NoShrink(true), s.TextColor(iui.Dim),
+				))
+				in := ui.TextInputBase(u.dir.search)
+				in.CaretGlide(iui.CaretGlideDuration)
+				in.Label(loc("actionSearch"))
+				in.Placeholder(loc("actionSearch"))
+				in.Search()
+				in.FocusRing(false)
+				in.BaseStyle(s.Of(
+					s.Grow(1), s.MinWidth(0), s.Height(38), s.Padding(0),
+					s.Background(s.Transparent), s.BorderWidth(0),
+					s.Font(iui.FontSans), s.FontSize(13.5), s.LineHeight(1.3),
+					s.TextColor(iui.BaseContent), s.CaretColor(iui.Primary),
+					s.PlaceholderColor(iui.Dim.Alpha(0.8)),
+				))
+				in.OnTextKey(func(k ui.TextKey) bool {
+					if k.Key == ui.KeyEscape && k.Mods == 0 {
+						u.dir.search.Set("")
+						return true
+					}
+					return false
+				})
+			})
+		}
+		opts.Trailing = func() {
+			iui.PillHeaderAction(loc("close"), iui.GlyphIcon(icons.MaterialClose), func() {
+				u.searchMode.Set(false)
+				u.dir.search.Set("")
+			})
+		}
+		iui.PillHeader(opts)
+		return
+	}
+	opts.Title = loc("appNameSnya")
+	opts.Trailing = func() {
+		iui.PillHeaderAction(loc("actionSearch"), iui.GlyphIcon(icons.MaterialSearch), func() {
+			u.searchMode.Set(true)
+		})
+		inboxCount := len(u.dir.inbox.Val.Get().Items)
+		label := loc("inbox")
+		if inboxCount > 0 {
+			label = loc("inbox") + " (" + itoa(inboxCount) + ")"
+		}
+		iui.PillHeaderAction(label, iui.GlyphIcon(icons.MaterialInbox), func() {
+			app.inboxOpen.Set(true)
+		})
+		newBtn := iui.PillHeaderAction(loc("newChat"), iui.GlyphIcon(icons.MaterialEditSquare), u.newChat)
+		if u.chat.state.Get().Busy {
+			newBtn.Disabled(true)
+			newBtn.Style(s.Of(s.Disabled(s.Opacity(0.45))))
+		}
+	}
+	iui.PillHeader(opts)
+}
+
+// openAgentMain goes to an agent's main conversation from anywhere: from
+// another agent, from an empty draft, or back from one of its threads when
+// the same agent's row is tapped again.
+func (u *conversationUI) openAgentMain(agentID string) {
+	if agentID == "" || u.chat.state.Peek().Busy {
+		return
+	}
+	state := u.chat.state.Peek()
+	u.mobileChat.Set(true)
+	if state.AgentID == agentID && state.ConversationID != "" &&
+		isMainOf(u.dir.convs.Val.Peek(), state.ConversationID, agentID) {
+		return
+	}
+	if state.AgentID != agentID {
+		u.chat.selectAgent(agentID)
+	}
+	u.chat.openMainConversation(agentID)
 }
 
 func (u *conversationUI) newChat() {
