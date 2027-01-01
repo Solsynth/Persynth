@@ -315,7 +315,7 @@ func (u *conversationUI) traceBubble(b *chatBubble, thinking bool) {
 		})
 		if !b.Collapsed {
 			detail := ui.Column().Style(s.Of(
-				s.Width(s.Fill), s.MaxWidth(680), s.Background(snyaSurfaceLow), s.Radius(12),
+				s.Width(s.Fill), s.MaxWidth(680), s.Background(snyaSurfaceMid), s.Radius(12),
 				s.Padding(10, 12), s.Gap(6), s.MarginStart(24),
 			))
 			detail.Children(func() {

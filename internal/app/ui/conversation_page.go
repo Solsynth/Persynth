@@ -224,7 +224,7 @@ func (u *conversationUI) rootKey() string {
 }
 
 func (u *conversationUI) root() {
-	box := ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(snyaSurface)))
+	box := ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(snyaSurfaceLow)))
 	box.Children(func() {
 		auth := u.app.authSig.Get()
 		unauthorized := auth.Status != AuthSignedIn && !u.app.authenticated()
@@ -250,7 +250,7 @@ func (u *conversationUI) root() {
 		switch {
 		case wide:
 			ui.Row().Style(s.Of(
-				s.Width(s.Fill), s.Height(s.Fill), s.Direction(s.Horizontal), s.Background(snyaSurface),
+				s.Width(s.Fill), s.Height(s.Fill), s.Direction(s.Horizontal), s.Background(snyaSurfaceLow),
 			)).Children(func() {
 				u.sidebar()
 				u.thread(false)
@@ -264,7 +264,7 @@ func (u *conversationUI) root() {
 }
 
 func (a *App) unauthorizedView(agentName string, onRetry func()) ui.Element {
-	box := ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(snyaSurface), s.Align(s.Center), s.Justify(s.Center), s.Padding(24)))
+	box := ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(snyaSurfaceLow), s.Align(s.Center), s.Justify(s.Center), s.Padding(24)))
 	box.Children(func() {
 		ui.Dynamic(func() {
 			col := ui.Column().Style(s.Of(s.Width(s.Fill), s.MaxWidth(420), s.Gap(12), s.Align(s.Center)))
@@ -296,7 +296,8 @@ func (u *conversationUI) sidebar() {
 	// One column that morphs between the full directory and the icon rail.
 	// Both contents are fixed-width layers in a start-aligned stack: the
 	// outer width animates and clips them, while the leaving layer fades out
-	// and the entering one fades in.
+	// and the entering one fades in. The rail is the deepest surface, with
+	// the reading pane and its cards one tone above it.
 	side := ui.Box().Style(s.Of(
 		s.Width(func() float32 {
 			if u.collapsed.Get() {
@@ -305,7 +306,7 @@ func (u *conversationUI) sidebar() {
 			return sidebarWidth
 		}),
 		s.Height(s.Fill), s.NoShrink(true), s.Overflow(s.Clip),
-		s.Background(snyaSurfaceLow),
+		s.Background(snyaSurface),
 		iui.PaneMotion,
 	))
 	side.Children(func() {
@@ -417,7 +418,7 @@ func (u *conversationUI) hubKey() string {
 
 func (u *conversationUI) hub() {
 	app := u.app
-	root := ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(snyaSurface)))
+	root := ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(snyaSurfaceLow)))
 	root.Children(func() {
 		ui.DynamicOn(u.hubKey, func(string) {
 			bar := ui.Row().Style(s.Of(
@@ -529,7 +530,7 @@ func (u *conversationUI) headerKey() string {
 
 // thread renders the chat pane.
 func (u *conversationUI) thread(narrow bool) {
-	root := ui.Column().Style(s.Of(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(snyaSurface)))
+	root := ui.Column().Style(s.Of(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(snyaSurfaceLow)))
 	root.Children(func() {
 		ui.DynamicOn(u.headerKey, func(string) { u.header(narrow) })
 		ui.Dynamic(func() {
@@ -560,7 +561,7 @@ func (u *conversationUI) header(narrow bool) {
 	name := u.activeAgentName()
 	bar := ui.Row().Style(s.Of(
 		s.Width(s.Fill), s.Height(64), s.NoShrink(true), s.Padding(8, narrowPadding(narrow, 16), 8, 12),
-		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10), s.Background(snyaSurface),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10), s.Background(snyaSurfaceLow),
 	))
 	bar.Children(func() {
 		if narrow {
@@ -633,7 +634,7 @@ func (u *conversationUI) messageList(narrow bool) {
 	host.Children(func() {
 		wrap := ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.MaxWidth(760)))
 		wrap.Children(func() {
-			iui.ScrollView(iui.ScrollOptions{State: u.scroll, Extent: 18, Color: snyaSurface}, func() {
+			iui.ScrollView(iui.ScrollOptions{State: u.scroll, Extent: 18, Color: snyaSurfaceLow}, func() {
 				ui.Dynamic(func() {
 					state := u.chat.state.Get()
 					if state.LoadingConversation {
@@ -738,7 +739,7 @@ func (u *conversationUI) pendingPrompts() {
 		ui.Box().Style(s.Of(s.Width(s.Fill), s.Align(s.Center))).Children(func() {
 			ui.Column().Style(s.Of(s.Width(s.Fill), s.MaxWidth(760), s.Padding(12, 16, 8, 16))).Children(func() {
 				ui.Column().Style(s.Of(
-					s.Width(s.Fill), s.Background(snyaSurfaceLow), s.Radius(16), s.Padding(10, 14), s.Gap(10),
+					s.Width(s.Fill), s.Background(snyaSurfaceMid), s.Radius(16), s.Padding(10, 14), s.Gap(10),
 				)).Children(func() {
 					ui.Row().Style(s.Of(s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8))).Children(func() {
 						iui.GlyphIcon(icons.MaterialPsychology).Element(18).Style(s.TextColor(snyaPrimary))
@@ -756,7 +757,7 @@ func (u *conversationUI) pendingPrompts() {
 		ui.Box().Style(s.Of(s.Width(s.Fill), s.Align(s.Center))).Children(func() {
 			ui.Column().Style(s.Of(s.Width(s.Fill), s.MaxWidth(760), s.Padding(8, 16, 0, 16))).Children(func() {
 				ui.Column().Style(s.Of(
-					s.Width(s.Fill), s.Background(snyaSurfaceLow), s.Radius(16), s.Padding(16), s.Gap(8),
+					s.Width(s.Fill), s.Background(snyaSurfaceMid), s.Radius(16), s.Padding(16), s.Gap(8),
 				)).Children(func() {
 					ui.Row().Style(s.Of(s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8))).Children(func() {
 						iui.GlyphIcon(icons.MaterialVerifiedUser).Element(18).Style(s.TextColor(snyaPrimary))
@@ -783,7 +784,7 @@ func (u *conversationUI) pendingPrompts() {
 		ui.Box().Style(s.Of(s.Width(s.Fill), s.Align(s.Center))).Children(func() {
 			ui.Column().Style(s.Of(s.Width(s.Fill), s.MaxWidth(760), s.Padding(8, 16, 0, 16))).Children(func() {
 				ui.Column().Style(s.Of(
-					s.Width(s.Fill), s.Background(snyaSurfaceLow), s.Radius(16), s.Padding(16), s.Gap(8),
+					s.Width(s.Fill), s.Background(snyaSurfaceMid), s.Radius(16), s.Padding(16), s.Gap(8),
 				)).Children(func() {
 					ui.Row().Style(s.Of(s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8))).Children(func() {
 						iui.GlyphIcon(icons.MaterialStopCircle).Element(18).Style(s.TextColor(snyaPrimary))

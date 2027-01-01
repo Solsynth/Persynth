@@ -136,7 +136,7 @@ func (u *conversationUI) pendingStrip(pending []*chatAttachment) {
 func (u *conversationUI) slashSuggestions(text string) {
 	query := strings.ToLower(text)
 	wrap := ui.Column().Style(s.Of(
-		s.Width(s.Fill), s.Background(snyaSurfaceLow), s.Radius(16), s.Padding(6), s.Gap(2),
+		s.Width(s.Fill), s.Background(snyaSurfaceMid), s.Radius(16), s.Padding(6), s.Gap(2),
 	))
 	wrap.Children(func() {
 		for _, cmd := range slashCommands {
