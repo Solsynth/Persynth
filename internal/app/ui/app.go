@@ -415,7 +415,9 @@ func (a *App) signIn(c *ui.Context) {
 		a.post(func() {
 			if err != nil {
 				a.authSig.Set(AuthState{Status: AuthSignedOut})
-				a.authErr.Set(network.ErrorMessage(err))
+				if !network.IsAuthCanceled(err) {
+					a.authErr.Set(network.ErrorMessage(err))
+				}
 				return
 			}
 			a.onSignedIn(user)

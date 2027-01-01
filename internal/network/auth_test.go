@@ -2,12 +2,15 @@ package network
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
+
+	"src.solsynth.dev/islandui/iuf/oauth"
 )
 
 func TestPKCESignInStoresSessionAndFetchesUser(t *testing.T) {
@@ -48,8 +51,11 @@ func TestPKCESignInStoresSessionAndFetchesUser(t *testing.T) {
 	if user.Name != "Sheep" || user.Handle != "sheep" || user.PictureID != "pic1" {
 		t.Fatalf("user = %+v", user)
 	}
-	if opened == "" || !strings.Contains(opened, "code_challenge=") || !strings.Contains(opened, "state=") {
+	if opened == "" || !strings.Contains(opened, "code_challenge=") || !strings.Contains(opened, "code_challenge_method=S256") || !strings.Contains(opened, "state=") {
 		t.Fatalf("authorization url = %q", opened)
+	}
+	if strings.Contains(opened, "client_secret") {
+		t.Fatalf("authorization url has a client secret: %q", opened)
 	}
 	sess, err := store.Load()
 	if err != nil || sess == nil || sess.AccessToken != "tok-access" || sess.RefreshToken != "tok-refresh" {
@@ -111,3 +117,72 @@ type failingStore struct{}
 func (failingStore) Load() (*Session, error) { return nil, (&APIError{Message: "keychain locked"}) }
 func (failingStore) Save(Session) error      { return (&APIError{Message: "keychain locked"}) }
 func (failingStore) Delete() error           { return nil }
+
+func TestPKCENativeSignInUsesNativeAuthorizer(t *testing.T) {
+	store := &MemorySessionStore{}
+	auth := NewAuthService("https://api.example.test")
+	auth.Store = store
+	auth.OpenURL = func(string) error {
+		t.Error("opened a browser instead of the native session")
+		return nil
+	}
+	var got oauth.Config
+	auth.NativeAuthorize = func(ctx context.Context, cfg oauth.Config) (oauth.Code, error) {
+		got = cfg
+		return oauth.Code{Value: "native-code", Verifier: "native-verifier", RedirectURI: cfg.RedirectURI}, nil
+	}
+	auth.HTTP = &http.Client{Transport: rtFunc(func(r *http.Request) (*http.Response, error) {
+		switch {
+		case r.Method == "GET" && r.URL.Path == "/.well-known/openid-configuration":
+			return jsonResponse(200, `{"authorization_endpoint":"https://auth.example.test/authorize","token_endpoint":"https://auth.example.test/token"}`), nil
+		case r.Method == "POST" && r.URL.String() == "https://auth.example.test/token":
+			data, _ := io.ReadAll(r.Body)
+			form, _ := url.ParseQuery(string(data))
+			if form.Get("grant_type") != "authorization_code" || form.Get("code") != "native-code" ||
+				form.Get("code_verifier") != "native-verifier" || form.Get("redirect_uri") != auth.RedirectURI() ||
+				form.Get("client_id") != auth.ClientID {
+				t.Errorf("token form = %v", form)
+			}
+			if form.Has("client_secret") {
+				t.Errorf("token form has a client secret: %v", form)
+			}
+			return jsonResponse(200, `{"access_token":"tok-native","refresh_token":"refresh-native","expires_in":3600}`), nil
+		case r.Method == "GET" && r.URL.Path == "/stargate/accounts/me":
+			return jsonResponse(200, `{"name":"sheep","nick":"Sheep"}`), nil
+		}
+		return jsonResponse(404, `{}`), nil
+	})}
+	user, err := auth.SignIn(context.Background())
+	if err != nil {
+		t.Fatalf("SignIn: %v", err)
+	}
+	if user.Name != "Sheep" {
+		t.Fatalf("user = %+v", user)
+	}
+	if got.ClientID != auth.ClientID || got.RedirectURI != auth.RedirectURI() ||
+		got.AuthorizationEndpoint != "https://auth.example.test/authorize" || len(got.Scopes) != 1 || got.Scopes[0] != "*" {
+		t.Fatalf("native config = %+v", got)
+	}
+	sess, err := store.Load()
+	if err != nil || sess == nil || sess.AccessToken != "tok-native" || sess.RefreshToken != "refresh-native" {
+		t.Fatalf("session = %+v, %v", sess, err)
+	}
+}
+
+func TestPKCENativeCancel(t *testing.T) {
+	auth := NewAuthService("https://api.example.test")
+	auth.NativeAuthorize = func(ctx context.Context, cfg oauth.Config) (oauth.Code, error) {
+		return oauth.Code{}, oauth.ErrCanceled
+	}
+	auth.HTTP = &http.Client{Transport: rtFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "GET" && r.URL.Path == "/.well-known/openid-configuration" {
+			return jsonResponse(200, `{"authorization_endpoint":"https://auth.example.test/authorize","token_endpoint":"https://auth.example.test/token"}`), nil
+		}
+		t.Errorf("unexpected request after cancel: %s %s", r.Method, r.URL)
+		return jsonResponse(500, `{}`), nil
+	})}
+	_, err := auth.SignIn(context.Background())
+	if !errors.Is(err, oauth.ErrCanceled) || !IsAuthCanceled(err) {
+		t.Fatalf("SignIn error = %v, want ErrCanceled", err)
+	}
+}

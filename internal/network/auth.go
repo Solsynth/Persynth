@@ -2,9 +2,6 @@ package network
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +16,7 @@ import (
 	"time"
 
 	"src.solsynth.dev/islandui/iuf"
+	"src.solsynth.dev/islandui/iuf/oauth"
 	"src.solsynth.dev/islandui/iuf/secrets"
 )
 
@@ -240,8 +238,14 @@ type AuthService struct {
 	OpenURL func(url string) error
 	// WaitCallback waits for the OAuth callback after the browser is opened.
 	// Nil uses the default: a loopback HTTP listener for http redirect URIs,
-	// or the deep link channel for scheme callbacks.
+	// or the deep link channel for scheme callbacks. When nil on macOS and
+	// iOS, the native ASWebAuthenticationSession flow is tried first.
 	WaitCallback func(ctx context.Context, redirectURI, state string) (url.Values, error)
+	// NativeAuthorize runs the system authentication session for the browser
+	// step of Authorization Code + PKCE. Nil uses IUF's native oauth module
+	// (ASWebAuthenticationSession) on macOS and iOS when it is available; other
+	// platforms and non-native builds keep the browser/deep-link flow.
+	NativeAuthorize func(ctx context.Context, cfg oauth.Config) (oauth.Code, error)
 	// DeviceFlow signs in with RFC 8628 (used by browsers and wherever a
 	// callback is impossible).
 	DeviceFlow bool
@@ -365,12 +369,6 @@ func (a *AuthService) discover(ctx context.Context) (oidcConfig, error) {
 		TokenEndpoint:               str(m["token_endpoint"]),
 		DeviceAuthorizationEndpoint: str(m["device_authorization_endpoint"]),
 	}, nil
-}
-
-func randomURLSafe(n int) string {
-	b := make([]byte, n)
-	_, _ = rand.Read(b)
-	return base64.RawURLEncoding.EncodeToString(b)
 }
 
 func (a *AuthService) CurrentUser(ctx context.Context) (User, bool, error) {
@@ -528,24 +526,40 @@ func (a *AuthService) authorizePKCE(ctx context.Context) (Session, error) {
 	if err != nil {
 		return Session{}, err
 	}
-	verifier := randomURLSafe(64)
-	state := randomURLSafe(32)
-	sum := sha256.Sum256([]byte(verifier))
-	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
 	redirect := a.RedirectURI()
-	authURL, err := url.Parse(cfg.AuthorizationEndpoint)
-	if err != nil {
-		return Session{}, errors.New("invalid authorization endpoint")
+	request := oauth.Config{
+		AuthorizationEndpoint: cfg.AuthorizationEndpoint,
+		ClientID:              a.ClientID,
+		RedirectURI:           redirect,
+		Scopes:                []string{"*"},
 	}
-	qv := authURL.Query()
-	qv.Set("response_type", "code")
-	qv.Set("client_id", a.ClientID)
-	qv.Set("redirect_uri", redirect)
-	qv.Set("scope", "*")
-	qv.Set("state", state)
-	qv.Set("code_challenge", challenge)
-	qv.Set("code_challenge_method", "S256")
-	authURL.RawQuery = qv.Encode()
+	// Native first on macOS and iOS: ASWebAuthenticationSession presents the
+	// authorization page in the system browser sheet and hands back the
+	// callback URL directly. Public clients use PKCE; no client secret exists.
+	if a.WaitCallback == nil {
+		authorize := a.NativeAuthorize
+		if authorize == nil && oauth.Available() == nil {
+			authorize = oauth.AuthorizeCode
+		}
+		if authorize != nil {
+			code, err := authorize(ctx, request)
+			if err != nil {
+				if errors.Is(err, oauth.ErrFailed) {
+					return Session{}, errors.New("Could not start the system sign-in session.")
+				}
+				return Session{}, err
+			}
+			return a.exchangeCode(ctx, cfg.TokenEndpoint, code)
+		}
+	}
+	pkce, err := oauth.NewPKCE()
+	if err != nil {
+		return Session{}, err
+	}
+	authURL, err := pkce.AuthorizationURL(request)
+	if err != nil {
+		return Session{}, err
+	}
 
 	wait := a.WaitCallback
 	if wait == nil {
@@ -558,13 +572,13 @@ func (a *AuthService) authorizePKCE(ctx context.Context) (Session, error) {
 		err    error
 	}, 1)
 	go func() {
-		v, err := wait(ctx, redirect, state)
+		v, err := wait(ctx, redirect, pkce.State)
 		resultCh <- struct {
 			values url.Values
 			err    error
 		}{v, err}
 	}()
-	if err := a.openBrowser(authURL.String()); err != nil {
+	if err := a.openBrowser(authURL); err != nil {
 		return Session{}, &APIError{Message: "Could not open the browser for sign-in: " + err.Error()}
 	}
 	res := <-resultCh
@@ -572,7 +586,7 @@ func (a *AuthService) authorizePKCE(ctx context.Context) (Session, error) {
 		return Session{}, res.err
 	}
 	values := res.values
-	if values.Get("state") != state {
+	if values.Get("state") != pkce.State {
 		return Session{}, errors.New("OAuth state verification failed.")
 	}
 	if e := values.Get("error"); e != "" {
@@ -585,12 +599,20 @@ func (a *AuthService) authorizePKCE(ctx context.Context) (Session, error) {
 	if code == "" {
 		return Session{}, errors.New("OAuth did not return an authorization code.")
 	}
-	sess, err := a.exchange(ctx, cfg.TokenEndpoint, url.Values{
+	return a.exchangeCode(ctx, cfg.TokenEndpoint, oauth.Code{
+		Value:       code,
+		Verifier:    pkce.Verifier,
+		RedirectURI: redirect,
+	})
+}
+
+func (a *AuthService) exchangeCode(ctx context.Context, tokenEndpoint string, code oauth.Code) (Session, error) {
+	sess, err := a.exchange(ctx, tokenEndpoint, url.Values{
 		"grant_type":    {"authorization_code"},
 		"client_id":     {a.ClientID},
-		"code":          {code},
-		"redirect_uri":  {redirect},
-		"code_verifier": {verifier},
+		"code":          {code.Value},
+		"redirect_uri":  {code.RedirectURI},
+		"code_verifier": {code.Verifier},
 	}, nil)
 	if err != nil {
 		return Session{}, err

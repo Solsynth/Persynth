@@ -2,11 +2,14 @@ package network
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"src.solsynth.dev/islandui/iuf/oauth"
 )
 
 // APIError is a failed Personality/Solar Network request with the server's
@@ -51,6 +54,12 @@ func ErrorCode(err error) string {
 		return e.Code
 	}
 	return ""
+}
+
+// IsAuthCanceled reports whether err is the user dismissing the system
+// sign-in sheet rather than a failed sign-in.
+func IsAuthCanceled(err error) bool {
+	return errors.Is(err, oauth.ErrCanceled)
 }
 
 // IsUnauthorized reports whether Solar Network refused the request itself: no

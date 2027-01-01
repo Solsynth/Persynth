@@ -24,14 +24,22 @@ go test ./... -count=1
 
 `../IUF` must be checked out beside this repository; `go.mod` replaces
 `src.solsynth.dev/islandui/iuf` with `../../IUF`. IUF/IUI changes belong in
-IUF with their own tests.
+IUF with their own tests. The native sign-in sheet is IUF's Swift `oauth`
+module: `iuf dev`/`iuf build` build it for the app; for a bare `go run .` on
+macOS, build it once from `../../IUF` with
+`go run ./cmd/iuf native build -target host ./oauth` (otherwise sign-in
+falls back to the browser flow).
 
 ## Features
 
-- **Gate**: Solar Network OAuth (PKCE with `snya://oauth/callback` or loopback
-  on Linux/Windows, plus RFC 8628 device flow). Sessions persist in the system
-  keychain with an `0600` file fallback; a local `personad` daemon can act as a
-  pairing front door and proxy only `/persona` traffic, falling back direct.
+- **Gate**: Solar Network OAuth with Authorization Code + PKCE (no client
+  secret): macOS and iOS use IUF's native `oauth` module through
+  `ASWebAuthenticationSession`, while Linux/Windows use a browser with a
+  loopback callback (or `snya://oauth/callback` deep link when the native
+  module is unavailable); RFC 8628 device flow is also supported. Sessions
+  persist in the system keychain with an `0600` file fallback; a local
+  `personad` daemon can act as a pairing front door and proxy only `/persona`
+  traffic, falling back direct.
 - **Conversation**: agents and searchable conversation directory with groups
   (create/rename/archive/delete), multi-select delete, fork and move-to-group;
   durable run submission tailed over SSE with reconnect; live reasoning, tool

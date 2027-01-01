@@ -69,7 +69,8 @@ rather than copying widgets into this repo.
     image client, i18n helpers (`loc`/`locf`), `asyncVal[T]` resources with
     tag invalidation, update-check sheet.
 - `internal/network/` — typed API client with injectable `http.Client`:
-  auth (PKCE + device flow, session stores), clients for agents,
+  auth (PKCE through IUF's native ASWebAuthenticationSession module on
+  macOS/iOS with browser/deep-link fallback, plus device flow, session stores), clients for agents,
   conversations/runs (SSE event parser + reconnect), billing/ledger,
   credentials, providers/BYOK, knowledge, drive uploads, inbox/notifications,
   OAuth/connectors, search, tool-approval and personalization preferences.
