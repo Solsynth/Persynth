@@ -213,7 +213,9 @@ func (u *conversationUI) rootKey() string {
 	}
 	wide := u.c.Size().Get().Width >= wideConversationWidth
 	if wide {
-		return "wide|" + itoa(int(float64(u.c.Size().Peek().Width))) + "|" + strconv.FormatBool(u.collapsed.Get())
+		// Collapsed state is left out so the sidebar stays mounted and its
+		// width morphs; resizing still rebuilds the split layout.
+		return "wide|" + itoa(int(float64(u.c.Size().Peek().Width)))
 	}
 	if u.mobileChat.Get() {
 		return "thread"
@@ -285,60 +287,89 @@ func (a *App) unauthorizedView(agentName string, onRetry func()) ui.Element {
 	return box
 }
 
+const (
+	sidebarWidth     float32 = 292
+	sidebarRailWidth float32 = 68
+)
+
 func (u *conversationUI) sidebar() {
-	if u.collapsed.Get() {
-		col := ui.Column().Style(s.Of(
-			s.Width(68), s.Height(s.Fill), s.Background(snyaSurfaceLow),
-			s.Padding(10, 6), s.Gap(8), s.Align(s.Center),
-		))
-		col.Children(func() {
-			ui.Dynamic(func() {
-				iui.IconButton(loc("expandSidebar"), iui.GlyphIcon(icons.MaterialChevronRight), iui.ButtonOptions{
-					Kind: iui.KindQuiet, OnClick: func() { u.collapsed.Set(false) },
-				})
-				state := u.chat.state.Get()
-				iui.IconButton(loc("newChat"), iui.GlyphIcon(icons.MaterialEditSquare), iui.ButtonOptions{
-					Kind: iui.KindQuiet, Disabled: state.Busy, OnClick: u.newChat,
-				})
-				for _, a := range u.dir.agents.Val.Get() {
-					agent := a
-					selected := agent.ID == state.AgentID
-					btn := ui.ButtonBase().Label(mustAgentName(agent)).Style(s.Of(
-						s.Width(44), s.Height(44), s.Radius(14), s.Align(s.Center), s.Justify(s.Center),
-						s.Dynamic(func() s.Attr {
-							if agent.ID == u.chat.state.Get().AgentID {
-								return s.Of(s.Background(snyaSecondaryCont.Alpha(0.7)))
-							}
-							return s.Of(s.Background(s.Transparent), s.Hover(s.Background(snyaSurfaceHigh)))
-						}),
-					))
-					btn.OnClick(func() {
-						u.chat.selectAgent(agent.ID)
-						u.chat.ensureMainConversation(agent.ID)
-					})
-					btn.Children(func() { agentAvatar(agent.ID, 34, state.Busy && selected, selected, false) })
-				}
-				ui.Box().Style(s.Of(s.Height(s.Fill)))
-			})
-		})
-		return
-	}
-	side := ui.Column().Style(s.Of(
-		s.Width(292), s.Height(s.Fill), s.Background(snyaSurfaceLow), s.Padding(10, 8), s.Gap(4),
+	// One column that morphs between the full directory and the icon rail.
+	// Both contents are fixed-width layers in a start-aligned stack: the
+	// outer width animates and clips them, while the leaving layer fades out
+	// and the entering one fades in.
+	side := ui.Box().Style(s.Of(
+		s.Width(func() float32 {
+			if u.collapsed.Get() {
+				return sidebarRailWidth
+			}
+			return sidebarWidth
+		}),
+		s.Height(s.Fill), s.NoShrink(true), s.Overflow(s.Clip),
+		s.Background(snyaSurfaceLow),
+		iui.PaneMotion,
 	))
 	side.Children(func() {
-		ui.Dynamic(func() {
-			ui.Row().Style(s.Of(s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Padding(6, 4, 2, 6))).Children(func() {
-				iui.ButtonQuiet(loc("newChat"), iui.ButtonOptions{Disabled: u.chat.state.Get().Busy, OnClick: u.newChat})
-				iui.IconButton(loc("collapseSidebar"), iui.GlyphIcon(icons.MaterialMenuOpen), iui.ButtonOptions{
-					Kind: iui.KindQuiet, Size: iui.SizeSmall, OnClick: func() { u.collapsed.Set(true) },
+		ui.ZStack().Style(s.Of(
+			s.Width(s.Fill), s.Height(s.Fill),
+			s.Align(s.Start), s.Justify(s.Start), s.Overflow(s.Clip),
+		)).Children(func() {
+			ui.Show(func() bool { return !u.collapsed.Get() }, func() {
+				expanded := ui.Column().Style(s.Of(
+					s.Width(sidebarWidth), s.Height(s.Fill), s.Padding(10, 8), s.Gap(4),
+					iui.ContentMotion, s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)),
+				))
+				expanded.Children(func() {
+					ui.Dynamic(func() {
+						ui.Row().Style(s.Of(s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Padding(6, 4, 2, 6))).Children(func() {
+							iui.ButtonQuiet(loc("newChat"), iui.ButtonOptions{Disabled: u.chat.state.Get().Busy, OnClick: u.newChat})
+							iui.IconButton(loc("collapseSidebar"), iui.GlyphIcon(icons.MaterialMenuOpen), iui.ButtonOptions{
+								Kind: iui.KindQuiet, Size: iui.SizeSmall, OnClick: func() { u.collapsed.Set(true) },
+							})
+						})
+					})
+					u.dir.view(true)
+					ui.Dynamic(func() {
+						ui.Column().Style(s.Of(s.Width(s.Fill), s.Padding(4, 4, 4, 4), s.Gap(2))).Children(func() {
+							u.sidebarFooter()
+						})
+					})
 				})
 			})
-		})
-		u.dir.view(true)
-		ui.Dynamic(func() {
-			ui.Column().Style(s.Of(s.Width(s.Fill), s.Padding(4, 4, 4, 4), s.Gap(2))).Children(func() {
-				u.sidebarFooter()
+			ui.Show(func() bool { return u.collapsed.Get() }, func() {
+				rail := ui.Column().Style(s.Of(
+					s.Width(sidebarRailWidth), s.Height(s.Fill), s.Padding(10, 6), s.Gap(8), s.Align(s.Center),
+					iui.ContentMotion, s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)),
+				))
+				rail.Children(func() {
+					ui.Dynamic(func() {
+						iui.IconButton(loc("expandSidebar"), iui.GlyphIcon(icons.MaterialChevronRight), iui.ButtonOptions{
+							Kind: iui.KindQuiet, OnClick: func() { u.collapsed.Set(false) },
+						})
+						state := u.chat.state.Get()
+						iui.IconButton(loc("newChat"), iui.GlyphIcon(icons.MaterialEditSquare), iui.ButtonOptions{
+							Kind: iui.KindQuiet, Disabled: state.Busy, OnClick: u.newChat,
+						})
+						for _, a := range u.dir.agents.Val.Get() {
+							agent := a
+							selected := agent.ID == state.AgentID
+							btn := ui.ButtonBase().Label(mustAgentName(agent)).Style(s.Of(
+								s.Width(44), s.Height(44), s.Radius(14), s.Align(s.Center), s.Justify(s.Center),
+								s.Dynamic(func() s.Attr {
+									if agent.ID == u.chat.state.Get().AgentID {
+										return s.Of(s.Background(snyaSecondaryCont.Alpha(0.7)))
+									}
+									return s.Of(s.Background(s.Transparent), s.Hover(s.Background(snyaSurfaceHigh)))
+								}),
+							))
+							btn.OnClick(func() {
+								u.chat.selectAgent(agent.ID)
+								u.chat.ensureMainConversation(agent.ID)
+							})
+							btn.Children(func() { agentAvatar(agent.ID, 34, state.Busy && selected, selected, false) })
+						}
+						ui.Box().Style(s.Of(s.Height(s.Fill)))
+					})
+				})
 			})
 		})
 	})
@@ -372,7 +403,7 @@ func (u *conversationUI) sidebarFooter() {
 				return trimSpace(user.Name)
 			}
 			return loc("settings")
-		}).Style(s.Of(bodyStyle(), s.FontWeight(s.Semibold), s.Grow(1), s.MinWidth(0), s.NoWrap(true), s.MaxLines(1)))
+		}).Style(s.Of(bodyStyle(), s.FontWeight(s.Semibold), s.Grow(1), s.MinWidth(0), s.SingleLine(true)))
 		iui.GlyphIcon(icons.MaterialTune).Element(16).Style(s.TextColor(snyaOnVariant))
 	})
 }
@@ -544,8 +575,8 @@ func (u *conversationUI) header(narrow bool) {
 		busy := u.chat.state.Get().Busy
 		agentAvatar(agentID, 38, busy, true, false)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-			ui.Text(name).Style(s.Of(titleStyle(16), s.NoWrap(true), s.MaxLines(1)))
-			ui.Text(func() string { return u.headerSubtitle(agent) }).Style(s.Of(smallStyle(), s.NoWrap(true), s.MaxLines(1)))
+			ui.Text(name).Style(s.Of(titleStyle(16), s.SingleLine(true)))
+			ui.Text(func() string { return u.headerSubtitle(agent) }).Style(s.Of(smallStyle(), s.SingleLine(true)))
 		})
 		iui.IconButton(loc("conversations"), iui.GlyphIcon(icons.MaterialChat), iui.ButtonOptions{
 			Kind: iui.KindQuiet, OnClick: func() { u.dirSheet.Set(true) },

@@ -244,6 +244,14 @@ func (u *conversationUI) inputWell() {
 			})
 			field := iui.TextArea(u.composer, iui.FieldOptions{Placeholder: loc("messageCompanion")})
 			field.Style(s.Of(s.Grow(1), s.MinWidth(0)))
+			// The message composer is one compact line at rest that grows with
+			// the draft, rather than the form field's two-line minimum.
+			field.Area.Lines(1, 8)
+			field.Area.Label(loc("messageCompanion"))
+			field.Area.Style(s.Of(
+				s.MinHeight(0),
+				s.PaddingTop(8), s.PaddingBottom(8), s.PaddingStart(4), s.PaddingEnd(4),
+			))
 			field.Area.OnPaste(func(text string) bool {
 				if utf8.RuneCountInString(text) >= pasteTextAttachmentChars {
 					u.chat.attachText(text, "")

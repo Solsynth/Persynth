@@ -115,7 +115,7 @@ func (d *conversationDirectory) view(compact bool) ui.Element {
 	root.Children(func() {
 		// Search field at the top of the directory.
 		ui.Box().Style(s.Of(s.Width(s.Fill), s.Padding(10, 10, 2, 10))).Children(func() {
-			iui.SearchField(d.search, iui.SearchOptions{Placeholder: loc("actionSearch"), Label: loc("actionSearch")})
+			iui.SearchField(d.search, iui.SearchOptions{Placeholder: loc("actionSearch"), Label: loc("actionSearch"), Size: iui.FieldSmall})
 		})
 
 		ui.Dynamic(func() {
@@ -239,7 +239,7 @@ func (d *conversationDirectory) body(compact bool) {
 								})
 								tile.Children(func() {
 									agentAvatar(agent.ID, 44, busy && agent.ID == activeAgent, agent.ID == activeAgent, attentionAgents[agent.ID])
-									ui.Text(mustAgentName(agent)).Style(s.Of(smallStyle(), s.NoWrap(true), s.MaxLines(1), s.TextColor(snyaOnSurface)))
+									ui.Text(mustAgentName(agent)).Style(s.Of(smallStyle(), s.SingleLine(true), s.TextColor(snyaOnSurface)))
 								})
 							}
 						}})
@@ -387,7 +387,7 @@ func isMainOf(convs []network.Conversation, convID, agentID string) bool {
 
 func directoryAgentRow(agent network.Agent, selected, busy, attention bool, onTap func()) ui.Element {
 	row := ui.ButtonBase().Label(mustAgentName(agent)).Style(s.Of(
-		s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
+		s.Width(s.Fill), s.MinWidth(0), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
 		s.Padding(8, 10), s.Radius(16), s.Background(s.Transparent),
 		s.Hover(s.Background(snyaSurfaceHigh)),
 		s.Dynamic(func() s.Attr {
@@ -401,13 +401,13 @@ func directoryAgentRow(agent network.Agent, selected, busy, attention bool, onTa
 	row.Children(func() {
 		agentAvatar(agent.ID, 36, busy, selected, attention)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-			ui.Text(mustAgentName(agent)).Style(s.Of(bodyStyle(), s.FontWeight(s.Semibold), s.NoWrap(true), s.MaxLines(1)))
+			ui.Text(mustAgentName(agent)).Style(s.Of(bodyStyle(), s.FontWeight(s.Semibold), s.SingleLine(true)))
 			sub := agent.Description
 			if sub == "" {
 				sub = agent.ResolvedDefaultModel()
 			}
 			if sub != "" {
-				ui.Text(sub).Style(s.Of(smallStyle(), s.NoWrap(true), s.MaxLines(1)))
+				ui.Text(sub).Style(s.Of(smallStyle(), s.SingleLine(true)))
 			}
 		})
 	})
@@ -432,7 +432,7 @@ func (d *conversationDirectory) conversationRow(
 		avatarSize = 44
 	}
 	row := ui.ButtonBase().Label(title).Style(s.Of(
-		s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
+		s.Width(s.Fill), s.MinWidth(0), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
 		s.Padding(8, 10), s.Radius(16),
 		s.Dynamic(func() s.Attr {
 			if inSelection {
@@ -474,20 +474,20 @@ func (d *conversationDirectory) conversationRow(
 	})
 	row.Children(func() {
 		if cv.IsMain() {
-			iui.GlyphIcon(icons.MaterialHome).Element(14).Style(s.TextColor(snyaPrimary))
+			iui.GlyphIcon(icons.MaterialHome).Element(14).Style(s.TextColor(snyaPrimary), s.NoShrink(true))
 		}
 		agentAvatar(cv.AgentID, avatarSize, busy, false, attention)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Row().Style(s.Of(s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6))).Children(func() {
-				ui.Text(title).Style(s.Of(bodyStyle(), s.FontWeight(s.Semibold), s.Grow(1), s.MinWidth(0), s.NoWrap(true), s.MaxLines(1)))
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.MinWidth(0), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6))).Children(func() {
+				ui.Text(title).Style(s.Of(bodyStyle(), s.FontWeight(s.Semibold), s.Grow(1), s.MinWidth(0), s.SingleLine(true)))
 				if cv.LastMessageAt != nil {
 					ui.Text(relativeTime(*cv.LastMessageAt)).Style(s.Of(smallStyle(), s.FontSize(11), s.NoShrink(true)))
 				}
 			})
-			ui.Row().Style(s.Of(s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6))).Children(func() {
-				ui.Text(agentName).Style(s.Of(smallStyle(), s.Grow(1), s.MinWidth(0), s.NoWrap(true), s.MaxLines(1)))
+			ui.Row().Style(s.Of(s.Width(s.Fill), s.MinWidth(0), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6))).Children(func() {
+				ui.Text(agentName).Style(s.Of(smallStyle(), s.Grow(1), s.MinWidth(0), s.SingleLine(true)))
 				if attention {
-					ui.Box().Style(s.Of(s.Width(8), s.Height(8), s.Radius(4), s.Background(snyaPrimary)))
+					ui.Box().Style(s.Of(s.Width(8), s.Height(8), s.NoShrink(true), s.Radius(4), s.Background(snyaPrimary)))
 				}
 			})
 		})
@@ -505,7 +505,7 @@ func (d *conversationDirectory) groupRow(group network.ConversationGroup, expand
 		subtitle = locf("conversationCount", map[string]any{"count": group.ConversationCount})
 	}
 	row := ui.ButtonBase().Label(group.Name).Style(s.Of(
-		s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
+		s.Width(s.Fill), s.MinWidth(0), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
 		s.Padding(8, 10), s.Radius(16), s.Background(s.Transparent),
 		s.Hover(s.Background(snyaSurfaceHigh)),
 	))
@@ -521,12 +521,12 @@ func (d *conversationDirectory) groupRow(group network.ConversationGroup, expand
 		m.Item(loc("delete")).Danger().OnClick(func() { d.confirmDeleteGroup(group) })
 	})
 	row.Children(func() {
-		iui.GlyphIcon(icon).Element(18).Style(s.TextColor(snyaOnVariant))
+		iui.GlyphIcon(icon).Element(18).Style(s.TextColor(snyaOnVariant), s.NoShrink(true))
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-			ui.Text(group.Name).Style(s.Of(bodyStyle(), s.FontWeight(s.Semibold), s.NoWrap(true), s.MaxLines(1)))
-			ui.Text(subtitle).Style(s.Of(smallStyle(), s.NoWrap(true), s.MaxLines(1)))
+			ui.Text(group.Name).Style(s.Of(bodyStyle(), s.FontWeight(s.Semibold), s.SingleLine(true)))
+			ui.Text(subtitle).Style(s.Of(smallStyle(), s.SingleLine(true)))
 		})
-		ui.Text(chevronGlyph(expanded)).Style(s.Of(s.Font(snyaSans), s.FontSize(16), s.TextColor(snyaOnVariant)))
+		ui.Text(chevronGlyph(expanded)).Style(s.Of(s.Font(snyaSans), s.FontSize(16), s.TextColor(snyaOnVariant), s.NoShrink(true)))
 	})
 	return row
 }
@@ -544,18 +544,18 @@ func (d *conversationDirectory) archivedRow(count int, expanded bool) ui.Element
 		icon = icons.MaterialFolderOpen
 	}
 	row := ui.ButtonBase().Label(loc("archived")).Style(s.Of(
-		s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
+		s.Width(s.Fill), s.MinWidth(0), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10),
 		s.Padding(8, 10), s.Radius(16), s.Background(s.Transparent),
 		s.Hover(s.Background(snyaSurfaceHigh)),
 	))
 	row.OnClick(func() { d.toggleExpanded(archivedSectionKey) })
 	row.Children(func() {
-		iui.GlyphIcon(icon).Element(18).Style(s.TextColor(snyaOnVariant))
+		iui.GlyphIcon(icon).Element(18).Style(s.TextColor(snyaOnVariant), s.NoShrink(true))
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-			ui.Text(loc("archived")).Style(s.Of(bodyStyle(), s.FontWeight(s.Semibold), s.TextColor(snyaOnVariant)))
-			ui.Text(locf("archivedGroupCount", map[string]any{"count": count})).Style(smallStyle())
+			ui.Text(loc("archived")).Style(s.Of(bodyStyle(), s.FontWeight(s.Semibold), s.TextColor(snyaOnVariant), s.SingleLine(true)))
+			ui.Text(locf("archivedGroupCount", map[string]any{"count": count})).Style(s.Of(smallStyle(), s.SingleLine(true)))
 		})
-		ui.Text(chevronGlyph(expanded)).Style(s.Of(s.Font(snyaSans), s.FontSize(16), s.TextColor(snyaOnVariant)))
+		ui.Text(chevronGlyph(expanded)).Style(s.Of(s.Font(snyaSans), s.FontSize(16), s.TextColor(snyaOnVariant), s.NoShrink(true)))
 	})
 	return row
 }

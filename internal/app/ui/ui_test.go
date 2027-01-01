@@ -651,3 +651,81 @@ func TestUpdateCheckShowsReleaseSheet(t *testing.T) {
 		t.Fatalf("close update sheet: %v", err)
 	}
 }
+
+func TestSidebarCollapsesAndExpandsSmoothly(t *testing.T) {
+	auth := &fakeAuth{user: mainUser(), signedIn: true}
+	api := newFakeAPI()
+	_, tt := newTestApp(t, auth, api)
+	pumpUntil(t, tt, "composer ready", func() bool {
+		return tt.HasText("Send") && tt.HasText("Conversations")
+	})
+	// Settle the conversation route's own entrance before measuring.
+	tt.Advance(400 * time.Millisecond)
+	start, ok := tt.Find("Send")
+	if !ok {
+		t.Fatal("Send button not found before collapse")
+	}
+	if err := tt.Click("Collapse sidebar"); err != nil {
+		t.Fatalf("collapse: %v", err)
+	}
+	tt.Frame()
+	tt.Advance(90 * time.Millisecond)
+	mid, ok := tt.Find("Send")
+	if !ok {
+		t.Fatal("Send button vanished mid-collapse")
+	}
+	tt.Advance(320 * time.Millisecond)
+	end, ok := tt.Find("Send")
+	if !ok {
+		t.Fatal("Send button vanished after collapse")
+	}
+	if !(mid.X < start.X && mid.X > end.X) {
+		t.Errorf("sidebar did not animate: start x=%.1f mid x=%.1f end x=%.1f", start.X, mid.X, end.X)
+	}
+	if end.X >= start.X-80 {
+		t.Errorf("sidebar did not collapse enough: start x=%.1f end x=%.1f", start.X, end.X)
+	}
+	if _, ok := tt.Find("Search"); ok {
+		t.Error("expanded directory still present in the rail")
+	}
+	if _, ok := tt.Find("Collapse sidebar"); ok {
+		t.Error("collapse button still present in the rail")
+	}
+	if err := tt.Click("Expand sidebar"); err != nil {
+		t.Fatalf("expand: %v", err)
+	}
+	tt.Frame()
+	tt.Advance(90 * time.Millisecond)
+	mid, ok = tt.Find("Send")
+	if !ok {
+		t.Fatal("Send button vanished mid-expand")
+	}
+	tt.Advance(320 * time.Millisecond)
+	again, ok := tt.Find("Send")
+	if !ok {
+		t.Fatal("Send button vanished after expand")
+	}
+	if !(mid.X > end.X && mid.X < again.X) {
+		t.Errorf("sidebar did not animate open: end x=%.1f mid x=%.1f open x=%.1f", end.X, mid.X, again.X)
+	}
+	if again.X < start.X-2 || again.X > start.X+2 {
+		t.Errorf("sidebar did not return to its width: start x=%.1f open x=%.1f", start.X, again.X)
+	}
+}
+
+func TestComposerInputIsCompactByDefault(t *testing.T) {
+	auth := &fakeAuth{user: mainUser(), signedIn: true}
+	api := newFakeAPI()
+	_, tt := newTestApp(t, auth, api)
+	pumpUntil(t, tt, "composer ready", func() bool { return tt.HasText("Send") })
+	input, ok := tt.Find("Message the companion…")
+	if !ok {
+		t.Fatal("composer input not found")
+	}
+	if input.H > 64 {
+		t.Errorf("composer input starts too tall: height=%.1f", input.H)
+	}
+	if input.H < 28 {
+		t.Errorf("composer input is too thin: height=%.1f", input.H)
+	}
+}

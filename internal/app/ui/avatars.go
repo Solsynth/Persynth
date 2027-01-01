@@ -55,7 +55,7 @@ func agentAvatar(agentID string, size float32, busy, showPresence, attention boo
 	if id := strings.ToLower(trimSpace(agentID)); id != "" && strings.Contains(id, "michan") {
 		bm = assets.AgentSprite(agentID, mood)
 	}
-	root := ui.Box().Style(s.Of(s.Width(size), s.Height(size)))
+	root := ui.Box().Style(s.Of(s.Width(size), s.Height(size), s.NoShrink(true)))
 	root.Children(func() {
 		circle := ui.Box().Style(s.Of(
 			s.Width(size), s.Height(size), s.Radius(size/2), s.Background(fill),
