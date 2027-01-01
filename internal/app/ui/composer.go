@@ -233,58 +233,96 @@ func (u *conversationUI) contextStatus(usage network.ConversationUsage) {
 }
 
 func (u *conversationUI) inputWell() {
-	outer := ui.Column().Style(s.Of(
-		s.Width(s.Fill), s.Background(snyaSurfaceHigh), s.Radius(24), s.Padding(6, 8), s.Gap(4),
-	))
-	outer.Children(func() {
-		row := ui.Row().Style(s.Of(s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.End), s.Gap(4)))
-		row.Children(func() {
-			iui.IconButton(loc("attach"), iui.GlyphIcon(icons.MaterialAttachFile), iui.ButtonOptions{
-				Kind: iui.KindQuiet, Size: iui.SizeSmall, OnClick: func() { u.attachSheet.Set(true) },
-			})
-			field := iui.TextArea(u.composer, iui.FieldOptions{Placeholder: loc("messageCompanion")})
-			field.Style(s.Of(s.Grow(1), s.MinWidth(0)))
-			// The message composer is one compact line at rest that grows with
-			// the draft, rather than the form field's two-line minimum.
-			field.Area.Lines(1, 8)
-			field.Area.Label(loc("messageCompanion"))
-			field.Area.Style(s.Of(
-				s.MinHeight(0),
-				s.PaddingTop(8), s.PaddingBottom(8), s.PaddingStart(4), s.PaddingEnd(4),
+	pill := iui.PillSurface(iui.PillSurfaceOptions{
+		Radius:   28,
+		PaddingY: 6,
+		PaddingX: 8,
+	}, func() {
+		card := ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6)))
+		card.Children(func() {
+			row := ui.Row().Style(s.Of(
+				s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(4),
 			))
-			field.Area.OnPaste(func(text string) bool {
-				if utf8.RuneCountInString(text) >= pasteTextAttachmentChars {
-					u.chat.attachText(text, "")
-					return true
-				}
-				return false
-			})
-			field.Area.OnTextKey(func(k ui.TextKey) bool {
-				if k.Key == ui.KeyEnter && k.Mods&ui.Shift == 0 {
-					u.handleSend()
-					return true
-				}
-				return false
-			})
-			ui.Dynamic(func() {
-				state := u.chat.state.Get()
-				text := u.composer.Get()
-				if state.Busy {
-					iui.IconButton(loc("stop"), iui.GlyphIcon(icons.MaterialStop), iui.ButtonOptions{
-						Kind: iui.KindDanger, OnClick: u.chat.stop,
+			row.Children(func() {
+				attach := ui.ButtonBase().Label(loc("attach")).Tooltip(loc("attach")).Style(s.Of(
+					s.Width(38), s.Height(38), s.Radius(iui.RadiusCapsule), s.NoShrink(true),
+					s.Align(s.Center), s.Justify(s.Center),
+					s.Background(s.Transparent), s.TextColor(iui.Dim),
+					s.Hover(s.Background(iui.PillBg), s.TextColor(iui.BaseContent)),
+					iui.ButtonMotion,
+				))
+				attach.OnClick(func() { u.attachSheet.Set(true) })
+				attach.Children(func() {
+					iui.GlyphIcon(icons.MaterialAttachFile).Element(20).Style(s.Of(s.Width(20), s.Height(20)))
+				})
+
+				area := ui.TextAreaBase(u.composer)
+				area.CaretGlide(iui.CaretGlideDuration)
+				area.Label(loc("messageCompanion"))
+				area.Placeholder(loc("messageCompanion"))
+				area.Lines(1, 8)
+				area.FocusRing(false)
+				area.Style(s.Of(
+					s.Grow(1), s.MinWidth(0), s.MinHeight(38),
+					s.Padding(8, 6),
+					s.Background(s.Transparent), s.BorderWidth(0),
+					s.Font(iui.FontSans), s.FontSize(14), s.LineHeight(1.45),
+					s.TextColor(iui.BaseContent), s.CaretColor(iui.Primary), s.CaretWidth(iui.CaretWidth),
+					s.SelectionColor(iui.Primary.Alpha(0.24)),
+					s.PlaceholderColor(iui.Dim.Alpha(0.8)),
+				))
+				area.OnPaste(func(text string) bool {
+					if utf8.RuneCountInString(text) >= pasteTextAttachmentChars {
+						u.chat.attachText(text, "")
+						return true
+					}
+					return false
+				})
+				area.OnTextKey(func(k ui.TextKey) bool {
+					if k.Key == ui.KeyEnter && k.Mods&ui.Shift == 0 {
+						u.handleSend()
+						return true
+					}
+					return false
+				})
+				ui.Dynamic(func() {
+					state := u.chat.state.Get()
+					text := u.composer.Get()
+					if state.Busy {
+						stop := ui.ButtonBase().Label(loc("stop")).Tooltip(loc("stop")).Style(s.Of(
+							s.Width(38), s.Height(38), s.Radius(iui.RadiusCapsule), s.NoShrink(true),
+							s.Align(s.Center), s.Justify(s.Center),
+							s.Background(snyaError), s.TextColor(snyaOnError),
+							s.Hover(s.Background(snyaError.Alpha(0.86)), s.TextColor(snyaOnError)),
+							iui.ButtonMotion,
+						))
+						stop.OnClick(u.chat.stop)
+						stop.Children(func() {
+							iui.GlyphIcon(icons.MaterialStop).Element(19).Style(s.Of(s.Width(19), s.Height(19)))
+						})
+						return
+					}
+					canSend := trimSpace(text) != "" || len(state.Pending) > 0
+					if state.AttachmentsUploading() || state.AttachmentsFailed() {
+						canSend = false
+					}
+					send := ui.ButtonBase().Label(loc("send")).Tooltip(loc("send")).Style(s.Of(
+						s.Width(38), s.Height(38), s.Radius(iui.RadiusCapsule), s.NoShrink(true),
+						s.Align(s.Center), s.Justify(s.Center),
+						s.Background(s.Transparent), s.TextColor(iui.Dim),
+						s.When(canSend, s.Background(iui.Primary), s.TextColor(iui.PrimaryContent)),
+						s.Hover(s.Background(iui.PillBg)),
+						iui.ButtonMotion,
+					))
+					send.OnClick(u.handleSend)
+					send.Children(func() {
+						iui.GlyphIcon(icons.MaterialSend).Element(19).Style(s.Of(s.Width(19), s.Height(19)))
 					})
-					return
-				}
-				canSend := trimSpace(text) != "" || len(state.Pending) > 0
-				if state.AttachmentsUploading() || state.AttachmentsFailed() {
-					canSend = false
-				}
-				iui.IconButton(loc("send"), iui.GlyphIcon(icons.MaterialSend), iui.ButtonOptions{
-					Kind: iui.KindPrimary, Disabled: !canSend, OnClick: u.handleSend,
 				})
 			})
 		})
 	})
+	pill.Style(s.Of(s.Width(s.Fill)))
 }
 
 func (u *conversationUI) handleSend() {

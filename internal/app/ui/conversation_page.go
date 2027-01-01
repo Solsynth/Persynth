@@ -190,7 +190,7 @@ func (u *conversationUI) rootModals() {
 	u.openModal(u.dirSheet, func(open *ui.Signal[bool]) {
 		iui.SheetScaffold(open, iui.SheetScaffoldOptions{Title: loc("conversations"), HeightFactor: 0.8}, func() {
 			ui.Column().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill))).Children(func() {
-				u.dir.view(true)
+				u.dir.view(true, snyaSurfaceLow)
 			})
 		})
 	})
@@ -321,14 +321,33 @@ func (u *conversationUI) sidebar() {
 				))
 				expanded.Children(func() {
 					ui.Dynamic(func() {
+						busy := u.chat.state.Get().Busy
 						ui.Row().Style(s.Of(s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.SpaceBetween), s.Padding(6, 4, 2, 6))).Children(func() {
-							iui.ButtonQuiet(loc("newChat"), iui.ButtonOptions{Disabled: u.chat.state.Get().Busy, OnClick: u.newChat})
+							newBtn := ui.ButtonBase().Label(loc("newChat")).Style(s.Of(
+								s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center), s.Gap(6),
+								s.Width(s.Fit), s.NoShrink(true), s.MinHeight(36), s.Padding(6, 10),
+								s.Radius(iui.RadiusCapsule),
+								s.Font(iui.FontSans), s.FontSize(12.5), s.FontWeight(s.Semibold), s.LineHeight(1.3),
+								s.Background(s.Transparent), s.TextColor(iui.Dim),
+								s.Hover(s.Background(iui.PillBg), s.TextColor(iui.BaseContent)),
+								s.Pressed(s.Background(iui.PillBg), s.Y(1)),
+								s.Disabled(s.Opacity(0.5)),
+								iui.ButtonMotion,
+							))
+							newBtn.OnClick(u.newChat)
+							if busy {
+								newBtn.Disabled(true)
+							}
+							newBtn.Children(func() {
+								iui.GlyphIcon(icons.MaterialEditSquare).Element(16).Style(s.Of(s.Width(16), s.Height(16), s.NoShrink(true)))
+								ui.Text(loc("newChat")).Style(s.Of(s.SingleLine(true)))
+							})
 							iui.IconButton(loc("collapseSidebar"), iui.GlyphIcon(icons.MaterialMenuOpen), iui.ButtonOptions{
 								Kind: iui.KindQuiet, Size: iui.SizeSmall, OnClick: func() { u.collapsed.Set(true) },
 							})
 						})
 					})
-					u.dir.view(true)
+					u.dir.view(true, snyaSurface)
 					ui.Dynamic(func() {
 						ui.Column().Style(s.Of(s.Width(s.Fill), s.Padding(4, 4, 4, 4), s.Gap(2))).Children(func() {
 							u.sidebarFooter()
@@ -458,7 +477,7 @@ func (u *conversationUI) hub() {
 				})
 			})
 		})
-		u.dir.view(false)
+		u.dir.view(false, snyaSurfaceLow)
 	})
 }
 

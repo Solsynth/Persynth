@@ -43,6 +43,7 @@ type conversationDirectory struct {
 	search   *ui.Signal[string]
 	selected *ui.Signal[[]string]
 	expanded *ui.Signal[[]string]
+	scroll   *ui.ScrollState
 
 	pickOpen *ui.Signal[bool]
 	pickIDs  []string
@@ -54,6 +55,7 @@ func newDirectory(c *ui.Context, app *App, cb directoryCallbacks) *conversationD
 		search:   ui.NewSignal(""),
 		selected: ui.NewSignalFunc([]string(nil), sameStrings),
 		expanded: ui.NewSignalFunc([]string(nil), sameStrings),
+		scroll:   ui.NewScrollState(),
 		pickOpen: ui.NewSignal(false),
 	}
 	d.agents = newSharedAsync(c, app, []string{"agents"}, app.client.ListAgents)
@@ -110,7 +112,7 @@ func (d *conversationDirectory) modals() {
 	})
 }
 
-func (d *conversationDirectory) view(compact bool) ui.Element {
+func (d *conversationDirectory) view(compact bool, surface s.Color) ui.Element {
 	root := ui.Column().Style(s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)))
 	root.Children(func() {
 		// Search field at the top of the directory.
@@ -119,13 +121,13 @@ func (d *conversationDirectory) view(compact bool) ui.Element {
 		})
 
 		ui.Dynamic(func() {
-			d.body(compact)
+			d.body(compact, surface)
 		})
 	})
 	return root
 }
 
-func (d *conversationDirectory) body(compact bool) {
+func (d *conversationDirectory) body(compact bool, surface s.Color) {
 	agents := d.agents.Val.Get()
 	convs := d.convs.Val.Get()
 	groups := d.groups.Val.Get()
@@ -186,10 +188,9 @@ func (d *conversationDirectory) body(compact bool) {
 		})
 	}
 
-	// Scroll body.
-	scroll := ui.ScrollView()
-	scroll.Style(s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)))
-	scroll.Children(func() {
+	// Scroll body with IUI's top and bottom edge fades, matching the surface
+	// the directory is drawn on (rail, hub or modal sheet).
+	scroll := iui.ScrollView(iui.ScrollOptions{State: d.scroll, Extent: 18, Color: surface}, func() {
 		pad := float32(10)
 		if !compact {
 			pad = 16
@@ -374,6 +375,7 @@ func (d *conversationDirectory) body(compact bool) {
 			}
 		})
 	})
+	scroll.Style(s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)))
 }
 
 func isMainOf(convs []network.Conversation, convID, agentID string) bool {
