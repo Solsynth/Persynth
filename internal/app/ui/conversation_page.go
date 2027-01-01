@@ -586,61 +586,55 @@ func (u *conversationUI) header(narrow bool) {
 	agent := u.activeAgent()
 	name := u.activeAgentName()
 	subtitle := u.headerSubtitle(agent)
-	// The pill header band: 12 DIP top gutter, 48 DIP capsule, 4 DIP foot.
-	host := ui.Box().Style(s.Of(
-		s.Width(s.Fill), s.NoShrink(true),
-		s.Padding(iui.PillSideGutter, iui.PillSideGutter, 4, iui.PillSideGutter),
-	))
-	host.Children(func() {
-		iui.PillBar(iui.PillBarOptions{Height: iui.PillSplitSize}, func() {
-			if narrow {
-				iui.PillHeaderAction(loc("back"), iui.GlyphIcon(icons.MaterialArrowBack), func() {
-					u.mobileChat.Set(false)
-				})
-			}
+	opts := iui.PillHeaderOptions{
+		Content: func() {
 			agentID := ""
 			if agent != nil {
 				agentID = agent.ID
 			}
 			busy := u.chat.state.Get().Busy
 			ui.Row().Style(s.Of(
-				s.Direction(s.Horizontal), s.Grow(1), s.MinWidth(0),
-				s.Align(s.Center), s.Gap(10),
+				s.Direction(s.Horizontal), s.Height(s.Fill), s.MinWidth(0),
+				s.Align(s.Center), s.Gap(8), s.Padding(0, 12),
 			)).Children(func() {
-				agentAvatar(agentID, 38, busy, true, false)
-				ui.Column().Style(s.Of(s.Grow(1), s.MinWidth(0), s.Gap(1))).Children(func() {
-					ui.Text(name).Style(s.Of(titleStyle(16), s.SingleLine(true)))
+				agentAvatar(agentID, 34, busy, true, false)
+				ui.Column().Style(s.Of(s.Grow(1), s.MinWidth(0), s.Gap(0))).Children(func() {
+					ui.Text(name).Style(s.Of(titleStyle(15), s.SingleLine(true)))
 					if subtitle != "" {
-						ui.Text(subtitle).Style(s.Of(smallStyle(), s.SingleLine(true)))
+						ui.Text(subtitle).Style(s.Of(smallStyle(), s.FontSize(11), s.SingleLine(true)))
 					}
 				})
 			})
-			if narrow {
-				// On wide layouts these live in the sidebar; keep them in the
-				// header only when the sidebar is not showing.
-				ui.Row().Style(s.Of(
-					s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(2), s.NoShrink(true),
-				)).Children(func() {
-					iui.PillHeaderAction(loc("conversations"), iui.GlyphIcon(icons.MaterialChat), func() {
-						u.dirSheet.Set(true)
-					})
-					inboxCount := len(u.dir.inbox.Val.Get().Items)
-					label := loc("inbox")
-					if inboxCount > 0 {
-						label = loc("inbox") + " (" + itoa(inboxCount) + ")"
-					}
-					iui.PillHeaderAction(label, iui.GlyphIcon(icons.MaterialInbox), func() {
-						app.inboxOpen.Set(true)
-					})
-					newBtn := iui.PillHeaderAction(loc("newChat"), iui.GlyphIcon(icons.MaterialEditSquare), u.newChat)
-					if busy {
-						newBtn.Disabled(true)
-						newBtn.Style(s.Of(s.Disabled(s.Opacity(0.45))))
-					}
-				})
+		},
+	}
+	if narrow {
+		opts.Leading = func() {
+			iui.PillNavButton(loc("back"), iui.GlyphIcon(icons.MaterialArrowBack), func() {
+				u.mobileChat.Set(false)
+			})
+		}
+		// On wide layouts these live in the sidebar; keep them in the trailing
+		// capsule only when the sidebar is not showing.
+		opts.Trailing = func() {
+			iui.PillHeaderAction(loc("conversations"), iui.GlyphIcon(icons.MaterialChat), func() {
+				u.dirSheet.Set(true)
+			})
+			inboxCount := len(u.dir.inbox.Val.Get().Items)
+			label := loc("inbox")
+			if inboxCount > 0 {
+				label = loc("inbox") + " (" + itoa(inboxCount) + ")"
 			}
-		})
-	})
+			iui.PillHeaderAction(label, iui.GlyphIcon(icons.MaterialInbox), func() {
+				app.inboxOpen.Set(true)
+			})
+			newBtn := iui.PillHeaderAction(loc("newChat"), iui.GlyphIcon(icons.MaterialEditSquare), u.newChat)
+			if u.chat.state.Get().Busy {
+				newBtn.Disabled(true)
+				newBtn.Style(s.Of(s.Disabled(s.Opacity(0.45))))
+			}
+		}
+	}
+	iui.PillHeader(opts)
 }
 
 func narrowPadding(narrow bool, pad float32) float32 {
