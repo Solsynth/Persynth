@@ -1,0 +1,13 @@
+{
+  "icon": "assets/icons/icon.png",
+  "name": "Snya",
+  "identifier": "dev.solsynth.snya",
+  "out": "build",
+  "version": "1.0.0",
+  "copyright": "© 2027 Solsynth",
+  "urlSchemes": ["snya"],
+  "i18n": {
+    "dir": "locales",
+    "source": "en"
+  }
+}
