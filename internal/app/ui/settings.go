@@ -23,16 +23,16 @@ func (a *App) settingsPage(r *ui.Route) {
 				a.router.Reset(pathConversation)
 			}
 		}, nil)
-		ui.Box().Style(s.Of(s.Width(s.Fill), s.Align(s.Center), s.Padding(0, snyaSpacePage, 8, snyaSpacePage))).Children(func() {
-			ui.Box().Style(s.Of(s.Width(s.Fill), s.MaxWidth(760))).Children(func() {
-				iui.TabBox(tab, []iui.Tab{
+		ui.Box().Style(s.Of(s.Width(s.Fill), s.Align(s.Center))).Children(func() {
+			ui.Box().Style(s.Of(s.Width(s.Fill), s.MaxWidth(760), s.Padding(0, snyaSpacePage, 8, snyaSpacePage))).Children(func() {
+				iui.SegmentedTabs(tab, []iui.Tab{
 					{Key: "general", Label: loc("general")},
 					{Key: "catalog", Label: loc("catalogTab")},
 					{Key: "knowledge", Label: loc("knowledge")},
 					{Key: "billing", Label: loc("billing")},
 					{Key: "credentials", Label: loc("credentials")},
 					{Key: "providers", Label: loc("providers")},
-				}, iui.TabBoxOptions{Label: loc("settings"), Flush: true})
+				}, iui.TabBoxOptions{Label: loc("settings")})
 			})
 		})
 		host := ui.Box().Style(s.Of(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Align(s.Center)))

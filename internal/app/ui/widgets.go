@@ -173,8 +173,7 @@ func wrapRow(children func()) ui.Element {
 
 // pageColumn is the centered settings column: max 760, page gutters.
 func settingsColumn(c *ui.Context, children func()) ui.Element {
-	scroll := ui.ScrollView().Style(s.Of(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Background(snyaSurface)))
-	scroll.Children(func() {
+	scroll := iui.ScrollView(iui.ScrollOptions{Extent: 18, Color: snyaSurface}, func() {
 		ui.Box().Style(s.Of(s.Width(s.Fill), s.Align(s.Center))).Children(func() {
 			col := ui.Column().Style(s.Of(
 				s.Width(s.Fill), s.MaxWidth(760), s.Padding(snyaSpacePage, snyaSpacePage, snyaSpaceWide, snyaSpacePage), s.Gap(16),
@@ -182,6 +181,7 @@ func settingsColumn(c *ui.Context, children func()) ui.Element {
 			col.Children(children)
 		})
 	})
+	scroll.Style(s.Of(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Background(snyaSurface)))
 	return scroll
 }
 
