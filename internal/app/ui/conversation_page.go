@@ -215,15 +215,32 @@ func (u *conversationUI) rootKey() string {
 }
 
 func (u *conversationUI) root() {
-	box := ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(snyaSurfaceLow)))
-	box.Children(func() {
-		// rootKey owns what this layout follows; these are snapshots.
-		auth := u.app.authSig.Peek()
-		unauthorized := auth.Status != AuthSignedIn && !u.app.authenticated()
-		state := u.chat.state.Peek()
-		if !unauthorized && state.Unauthorized {
-			unauthorized = true
+	// rootKey owns what this layout follows; these are snapshots.
+	auth := u.app.authSig.Peek()
+	state := u.chat.state.Peek()
+	unauthorized := auth.Status != AuthSignedIn && !u.app.authenticated()
+	if !unauthorized && state.Unauthorized {
+		unauthorized = true
+	}
+	wide := u.c.Size().Peek().Width >= wideConversationWidth
+	boxStyle := []s.Attr{s.Width(s.Fill), s.Height(s.Fill), s.Background(snyaSurfaceLow)}
+	if !unauthorized && !wide {
+		if u.mobileChat.Peek() {
+			boxStyle = append(boxStyle,
+				iui.ContentMotion,
+				s.Enter(s.Opacity(0), s.X(18)),
+				s.Exit(s.Opacity(0), s.X(18)),
+			)
+		} else {
+			boxStyle = append(boxStyle,
+				iui.ContentMotion,
+				s.Enter(s.Opacity(0), s.X(-18)),
+				s.Exit(s.Opacity(0), s.X(-18)),
+			)
 		}
+	}
+	box := ui.Box().Style(s.Of(boxStyle...))
+	box.Children(func() {
 		if unauthorized {
 			agentName := ui.Untrack(u.activeAgentName)
 			onRetry := func() {}
@@ -238,7 +255,6 @@ func (u *conversationUI) root() {
 			u.app.unauthorizedView(agentName, onRetry)
 			return
 		}
-		wide := u.c.Size().Peek().Width >= wideConversationWidth
 		switch {
 		case wide:
 			ui.Row().Style(s.Of(
@@ -566,26 +582,42 @@ func (u *conversationUI) thread(narrow bool) {
 	root := ui.Column().Style(s.Of(rootStyle...))
 	root.Children(func() {
 		ui.DynamicOn(u.headerKey, func(string) { u.header(narrow) })
-		ui.Dynamic(func() {
-			state := u.chat.state.Get()
-			if state.Err != "" {
-				errBar := ui.Row().Style(s.Of(
-					s.Width(s.Fill), s.Margin(16, 16, 4, 16), s.Background(snyaErrorCont),
-					s.Radius(16), s.Padding(0, 6, 0, 16), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8),
-				))
-				errBar.Children(func() {
-					iui.GlyphIcon(icons.MaterialError).Element(18).Style(s.TextColor(snyaOnErrorCont))
-					ui.Text(state.Err).Style(s.Of(smallStyle(), s.TextColor(snyaOnErrorCont), s.Grow(1)))
-					iui.IconButton(loc("close"), iui.GlyphIcon(icons.MaterialClose), iui.ButtonOptions{
-						Kind: iui.KindQuiet, Size: iui.SizeXSmall, OnClick: func() { u.chat.dismissError() },
-					})
+		// The thread's content swaps as one region when another conversation,
+		// new chat or agent main opens, matching the route slide-fade in place.
+		ui.DynamicOn(u.threadKey, func(string) {
+			content := ui.Column().Style(s.Of(
+				s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
+				iui.ContentMotion,
+				s.Enter(s.Opacity(0), s.X(18)),
+				s.Exit(s.Opacity(0), s.X(-18)),
+			))
+			content.Children(func() {
+				ui.Dynamic(func() {
+					state := u.chat.state.Get()
+					if state.Err != "" {
+						errBar := ui.Row().Style(s.Of(
+							s.Width(s.Fill), s.Margin(16, 16, 4, 16), s.Background(snyaErrorCont),
+							s.Radius(16), s.Padding(0, 6, 0, 16), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8),
+						))
+						errBar.Children(func() {
+							iui.GlyphIcon(icons.MaterialError).Element(18).Style(s.TextColor(snyaOnErrorCont))
+							ui.Text(state.Err).Style(s.Of(smallStyle(), s.TextColor(snyaOnErrorCont), s.Grow(1)))
+							iui.IconButton(loc("close"), iui.GlyphIcon(icons.MaterialClose), iui.ButtonOptions{
+								Kind: iui.KindQuiet, Size: iui.SizeXSmall, OnClick: func() { u.chat.dismissError() },
+							})
+						})
+					}
 				})
-			}
+				u.messageList(narrow)
+				ui.DynamicOn(u.pendingKey, func(string) { u.pendingPrompts() })
+			})
 		})
-		u.messageList(narrow)
-		ui.DynamicOn(u.pendingKey, func(string) { u.pendingPrompts() })
 		u.composerView()
 	})
+}
+
+func (u *conversationUI) threadKey() string {
+	return itoa(u.chat.state.Get().ThreadSeq)
 }
 
 func (u *conversationUI) header(narrow bool) {

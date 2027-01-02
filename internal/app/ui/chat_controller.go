@@ -149,6 +149,7 @@ func (c *chatController) resetConversation() {
 	c.forgetLoadedPlugins()
 	c.jobCallIDs = map[string]string{}
 	c.update(func(s *chatState) {
+		s.ThreadSeq++
 		s.ConversationID = ""
 		s.LoadingConversation = false
 		s.Bubbles = nil
@@ -176,6 +177,7 @@ func (c *chatController) resetSession() {
 	c.resolvingMainFor = ""
 	c.mu.Unlock()
 	c.update(func(s *chatState) {
+		s.ThreadSeq++
 		s.Bubbles = nil
 		s.Pending = nil
 		s.ConversationID = ""
@@ -202,11 +204,23 @@ func (c *chatController) clearUnauthorized() {
 // --- Conversations ---
 
 func (c *chatController) openConversation(conversationID, agentID string) {
+	c.openConversationThread(conversationID, agentID, true)
+}
+
+// openConversationThread loads a conversation into the chat pane. newThread
+// bumps ThreadSeq for the opening transition; a main-thread resolve that
+// already started one passes false.
+func (c *chatController) openConversationThread(conversationID, agentID string, newThread bool) {
 	if c.snap().Busy {
 		return
 	}
 	c.forgetLoadedPlugins()
+	var seq int
 	c.update(func(s *chatState) {
+		if newThread {
+			s.ThreadSeq++
+		}
+		seq = s.ThreadSeq
 		s.LoadingConversation = true
 		s.Usage = nil
 		s.Err = ""
@@ -214,6 +228,9 @@ func (c *chatController) openConversation(conversationID, agentID string) {
 	go func() {
 		msgs, err := c.app.client.ListMessages(context.Background(), conversationID, 200, 0)
 		c.post(func() {
+			if c.snap().ThreadSeq != seq {
+				return
+			}
 			if err != nil {
 				c.update(func(s *chatState) { s.LoadingConversation = false })
 				c.fail(err)
@@ -263,7 +280,10 @@ func (c *chatController) openMainConversation(agentID string) {
 	c.mu.Unlock()
 	startConversationID := c.snap().ConversationID
 	c.forgetLoadedPlugins()
+	var seq int
 	c.update(func(s *chatState) {
+		s.ThreadSeq++
+		seq = s.ThreadSeq
 		s.AgentID = agentID
 		s.LoadingConversation = true
 		s.Usage = nil
@@ -277,6 +297,9 @@ func (c *chatController) openMainConversation(agentID string) {
 				c.resolvingMainFor = ""
 			}
 			c.mu.Unlock()
+			if c.snap().ThreadSeq != seq {
+				return
+			}
 			if err != nil {
 				c.update(func(s *chatState) { s.LoadingConversation = false })
 				c.fail(err)
@@ -288,7 +311,7 @@ func (c *chatController) openMainConversation(agentID string) {
 				return
 			}
 			c.app.invalidate("conversations")
-			c.openConversation(conv.ID, agentID)
+			c.openConversationThread(conv.ID, agentID, false)
 		})
 	}()
 }

@@ -141,6 +141,9 @@ type chatState struct {
 	PendingQuestion     *pendingQuestion
 	PendingApproval     *pendingApproval
 	PendingContinue     *pendingContinue
+	// ThreadSeq increments whenever the open thread changes, including a
+	// new chat, so the UI plays its opening transition once per navigation.
+	ThreadSeq int
 }
 
 func (s *chatState) Clone() *chatState {

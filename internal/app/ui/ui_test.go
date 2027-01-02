@@ -74,6 +74,8 @@ type fakeAPI struct {
 	requests      []string
 	bodies        map[string]string
 	agents        []map[string]any
+	conversations []map[string]any
+	messages      map[string][]map[string]any
 	runSSE        string
 	updatePayload string
 }
@@ -115,6 +117,8 @@ func (f *fakeAPI) RoundTrip(r *http.Request) (*http.Response, error) {
 	method := r.Method
 	f.mu.Lock()
 	agents := f.agents
+	conversations := f.conversations
+	messages := f.messages
 	sse := f.runSSE
 	updatePayload := f.updatePayload
 	f.mu.Unlock()
@@ -127,10 +131,17 @@ func (f *fakeAPI) RoundTrip(r *http.Request) (*http.Response, error) {
 	case method == "GET" && path == "/persona/agents":
 		return jsonBody(200, agents), nil
 	case method == "GET" && path == "/persona/conversations":
+		if conversations != nil {
+			return jsonBody(200, conversations), nil
+		}
 		return jsonBody(200, []any{}), nil
 	case method == "POST" && path == "/persona/conversations":
 		return jsonBody(200, map[string]any{"id": "c-main", "agent_id": "a1", "kind": "main", "title": ""}), nil
-	case method == "GET" && path == "/persona/conversations/c-main/messages":
+	case method == "GET" && strings.HasPrefix(path, "/persona/conversations/") && strings.HasSuffix(path, "/messages"):
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/persona/conversations/"), "/messages")
+		if msgs := messages[id]; msgs != nil {
+			return jsonBody(200, msgs), nil
+		}
 		return jsonBody(200, []any{}), nil
 	case method == "GET" && strings.HasSuffix(path, "/usage"):
 		return jsonBody(200, map[string]any{"total_tokens": 120, "context_window_tokens": 1000, "peak_context_used_tokens": 100, "runs": 1}), nil
@@ -309,6 +320,70 @@ func TestConversationSendStreamsReply(t *testing.T) {
 	if !tt.HasText("Send") {
 		t.Fatalf("composer send button missing after turn; texts=%q", tt.Texts())
 	}
+}
+
+func TestOpeningConversationPlaysTransition(t *testing.T) {
+	auth := &fakeAuth{user: mainUser(), signedIn: true}
+	api := newFakeAPI()
+	api.messages = map[string][]map[string]any{
+		"c-thread": {{"id": "m1", "role": "assistant", "content": "Older thread"}},
+	}
+	app, tt := newTestApp(t, auth, api)
+	pumpUntil(t, tt, "conversation ready", func() bool {
+		return tt.HasText("Send") && app.chat.state.Peek().ConversationID == "c-main"
+	})
+	tt.Advance(400 * time.Millisecond)
+	if tt.Animating() {
+		t.Fatal("conversation route entrance did not settle")
+	}
+	app.chat.openConversation("c-thread", "a1")
+	tt.Frame()
+	if !tt.Animating() {
+		t.Fatal("opening a conversation did not animate")
+	}
+	tt.Advance(400 * time.Millisecond)
+	if tt.Animating() {
+		t.Error("conversation transition did not settle")
+	}
+	pumpUntil(t, tt, "thread messages", func() bool { return tt.HasText("Older thread") })
+}
+
+func TestNarrowConversationOpenAndBackAnimate(t *testing.T) {
+	auth := &fakeAuth{user: mainUser(), signedIn: true}
+	api := newFakeAPI()
+	api.conversations = []map[string]any{
+		{"id": "c-thread", "agent_id": "a1", "title": "Quiet walk", "kind": "thread"},
+	}
+	app, tt := newTestApp(t, auth, api)
+	tt.Resize(640, 800)
+	if tt.HasText("Back") {
+		if err := tt.Click("Back"); err != nil {
+			t.Fatalf("back to hub: %v", err)
+		}
+	}
+	pumpUntil(t, tt, "hub directory", func() bool { return tt.HasText("Quiet walk") })
+	tt.Advance(400 * time.Millisecond)
+	if tt.Animating() {
+		t.Fatal("route entrance did not settle")
+	}
+	if err := tt.Click("Quiet walk"); err != nil {
+		t.Fatalf("open conversation: %v", err)
+	}
+	if !tt.Animating() {
+		t.Fatal("opening a conversation from the hub did not animate")
+	}
+	pumpUntil(t, tt, "thread open", func() bool { return app.chat.state.Peek().ConversationID == "c-thread" })
+	tt.Advance(400 * time.Millisecond)
+	if tt.Animating() {
+		t.Fatal("conversation open transition did not settle")
+	}
+	if err := tt.Click("Back"); err != nil {
+		t.Fatalf("back to hub: %v", err)
+	}
+	if !tt.Animating() {
+		t.Fatal("returning to the hub did not animate")
+	}
+	pumpUntil(t, tt, "hub restored", func() bool { return tt.HasText("Quiet walk") })
 }
 
 func TestSettingsTabsRender(t *testing.T) {
