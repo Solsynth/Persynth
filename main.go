@@ -18,6 +18,8 @@ import (
 	"src.solsynth.dev/islandui/iuf/ui"
 )
 
+//go:generate go run ./tools/build-personad
+
 // Version names the installed build, shown in Settings → General.
 const Version = "1.0.0+10"
 

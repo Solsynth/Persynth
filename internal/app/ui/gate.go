@@ -25,14 +25,27 @@ func (a *App) ensurePersonadChecked() {
 	a.refreshPersonad()
 }
 
-// refreshPersonad probes the local daemon and updates the app state.
+// refreshPersonad probes the local daemon, starting the bundled personad on
+// desktop when none answers, and updates the app state.
 func (a *App) refreshPersonad() {
-	a.personadLoading.Set(true)
+	a.mu.Lock()
+	if a.personadRefreshing {
+		a.mu.Unlock()
+		return
+	}
+	a.personadRefreshing = true
+	a.mu.Unlock()
+	// The caller may be a component body, which only reads: post the signal
+	// writes, as the probe reports in through post as well.
+	a.post(func() { a.personadLoading.Set(true) })
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
-		probe := personad.ProbeLocal(ctx)
+		probe := personad.EnsureLocal(ctx)
 		a.post(func() {
+			a.mu.Lock()
+			a.personadRefreshing = false
+			a.mu.Unlock()
 			a.personadLoading.Set(false)
 			a.personadSig.Set(probe)
 			a.setPersonadProxy(probe)
@@ -79,6 +92,10 @@ func (a *App) gatePage(r *ui.Route) {
 						state := a.authSig.Get()
 						probe := a.personadSig.Get()
 						if probe != nil && probe.Status.Paired {
+							spinner("Connecting")
+							return
+						}
+						if probe == nil && a.personadLoading.Get() {
 							spinner("Connecting")
 							return
 						}

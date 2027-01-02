@@ -16,8 +16,13 @@ go run . -server https://api.solian.app
 # Build a binary outside the repository
 go build -o /tmp/snya .
 
+# Build the bundled personad helper for this desktop platform
+# (`go generate` builds every desktop target; `iuf build`/`iuf dev` package
+# what lands under resources/<goos>-<goarch>/)
+go run ./tools/build-personad host
+
 # Format, vet and test
-gofmt -w main.go internal locales assets
+gofmt -w main.go internal locales assets tools
 go vet ./...
 go test ./... -count=1
 ```
@@ -37,9 +42,9 @@ falls back to the browser flow).
   `ASWebAuthenticationSession`, while Linux/Windows use a browser with a
   loopback callback (or `snya://oauth/callback` deep link when the native
   module is unavailable); RFC 8628 device flow is also supported. Sessions
-  persist in the system keychain with an `0600` file fallback; a local
-  `personad` daemon can act as a pairing front door and proxy only `/persona`
-  traffic, falling back direct.
+  persist in the system keychain with an `0600` file fallback; the bundled
+  `personad` daemon is started automatically on desktop and can act as a
+  pairing front door and proxy only `/persona` traffic, falling back direct.
 - **Conversation**: agents and searchable conversation directory with groups
   (create/rename/archive/delete), multi-select delete, fork and move-to-group;
   durable run submission tailed over SSE with reconnect; live reasoning, tool
@@ -85,7 +90,10 @@ go run ./cmd/iuf generate ../SolarNetwork/Snya
   providers/BYOK, knowledge, drive uploads, inbox, search, connectors.
 - `internal/plugins/` — plugin registry, moejs scripts, MCP client/manager and
   config import.
-- `internal/personad/` — local daemon discovery, probe, pairing and launcher.
+- `internal/personad/` — bundled daemon discovery, probe, pairing, desktop
+  auto-start and launcher.
+- `tools/build-personad/` — builds `personad` from the sibling LightBeam
+  checkout into `resources/<goos>-<goarch>/` for packaging.
 - `internal/app/store/` — persisted preferences and reasoning settings.
 - `internal/app/ui/` — `ui.Router` pages, overlays, chat controller and
   settings tabs built from `blueprints/iui`.
@@ -94,7 +102,10 @@ Preferences live at `<user config dir>/Snya/preferences.json`; sessions use the
 system secret store (`snya` / `solar_oauth_session`) with
 `<user config dir>/Snya/session.json` as fallback. `PERSONAD_CONFIG_DIR`
 overrides the daemon's `runtime.json` location, `PERSONAD_BIN` overrides the
-daemon binary and `SNYA_OAUTH_CLIENT_ID` / `SOLAR_OAUTH_CLIENT_ID` overrides the
-OAuth client id (default `persona`).
+daemon binary (otherwise the bundled resource is used before `PATH`),
+`PERSONAD_SRC` overrides the `../LightBeam` source checkout used by
+`tools/build-personad` and `SNYA_PERSONAD_PLATFORMS` its default target list.
+`SNYA_OAUTH_CLIENT_ID` / `SOLAR_OAUTH_CLIENT_ID` overrides the OAuth client id
+(default `persona`).
 
 See `AGENTS.md` for architecture conventions and testing guidance.

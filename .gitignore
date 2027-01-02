@@ -17,3 +17,6 @@
 *.out
 *.prof
 coverage.*
+# Bundled personad helpers, built by tools/build-personad
+/resources/*/personad
+/resources/*/personad.exe

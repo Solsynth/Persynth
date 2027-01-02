@@ -134,6 +134,13 @@ func (a *App) billingTab(c *ui.Context) {
 	quotaInit := false
 	quotaBusy := ui.NewSignal(false)
 	settleBusy := ui.NewSignal(false)
+	// Seed the quota field once billing lands; the apply may write quotaSig.
+	ui.Watch(billing.Loaded.Get, func(loaded, _ bool) {
+		if loaded && !quotaInit {
+			quotaInit = true
+			quotaSig.Set(strings.TrimSpace(billing.Val.Peek().SpendingQuota))
+		}
+	})
 
 	settingsColumn(c, func() {
 		ui.Dynamic(func() {
@@ -146,10 +153,6 @@ func (a *App) billingTab(c *ui.Context) {
 				return
 			}
 			b := billing.Val.Get()
-			if !quotaInit && billing.Loaded.Get() {
-				quotaInit = true
-				quotaSig.Set(strings.TrimSpace(b.SpendingQuota))
-			}
 
 			// Standing card.
 			snyaCard(func() {

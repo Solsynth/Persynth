@@ -81,7 +81,8 @@ func (a *App) catalogTab(c *ui.Context) {
 			})
 		}()
 	}
-	loadPage(true)
+	// The first load writes its loading state, so post it off the body.
+	c.Post(func() { loadPage(true) })
 	watchChange(modelSearch, func(now, prev string) {
 		if now != prev {
 			loadPage(true)

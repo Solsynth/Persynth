@@ -87,12 +87,13 @@ type App struct {
 	authGen *ui.Signal[int]
 
 	// Personad daemon state.
-	personadSig     *ui.Signal[*personad.Probe]
-	personadLoading *ui.Signal[bool]
-	personadStarted bool
-	proxyMu         sync.RWMutex
-	proxyBase       string
-	proxyToken      string
+	personadSig        *ui.Signal[*personad.Probe]
+	personadLoading    *ui.Signal[bool]
+	personadStarted    bool
+	personadRefreshing bool
+	proxyMu            sync.RWMutex
+	proxyBase          string
+	proxyToken         string
 
 	// Plugins and MCP.
 	mcp         *plugins.MCPManager

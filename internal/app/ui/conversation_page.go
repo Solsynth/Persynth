@@ -135,13 +135,10 @@ func (a *App) conversationPage(r *ui.Route) {
 
 	// Opening a thread from the inbox (or a fork) brings the chat forward on
 	// narrow windows too.
-	lastConv := ""
-	ui.Effect(func() {
-		id := chat.state.Get().ConversationID
-		if id != "" && id != lastConv {
+	ui.Watch(func() string { return chat.state.Get().ConversationID }, func(id, prev string) {
+		if id != "" && id != prev {
 			u.mobileChat.Set(true)
 		}
-		lastConv = id
 	})
 
 	// On wide layouts the first agent's main thread opens automatically.
@@ -220,14 +217,15 @@ func (u *conversationUI) rootKey() string {
 func (u *conversationUI) root() {
 	box := ui.Box().Style(s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Background(snyaSurfaceLow)))
 	box.Children(func() {
-		auth := u.app.authSig.Get()
+		// rootKey owns what this layout follows; these are snapshots.
+		auth := u.app.authSig.Peek()
 		unauthorized := auth.Status != AuthSignedIn && !u.app.authenticated()
-		state := u.chat.state.Get()
+		state := u.chat.state.Peek()
 		if !unauthorized && state.Unauthorized {
 			unauthorized = true
 		}
 		if unauthorized {
-			agentName := u.activeAgentName()
+			agentName := ui.Untrack(u.activeAgentName)
 			onRetry := func() {}
 			if state.Unauthorized {
 				onRetry = func() {
@@ -240,7 +238,7 @@ func (u *conversationUI) root() {
 			u.app.unauthorizedView(agentName, onRetry)
 			return
 		}
-		wide := u.c.Size().Get().Width >= wideConversationWidth
+		wide := u.c.Size().Peek().Width >= wideConversationWidth
 		switch {
 		case wide:
 			ui.Row().Style(s.Of(
@@ -249,7 +247,7 @@ func (u *conversationUI) root() {
 				u.sidebar()
 				u.thread(false)
 			})
-		case u.mobileChat.Get():
+		case u.mobileChat.Peek():
 			u.thread(true)
 		default:
 			u.hub()
@@ -453,7 +451,8 @@ func (u *conversationUI) hubHeader() {
 	}
 	opts.Title = loc("appNameSnya")
 	opts.Trailing = func() {
-		inboxCount := len(u.dir.inbox.Val.Get().Items)
+		// hubKey owns what this header follows; these are snapshots.
+		inboxCount := len(u.dir.inbox.Val.Peek().Items)
 		label := loc("inbox")
 		if inboxCount > 0 {
 			label = loc("inbox") + " (" + itoa(inboxCount) + ")"
@@ -462,7 +461,7 @@ func (u *conversationUI) hubHeader() {
 			app.inboxOpen.Set(true)
 		})
 		newBtn := iui.PillHeaderAction(loc("newChat"), iui.GlyphIcon(icons.MaterialEditSquare), u.newChat)
-		if u.chat.state.Get().Busy {
+		if u.chat.state.Peek().Busy {
 			newBtn.Disabled(true)
 			newBtn.Style(s.Of(s.Disabled(s.Opacity(0.45))))
 		}
@@ -591,16 +590,17 @@ func (u *conversationUI) thread(narrow bool) {
 
 func (u *conversationUI) header(narrow bool) {
 	app := u.app
-	agent := u.activeAgent()
-	name := u.activeAgentName()
-	subtitle := u.headerSubtitle(agent)
+	// headerKey owns what this header follows; these are snapshots.
+	agent := ui.Untrack(u.activeAgent)
+	name := ui.Untrack(u.activeAgentName)
+	subtitle := ui.Untrack(func() string { return u.headerSubtitle(agent) })
 	opts := iui.PillHeaderOptions{
 		Content: func() {
 			agentID := ""
 			if agent != nil {
 				agentID = agent.ID
 			}
-			busy := u.chat.state.Get().Busy
+			busy := u.chat.state.Peek().Busy
 			ui.Row().Style(s.Of(
 				s.Direction(s.Horizontal), s.Height(s.Fill), s.MinWidth(0),
 				s.Align(s.Center), s.Gap(8), s.Padding(0, 12),
@@ -627,7 +627,7 @@ func (u *conversationUI) header(narrow bool) {
 			iui.PillHeaderAction(loc("conversations"), iui.GlyphIcon(icons.MaterialChat), func() {
 				u.dirSheet.Set(true)
 			})
-			inboxCount := len(u.dir.inbox.Val.Get().Items)
+			inboxCount := len(u.dir.inbox.Val.Peek().Items)
 			label := loc("inbox")
 			if inboxCount > 0 {
 				label = loc("inbox") + " (" + itoa(inboxCount) + ")"
@@ -636,7 +636,7 @@ func (u *conversationUI) header(narrow bool) {
 				app.inboxOpen.Set(true)
 			})
 			newBtn := iui.PillHeaderAction(loc("newChat"), iui.GlyphIcon(icons.MaterialEditSquare), u.newChat)
-			if u.chat.state.Get().Busy {
+			if u.chat.state.Peek().Busy {
 				newBtn.Disabled(true)
 				newBtn.Style(s.Of(s.Disabled(s.Opacity(0.45))))
 			}
@@ -781,7 +781,8 @@ func (u *conversationUI) pendingKey() string {
 // composer while the open run waits.
 func (u *conversationUI) pendingPrompts() {
 	chat := u.chat
-	state := chat.state.Get()
+	// pendingKey owns what these prompts follow; this is a snapshot.
+	state := chat.state.Peek()
 	if q := state.PendingQuestion; q != nil {
 		ui.Box().Style(s.Of(s.Width(s.Fill), s.Align(s.Center))).Children(func() {
 			ui.Column().Style(s.Of(s.Width(s.Fill), s.MaxWidth(760), s.Padding(12, 16, 8, 16))).Children(func() {

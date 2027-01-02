@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -224,6 +225,8 @@ func (f *fakeAPI) RoundTrip(r *http.Request) (*http.Response, error) {
 func newTestApp(t *testing.T, auth *fakeAuth, api *fakeAPI) (*App, *ui.Tester) {
 	t.Helper()
 	t.Setenv("PERSONAD_CONFIG_DIR", t.TempDir())
+	// Never launch a personad from the machine running the tests.
+	t.Setenv("PERSONAD_BIN", filepath.Join(t.TempDir(), "missing-personad"))
 	client := network.NewClient("https://api.example.test")
 	client.SetHTTPClient(&http.Client{Transport: api})
 	prefs := store.NewPreferencesStore("https://api.example.test")

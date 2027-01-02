@@ -12,12 +12,16 @@ of `../SolianNext`.
 go run .
 
 # Format, vet, test
-gofmt -w main.go internal locales assets
+gofmt -w main.go internal locales assets tools
 go vet ./...
 go test ./... -count=1
 
 # Build to /tmp, never leave binaries in the repo
 go build -o /tmp/snya .
+
+# Build the bundled desktop personad helper into resources/<goos>-<goarch>/
+# (go generate builds every desktop target; iuf build packages it)
+go run ./tools/build-personad host
 
 # Regenerate the localization catalog after editing locales/*.json
 cd ../../IUF
@@ -78,8 +82,12 @@ rather than copying widgets into this repo.
   running in moejs (`agent_tools.register_tool`), MCP Streamable HTTP client,
   manager, token store (keychain with 0600 file fallback) and MCP config
   import.
-- `internal/personad/` — local daemon discovery (runtime.json locations,
-  status probe, pair/config patch, start/install helpers).
+- `internal/personad/` — bundled daemon discovery (iuf.PathResources then
+  PATH), runtime.json probe, pair/config patch, desktop auto-start and
+  install helpers.
+- `tools/build-personad/` — builds personad from the sibling LightBeam
+  checkout into `resources/<goos>-<goarch>/` (gitignored); `iuf dev`/`iuf build`
+  ship those platform resources and sign them with the app.
 - `assets/` — embedded fonts, app icon and agent sprites.
 - `locales/` — flat ICU catalogs (`en.json`, `zh-Hans.json`) and the
   generated `catalog_gen.go`.
@@ -130,9 +138,13 @@ rather than copying widgets into this repo.
   `Last-Event-ID` reconnect; terminal events are `run.completed`,
   `run.failed`, `run.canceled`. Client tools execute locally with a 60s
   timeout and submit their results plus newly offered tools/overrides.
-- **Personad**: `PERSONAD_CONFIG_DIR` or the platform Application Support/
-  XDG/APPDATA location holds `runtime.json`. A paired daemon proxies
-  `/persona` through its base URL/token; a probe failure falls back direct.
+- **Personad**: bundled as `personad` in the app resources on desktop
+  (`iuf.PathResources`, also `resources/<goos>-<goarch>/` under `go run .`);
+  `ensurePersonadChecked`/`refreshPersonad` probe and, on desktop, launch the
+  bundled binary through `personad.EnsureLocal` and wait for `runtime.json`.
+  `PERSONAD_CONFIG_DIR` or the platform Application Support/XDG/APPDATA
+  location holds `runtime.json`. A paired daemon proxies `/persona` through its
+  base URL/token; a probe failure falls back direct.
 - **Knowledge source uploads** use `Multipart` `POST /drive/files/upload/direct`
   (see `network.UploadAttachment`) before creating a knowledge source.
 - **Billing amounts** are decimal strings; format with `formatAmount`
@@ -144,8 +156,9 @@ rather than copying widgets into this repo.
 - Tests live beside their package. **Never hit the real network in tests**:
   inject `http.RoundTripper` / `fakeAuth` / in-memory stores. UI tests use
   `ui.NewTesterWith` and pump until text appears; set
-  `PERSONAD_CONFIG_DIR` to a temp dir and point `ScriptHost` at a temp plugin
-  folder so machine state never leaks in.
+  `PERSONAD_CONFIG_DIR` to a temp dir, point `PERSONAD_BIN` at a missing path
+  so no daemon is launched, and point `ScriptHost` at a temp plugin folder so
+  machine state never leaks in.
 - `internal/network`: SSE parser/events, client auth-refresh/proxy fallback,
   API error decoding, model/usage parsers, PKCE auth, session stores.
 - `internal/plugins`: MCP config import, manager probing + on-demand plugin

@@ -107,17 +107,18 @@ func (a *App) generalTab(c *ui.Context) {
 		settingsSection(loc("notifications"), func() { notificationPrefsCard(c, a) })
 
 		// Personalization (signed in only).
-		if a.authSig.Get().Status == AuthSignedIn {
+		signedIn := func() bool { return a.authSig.Get().Status == AuthSignedIn }
+		ui.Show(signedIn, func() {
 			settingsSection(loc("personalization"), func() { personalizationCard(c, a) })
-		}
+		})
 
 		// Server tools.
 		settingsSection(loc("serverTools"), func() { serverToolsCard(c, a) })
 
-		if a.authSig.Get().Status == AuthSignedIn {
+		ui.Show(signedIn, func() {
 			settingsSection(loc("externalConnectors"), func() { connectorsCard(c, a) })
 			settingsSection(loc("searchProvider"), func() { searchProviderCard(c, a) })
-		}
+		})
 
 		// Language.
 		settingsSection(loc("language"), func() { languageCard(c, a) })
@@ -202,16 +203,7 @@ func (a *App) personadCard(c *ui.Context) {
 			if probe == nil {
 				ui.Text(loc("personadNotFound")).Style(smallStyle())
 				ui.Row().Style(s.Of(s.Width(s.Fill), s.Direction(s.Horizontal), s.Wrap(true), s.Gap(8))).Children(func() {
-					iui.ButtonPrimary(loc("startDaemon"), iui.ButtonOptions{Disabled: busy.Get(), OnClick: func() {
-						run(func() error {
-							if !personad.StartLocal() {
-								return errPersonadStart
-							}
-							time.Sleep(2 * time.Second)
-							a.refreshPersonad()
-							return nil
-						}, nil)
-					}})
+					iui.ButtonPrimary(loc("startDaemon"), iui.ButtonOptions{Disabled: busy.Get(), OnClick: a.refreshPersonad})
 					iui.Button(loc("installBackgroundService"), iui.ButtonOptions{Disabled: busy.Get(), OnClick: func() {
 						run(func() error {
 							msg, err := personad.InstallService()
@@ -312,8 +304,6 @@ func (a *App) personadCard(c *ui.Context) {
 		})
 	})
 }
-
-var errPersonadStart = &simpleError{"Could not start personad. Install the binary (or set PERSONAD_BIN) on desktop, or use the native host on mobile."}
 
 func joinStrings(items []string, sep string) string {
 	out := ""

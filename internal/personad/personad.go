@@ -14,6 +14,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"src.solsynth.dev/islandui/iuf"
 )
 
 type Tool struct {
@@ -197,7 +199,50 @@ func PatchConfig(ctx context.Context, probe *Probe, patch map[string]any) (Statu
 	return ParseStatus(body), nil
 }
 
-// FindBinary locates the personad executable.
+// Desktop reports whether this platform can run a bundled personad beside
+// the app.
+func Desktop() bool {
+	switch runtime.GOOS {
+	case "darwin", "linux", "windows":
+		return true
+	}
+	return false
+}
+
+func binaryName() string {
+	if runtime.GOOS == "windows" {
+		return "personad.exe"
+	}
+	return "personad"
+}
+
+// bundledBinary returns the personad executable shipped with the app, or "".
+func bundledBinary() string {
+	if !Desktop() {
+		return ""
+	}
+	dir, err := iuf.App.Path(iuf.PathResources)
+	if err != nil || strings.TrimSpace(dir) == "" {
+		return ""
+	}
+	name := binaryName()
+	// An installed app has the platform's resources merged into its resource
+	// directory; a resource directory from the source tree (`go run .`) keeps
+	// them under <goos>-<goarch>/ or <goos>/.
+	for _, cand := range []string{
+		filepath.Join(dir, name),
+		filepath.Join(dir, runtime.GOOS+"-"+runtime.GOARCH, name),
+		filepath.Join(dir, runtime.GOOS, name),
+	} {
+		if fileExists(cand) {
+			return cand
+		}
+	}
+	return ""
+}
+
+// FindBinary locates the personad executable: PERSONAD_BIN, then the app's
+// bundled resources, then PATH and the usual install locations.
 func FindBinary() string {
 	if explicit := strings.TrimSpace(os.Getenv("PERSONAD_BIN")); explicit != "" {
 		if fileExists(explicit) {
@@ -205,10 +250,10 @@ func FindBinary() string {
 		}
 		return ""
 	}
-	name := "personad"
-	if runtime.GOOS == "windows" {
-		name = "personad.exe"
+	if bundled := bundledBinary(); bundled != "" {
+		return bundled
 	}
+	name := binaryName()
 	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
 		if strings.TrimSpace(dir) == "" {
 			continue
@@ -252,6 +297,43 @@ func StartLocal() bool {
 	}
 	_ = cmd.Process.Release()
 	return true
+}
+
+// EnsureLocal returns a running local daemon's probe. On desktop it starts
+// the local personad executable when none answers and waits for the daemon
+// to write runtime.json and answer its health probe.
+func EnsureLocal(ctx context.Context) *Probe {
+	if p := ProbeLocal(ctx); p != nil {
+		return p
+	}
+	if !Desktop() || !StartLocal() {
+		return nil
+	}
+	wait := 5 * time.Second
+	if deadline, ok := ctx.Deadline(); ok {
+		if left := time.Until(deadline); left < wait {
+			wait = left
+		}
+	}
+	if wait <= 0 {
+		return nil
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-timer.C:
+			return nil
+		case <-tick.C:
+			if p := ProbeLocal(ctx); p != nil {
+				return p
+			}
+		}
+	}
 }
 
 // InstallService runs `personad service install` on desktop.
